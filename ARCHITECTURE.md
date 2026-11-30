@@ -47,6 +47,8 @@ FarmExc design values, modelled on exchange conventions; to be reviewed by a com
 
 Contract months: grains Mar/May/Jul/Sep/Dec; softs Mar/May/Jul/Sep/Dec; livestock even months; inputs and freight monthly. Spot (`-SPOT`) instruments exist for every product with T+2 physical settlement via escrow.
 
+Implementation (`engine/contracts/`): symbols `FX-<code>-<month letter><yy>` (e.g. `FX-WHT-Z26`) and `FX-<code>-SPOT`; months listed 12 months ahead; last trading day = the business day before the 15th of the contract month (holiday calendar to come); engine prices are ticks, money is integer cents; per contract the dynamic circuit-breaker band is a quarter of the daily limit and market-order protection a tenth. A test reads this table and fails if code and document disagree.
+
 Options (phase 3): European options on futures, Black-76 valuation, premium-style, strikes every 2% of price.
 
 ## 2. Topology
