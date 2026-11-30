@@ -14,7 +14,23 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 **Health:** all engine tests passing; nothing deployed yet (no server)
 
 **Next:** order entry server with live price feed, then margin and paper-money accounts
+
+**Estimated finish:** backend 10–14 Dec · screens 30 Dec–6 Jan · ready to go live 12–20 Jan (live 1–2 days after server and domain are set up)
 <!-- brief:end -->
+
+## Milestone estimate (re-estimate every run)
+
+Pace assumption: one automated build session per day at 06:12 Israel time, pushed before the 10:00 report, each finishing 1–2 checklist items; large items (server, ledger, risk, terminal) take 2–3 sessions. Completion % weights: Phase 1 = 10%, Phase 2 = 40%, Phase 3 = 30%, Phase 4 = 20%; within a phase, by checklist items done.
+
+| Milestone | Remaining work | Estimated finish | Depends on |
+|---|---|---|---|
+| Phase 1 — blueprint | none | Done 30 Nov 2026 | — |
+| Phase 2 — backend, matching, clearing | 8 items, ~10–14 sessions | 10–14 Dec 2026 | — |
+| Phase 3 — terminal and public site | 6 items, ~12–18 sessions | 30 Dec 2026 – 6 Jan 2027 | Gal's screen review (each day of waiting adds about a day) |
+| Phase 4 — bot, security, packaging | 4 items, ~6–9 sessions | 12–20 Jan 2027 (deployment-ready) | — |
+| Live on farmexc.com (simulation mode) | deploy + checks, 1–2 sessions | 1–2 days after the server and DNS exist | Gal: Oracle Cloud account, DNS at the registrar |
+
+Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift every later date by the same number of days.
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)

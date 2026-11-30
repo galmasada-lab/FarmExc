@@ -1,11 +1,12 @@
-name: Daily 13:00 progress report
+name: Daily 10:00 progress report
 
 on:
   schedule:
-    # GitHub cron runs in UTC. 13:00 Israel time is 11:00 UTC in winter and 10:00 UTC in summer;
-    # both run, and the script posts only from the one where it is 13:00 in Asia/Jerusalem.
-    - cron: "0 10 * * *"
-    - cron: "0 11 * * *"
+    # GitHub cron runs in UTC. 10:00 Israel time is 08:00 UTC in winter (UTC+2) and 07:00 UTC in
+    # summer (UTC+3). Both run; the script posts only from the schedule that matches Israel's current
+    # offset, so a late-starting run still posts exactly once.
+    - cron: "0 7 * * *"
+    - cron: "0 8 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -23,4 +24,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: bash .github/scripts/daily-report.sh

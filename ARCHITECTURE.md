@@ -154,5 +154,5 @@ server/          (phase 2) gateway, risk, ledger writer, market data
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          (phase 4) compose, Caddyfile, systemd units
-.github/         CI and the daily 13:00 progress report
+.github/         CI and the daily 10:00 progress report (Israel time)
 ```
