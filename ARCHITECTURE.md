@@ -1,0 +1,158 @@
+# FarmExc — System Architecture
+
+Status: Phase 1 blueprint, v1.0 (2026-11-30). Source of truth for schemas, contracts and topology.
+Companion docs: `PROGRESS.md` (task state), FarmExc Global Master Platform Blueprint (business design).
+
+## 0. Decisions on record
+
+| # | Decision | Why |
+|---|----------|-----|
+| D1 | **Simulation mode by default.** All balances are paper money; every price, page and API response carries `"mode":"simulation"` and the site shows a "Simulated market" banner. Market-maker bot orders are tagged `account=mm-sim-*`. | Running real-money futures, margin and clearing requires licences (e.g. CFTC DCM + DCO in the US, MiFID/EMIR in the EU, Israel Securities Authority). Showing simulated flow as real trading would mislead users. The real-money switch is a config flag that stays off until licensed partners are in place. |
+| D2 | Matching engine, risk and ledger posting run in **one Go process** (`farmexcd`), single-threaded per instrument shard. | Determinism and event-sourced replay are simplest with one sequencer; Go gives sub-microsecond matching on 2 vCPUs with one static binary and low memory. |
+| D3 | **Integers everywhere.** Prices are integer ticks, quantities integer lots, money integer minor units (cents). No floats in matching, margin or ledger. | Exactness; reproducible replay. |
+| D4 | **Event sourcing.** Every inbound command is sequenced and appended to a write-ahead journal before it is applied. State = replay(journal) from last snapshot. | Crash recovery, audit, deterministic tests. |
+| D5 | **PostgreSQL 16** (tuned for 2 GB shared memory) is the system of record for ledger, accounts, KYC and history. No Redis: hot state lives in the engine's memory. | One fewer moving part; fits the free-tier footprint. |
+| D6 | Frontend: **Next.js static export + TypeScript + Tailwind**, served by **Caddy** (automatic Let's Encrypt). Charts and depth ladder are custom Canvas code, no paid widgets. | No Node server process in production; lowest memory. |
+| D7 | Hosting target: **Oracle Cloud Always Free, Ampere A1** (we budget 2 OCPU / 12 GB of the free allowance), Ubuntu 24.04, Docker Compose, systemd for restart. $0/month. | Only major free tier with this much RAM. Needs an account created by the owner (credential blocker). |
+| D8 | All contracts are **metric tonnes, USD**, globally standard. Other currencies settle via FX conversion with haircuts. | Global, farmer-readable units; differentiates from bushel/pound legacy contracts. |
+| D9 | Market data is **self-produced** (our own trades and book) plus free public references (USDA, FAO, World Bank pink sheet) for context. No paid feeds. | Zero cost mandate. |
+
+## 1. Asset taxonomy and contract specifications
+
+FarmExc design values, modelled on exchange conventions; to be reviewed by a commodity specialist before any real-money launch.
+
+| Symbol | Product | Size | Quote | Tick (value) | Daily limit (expandable 50%) | Match | Settlement |
+|---|---|---|---|---|---|---|---|
+| FX-WHT | Milling wheat | 50 t | USD/t | 0.25 ($12.50) | ±25 | FIFO | Physical, warehouse receipt |
+| FX-CRN | Yellow corn | 50 t | USD/t | 0.25 ($12.50) | ±20 | FIFO | Physical, warehouse receipt |
+| FX-SOY | Soybeans | 50 t | USD/t | 0.25 ($12.50) | ±40 | FIFO | Physical, warehouse receipt |
+| FX-RCE | Rough rice | 20 t | USD/t | 0.50 ($10) | ±30 | FIFO | Physical, warehouse receipt |
+| FX-BRL | Feed barley | 50 t | USD/t | 0.25 ($12.50) | ±20 | FIFO | Physical, warehouse receipt |
+| FX-CNL | Canola / rapeseed | 20 t | USD/t | 0.10 ($2) | ±45 | FIFO | Physical, warehouse receipt |
+| FX-KCA | Arabica coffee (green) | 10 t | USD/t | 1.00 ($10) | ±800 | Pro-rata | Physical, certified warehouse |
+| FX-CCO | Cocoa beans | 10 t | USD/t | 1.00 ($10) | ±1,000 | Pro-rata | Physical, certified warehouse |
+| FX-SGR | Raw sugar | 50 t | USD/t | 0.10 ($5) | ±40 | Pro-rata | Physical, FOB port |
+| FX-CTN | Cotton lint | 20 t | USD/t | 0.50 ($10) | ±100 | FIFO | Physical, certified warehouse |
+| FX-OLV | Extra virgin olive oil | 10 t | USD/t | 5.00 ($50) | ±600 | FIFO | Physical, bonded tank |
+| FX-DTE | Medjool dates | 5 t | USD/t | 10.00 ($50) | ±800 | FIFO | Spot only, cold store receipt |
+| FX-OJC | Frozen concentrated orange juice | 5 t | USD/t | 5.00 ($25) | ±400 | FIFO | Physical, cold store |
+| FX-LCT | Live cattle | 20 t live weight | USD/t | 1.00 ($20) | ±150 | FIFO | Physical, approved yards |
+| FX-FCT | Feeder cattle | 20 t live weight | USD/t | 1.00 ($20) | ±200 | FIFO | Cash vs FarmExc feeder index |
+| FX-LHG | Lean hogs | 20 t carcass | USD/t | 1.00 ($20) | ±150 | FIFO | Cash vs FarmExc hog index |
+| FX-MLK | Raw milk (3.5% fat) | 100 t | USD/t | 0.50 ($50) | ±60 | FIFO | Cash vs FarmExc milk index |
+| FX-URE | Granular urea | 100 t | USD/t | 0.50 ($50) | ±60 | FIFO | Cash vs FarmExc urea index |
+| FX-POT | Potash (MOP) | 100 t | USD/t | 0.50 ($50) | ±50 | FIFO | Cash vs FarmExc potash index |
+| FX-H2O | Water entitlement | 10 ML | USD/ML | 1.00 ($10) | ±100 | FIFO | Spot transfer, jurisdiction-specific registry |
+| FX-RFR | Reefer freight (40 ft, route index) | 1 FEU | USD/FEU | 5.00 ($5) | ±500 | FIFO | Cash vs FarmExc route index |
+
+Contract months: grains Mar/May/Jul/Sep/Dec; softs Mar/May/Jul/Sep/Dec; livestock even months; inputs and freight monthly. Spot (`-SPOT`) instruments exist for every product with T+2 physical settlement via escrow.
+
+Options (phase 3): European options on futures, Black-76 valuation, premium-style, strikes every 2% of price.
+
+## 2. Topology
+
+```
+ browser ──HTTPS/WSS──► Caddy (TLS, static site, rate limits)
+                           │
+                           ▼
+                  farmexcd (Go, one process)
+   ┌────────────────────────────────────────────────────────┐
+   │ API gateway (REST + WebSocket, auth, validation)        │
+   │        │ commands                                       │
+   │        ▼                                                │
+   │ Sequencer ──► Journal (append-only file, fsync batch)    │
+   │        │                                                │
+   │        ▼                                                │
+   │ Matching engine (one goroutine per instrument shard)     │
+   │        │ events                                         │
+   │   ┌────┴─────────────┬───────────────┬────────────────┐  │
+   │   ▼                  ▼               ▼                ▼  │
+   │ Risk & margin   Ledger writer   Market data       Surveillance
+   │ (pre-trade,     (batched to     (L1/L2/L3 deltas, (wash trade,
+   │  MTM, liquid.)   Postgres)       OHLCV, tape)      spoofing)
+   └────────────────────────────────────────────────────────┘
+                           │
+                           ▼
+                  PostgreSQL 16 (ledger, accounts, KYC, history)
+   mm-bot (Go, separate container): simulated liquidity, labelled
+```
+
+Memory budget (12 GB): Postgres 3 GB, farmexcd 2 GB, Caddy 100 MB, bot 200 MB, OS/headroom remainder.
+
+## 3. Matching engine (`engine/`)
+
+- Book per instrument: price ladder per side kept as a sorted slice (best at the end), each level a doubly linked FIFO queue for O(1) cancel.
+- Algorithms per instrument: **price-time FIFO** or **pro-rata** (allocation by visible size, floor, leftovers in time order).
+- Order types: Limit, Market (converted to a protected limit: reference ± protection band), Stop (to market), Stop-Limit, Iceberg (display size; refill goes to the back of the queue).
+- Time in force: GTC, DAY (cancelled at session end), IOC, FOK (all-or-nothing pre-check, never partially fills).
+- Self-trade prevention: an incoming order never trades with its own account's resting orders; the incoming remainder is cancelled.
+- Price limits: limit prices outside settlement ± daily limit are rejected; market orders are capped at the limit.
+- Dynamic circuit breaker: an aggressive order may not trade more than `DynamicBand` ticks from the reference price; if it would, matching stops, the instrument halts, and the remainder is cancelled. Resume is an explicit command.
+- Amend: quantity reduction keeps queue priority; price change or size increase re-enters with new priority.
+- Determinism: engine assigns order and trade IDs; replaying the journal reproduces the exact event stream (tested).
+
+Commands: `AddInstrument, NewOrder, Cancel, Replace, Halt, Resume, EndSession`.
+Events: `Accepted, Rejected, Trade, Cancelled, Amended, Triggered, Halted, Resumed, SessionEnded`.
+
+Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustained on 2 vCPUs (expect > 500,000/s in-engine).
+
+## 4. Risk and margin
+
+- SPAN-style scenario grid per contract: 16 scenarios (price move ±1/3, ±2/3, ±3/3 of the price scan range, volatility up/down, plus two extreme moves at 2× range weighted 35%). Futures only use the price dimension until options launch.
+- Maintenance margin = worst scenario loss per portfolio; initial margin = 110% of maintenance.
+- Credits: inter-month spread credit and inter-commodity credits (e.g. wheat–corn) from a configurable table.
+- Pre-trade check: new order rejected if post-trade initial margin would exceed available collateral.
+- Mark-to-market: continuous on last trade; daily variation settlement at session end.
+- Liquidation waterfall: margin call → block risk-increasing orders → cancel open orders → liquidate with IOC limit orders inside the band → member collateral → member default fund contribution → FarmExc skin-in-the-game → mutualised default fund. (Paper money in simulation mode.)
+- Weather shock handling: daily limits expand 50% the session after a limit-locked close.
+
+## 5. Double-entry ledger (PostgreSQL)
+
+```
+accounts(id, owner_id, currency, kind)           kind: cash|margin_locked|fees|settlement|default_fund
+journal_entries(id, ts, kind, ref_type, ref_id, engine_seq)
+postings(entry_id, account_id, amount_minor)     amount signed; sum per entry = 0 (deferred constraint trigger)
+balances(account_id, amount_minor, as_of_entry)  maintained by trigger, read-optimised
+```
+- Append-only: UPDATE/DELETE revoked from the app role and blocked by trigger.
+- Every engine trade produces fee and settlement entries keyed by `engine_seq`, so ledger writes are idempotent on replay.
+- Daily reconciliation job: sum of all postings = 0 per currency; engine positions = ledger positions.
+
+## 6. Physical settlement and escrow
+
+- Digital warehouse receipt: issued by an approved warehouse operator, unique ID, product, grade, quantity, location, encumbrance status. Delivery = transfer of receipt against payment.
+- Escrow states: `funded → goods_in_transit → inspected → released | disputed → resolved`.
+- Inspection record: inspector, grade results vs contract spec, photos, lab report hash.
+- Real escrow requires a licensed partner; in simulation mode the state machine runs on paper balances.
+
+## 7. Market data
+
+- WebSocket channels: `l1:<sym>` (best bid/ask), `l2:<sym>` (aggregated depth deltas), `l3:<sym>` (order-by-order, authorised members only), `trades:<sym>`, `ohlcv:<sym>:<1m|5m|1h|1d>`.
+- Snapshot + sequence-numbered deltas; clients resync on gap.
+
+## 8. Surveillance
+
+- Wash trades: trades between accounts with the same beneficial owner.
+- Spoofing / layering: large orders cancelled within N ms of an opposite-side fill, ratio thresholds per account.
+- Admin queue for alerts, KYC/AML review, circuit-breaker overrides, contract creation wizard.
+
+## 9. Security
+
+TLS everywhere (Caddy), Argon2id passwords + TOTP, short-lived JWT with WebSocket auth on connect, per-account and per-IP rate limits, parameterised SQL only, CSP + CSRF tokens, hash-chained audit log of every command (journal entries chained by SHA-256).
+
+## 10. Deployment
+
+- `docker-compose.yml`: `caddy`, `farmexcd`, `postgres`, `mm-bot`; restart `unless-stopped`; health checks on `/healthz` and WebSocket ping.
+- Zero-downtime deploy: blue/green `farmexcd` behind Caddy; journal replay on start.
+- DNS: `farmexc.com` and `www.farmexc.com` A records → server IP (owner action at the registrar).
+
+## 11. Repository layout
+
+```
+engine/          Go module: order book, matching, journal, tests, benchmarks
+server/          (phase 2) gateway, risk, ledger writer, market data
+web/             (phase 3) Next.js terminal and public portal
+bot/             (phase 4) market maker simulator
+deploy/          (phase 4) compose, Caddyfile, systemd units
+.github/         CI and the daily 13:00 progress report
+```
