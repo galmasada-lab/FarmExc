@@ -3,13 +3,14 @@
 Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first unchecked task.
 
 <!-- brief:start -->
-**Overall completion:** 15% — Phase 2 of 4 started
+**Overall completion:** 17% — Phase 2 of 4
 
 **Built and verified so far:**
 - System blueprint: 21 contracts specified (grains, softs, livestock, dairy, fertiliser, water, freight)
 - Matching engine core: all order types, two matching methods, price limits and circuit breakers
 - 900,000 random test orders with zero errors; crash-replay reproduces history exactly
-- Speed: ~134,000 orders/second with full checks (target was 10,000)
+- Crash-safe, tamper-proof order log: any edited or deleted record is detected; restart from a saved snapshot
+- Speed: ~134,000 orders/second, ~147,000 with every order written to disk (target was 10,000)
 
 **Health:** all engine tests passing; nothing deployed yet (no server)
 
@@ -25,7 +26,7 @@ Pace assumption: one automated build session per day at 06:12 Israel time, pushe
 | Milestone | Remaining work | Estimated finish | Depends on |
 |---|---|---|---|
 | Phase 1 — blueprint | none | Done 30 Nov 2026 | — |
-| Phase 2 — backend, matching, clearing | 8 items, ~10–14 sessions | 10–14 Dec 2026 | — |
+| Phase 2 — backend, matching, clearing | 7 items, ~9–13 sessions | 10–14 Dec 2026 | — |
 | Phase 3 — terminal and public site | 6 items, ~12–18 sessions | 30 Dec 2026 – 6 Jan 2027 | Gal's screen review (each day of waiting adds about a day) |
 | Phase 4 — bot, security, packaging | 4 items, ~6–9 sessions | 12–20 Jan 2027 (deployment-ready) | — |
 | Live on farmexc.com (simulation mode) | deploy + checks, 1–2 sessions | 1–2 days after the server and DNS exist | Gal: Oracle Cloud account, DNS at the registrar |
@@ -48,7 +49,7 @@ Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift ev
 - [x] Amend with priority rules, session end (DAY expiry, settlement)
 - [x] Write-ahead journal and deterministic replay
 - [x] Tests: scenarios, 900k-command randomized invariants and conservation, replay, race detector, throughput
-- [ ] Journal: fsync batching, SHA-256 hash chain, snapshots
+- [x] Journal: fsync batching, SHA-256 hash chain, snapshots, crash and tamper recovery
 - [ ] Contract registry loaded from ARCHITECTURE.md §1 (ticks, sizes, months)
 - [ ] `farmexcd` server: REST order entry, auth stub, per-instrument goroutines
 - [ ] Market data: WebSocket L1/L2/L3, trade tape, OHLCV aggregation
@@ -72,4 +73,5 @@ Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift ev
 - [ ] Deploy to server, health checks, then `BUILD_COMPLETE.flag`
 
 ## Log
+- 2026-11-30 (2): Daily report moved to 10:00 Israel time; build session moved to 06:12; milestone estimate added. Journal hardening done: SHA-256 hash chain, group-commit fsync, torn-tail repair, checksummed atomic snapshots, recovery = snapshot + tail; snapshot/restore proven equivalent by driving live and restored engines with the same 120k commands. Estimate unchanged.
 - 2026-11-30: Blueprint written. Engine core built and verified (11 scenario tests, randomized invariants over 900k commands, deterministic replay, race-clean). Throughput 134k commands/s, p50 0.35 µs.

@@ -1,11 +1,7 @@
 package book
 
 import (
-	"bufio"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"sort"
 )
 
@@ -42,31 +38,27 @@ type Command struct {
 	Reason     string    `json:"r,omitempty"`
 }
 
+// Journal receives every command, already sequenced, before it is applied (write-ahead).
+type Journal interface {
+	Append(Command) error
+}
+
 // Engine routes sequenced commands to per-instrument books. It is single-threaded by design;
 // the server runs one engine per shard goroutine.
 type Engine struct {
 	books   map[string]*Book
 	ids     ids
 	seq     uint64
-	journal *bufio.Writer
+	journal Journal
 }
 
-// New returns an empty engine. If journal is non-nil every command is written to it before it is applied.
-func New(journal io.Writer) *Engine {
-	e := &Engine{books: make(map[string]*Book)}
-	if journal != nil {
-		e.journal = bufio.NewWriterSize(journal, 1<<16)
-	}
-	return e
+// New returns an empty engine. If journal is non-nil every command is appended to it before it is applied.
+func New(journal Journal) *Engine {
+	return &Engine{books: make(map[string]*Book), journal: journal}
 }
 
-// Flush pushes buffered journal entries to the underlying writer.
-func (e *Engine) Flush() error {
-	if e.journal == nil {
-		return nil
-	}
-	return e.journal.Flush()
-}
+// SetJournal attaches a journal after a restore.
+func (e *Engine) SetJournal(j Journal) { e.journal = j }
 
 // Book returns the book for a symbol, or nil.
 func (e *Engine) Book(symbol string) *Book { return e.books[symbol] }
@@ -87,17 +79,23 @@ func (e *Engine) Seq() uint64 { return e.seq }
 // Apply sequences, journals and executes one command, returning the events it produced.
 // The returned slice is owned by the caller.
 func (e *Engine) Apply(c Command) ([]Event, error) {
-	e.seq++
-	c.Seq = e.seq
+	c.Seq = e.seq + 1
 	if e.journal != nil {
-		line, err := json.Marshal(c)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := e.journal.Write(append(line, '\n')); err != nil {
-			return nil, fmt.Errorf("journal write: %w", err)
+		if err := e.journal.Append(c); err != nil {
+			return nil, fmt.Errorf("journal append: %w", err)
 		}
 	}
+	e.seq = c.Seq
+	return e.apply(c), nil
+}
+
+// ApplyJournalled re-applies a command read back from a journal during recovery.
+// It is never written to the journal again and must continue the sequence exactly.
+func (e *Engine) ApplyJournalled(c Command) ([]Event, error) {
+	if c.Seq != e.seq+1 {
+		return nil, fmt.Errorf("journal sequence gap: have %d, got %d", e.seq, c.Seq)
+	}
+	e.seq = c.Seq
 	return e.apply(c), nil
 }
 
@@ -147,29 +145,4 @@ func (e *Engine) apply(c Command) []Event {
 	out := b.out
 	b.out = nil
 	return out
-}
-
-// Replay rebuilds an engine from a journal. fn, if non-nil, receives each command's events.
-func Replay(r io.Reader, fn func(Command, []Event)) (*Engine, error) {
-	e := New(nil)
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 0, 1<<16), 1<<20)
-	for sc.Scan() {
-		if len(sc.Bytes()) == 0 {
-			continue
-		}
-		var c Command
-		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
-			return nil, fmt.Errorf("journal line %d: %w", e.seq+1, err)
-		}
-		if c.Seq != e.seq+1 {
-			return nil, errors.New("journal sequence gap")
-		}
-		e.seq = c.Seq
-		ev := e.apply(c)
-		if fn != nil {
-			fn(c, ev)
-		}
-	}
-	return e, sc.Err()
 }

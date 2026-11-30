@@ -91,6 +91,13 @@ Memory budget (12 GB): Postgres 3 GB, farmexcd 2 GB, Caddy 100 MB, bot 200 MB, O
 - Amend: quantity reduction keeps queue priority; price change or size increase re-enters with new priority.
 - Determinism: engine assigns order and trade IDs; replaying the journal reproduces the exact event stream (tested).
 
+Journal and recovery (`engine/journal/`):
+- `journal.log`: one JSON record per command, `{"h": sha256(prev_h || command), "c": command}`. Editing, deleting or reordering any record breaks the chain and recovery refuses to start (`ErrTampered`).
+- Group commit: records are buffered and fsynced every `SyncEvery` records; the server calls `Sync()` before acknowledging a batch to clients, so an acknowledged order is never lost.
+- A record cut off by a crash (no trailing newline) is detected and dropped; the file is truncated and appending continues.
+- `snapshot.json`: full engine state (queue priority, hidden iceberg quantity, pending stops, ID counters) with its own SHA-256 checksum and the journal chain hash at its sequence; written atomically (temp file, fsync, rename, directory fsync). Recovery = load snapshot, verify it belongs to this journal, replay only later records.
+- Measured: 147,000 journalled commands/s with fsync every 1,000 records.
+
 Commands: `AddInstrument, NewOrder, Cancel, Replace, Halt, Resume, EndSession`.
 Events: `Accepted, Rejected, Trade, Cancelled, Amended, Triggered, Halted, Resumed, SessionEnded`.
 

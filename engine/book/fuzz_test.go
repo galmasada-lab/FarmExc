@@ -215,9 +215,13 @@ func depthHash(e *Engine) []byte {
 	return h.Sum(nil)
 }
 
+type memJournal struct{ cmds []Command }
+
+func (m *memJournal) Append(c Command) error { m.cmds = append(m.cmds, c); return nil }
+
 func TestJournalReplayIsDeterministic(t *testing.T) {
-	var journal bytes.Buffer
-	live := New(&journal)
+	j := &memJournal{}
+	live := New(j)
 	hLive := sha256.New()
 	for _, c := range randomCommands(42, 100_000) {
 		ev, err := live.Apply(c)
@@ -226,13 +230,20 @@ func TestJournalReplayIsDeterministic(t *testing.T) {
 		}
 		eventHash(hLive, ev)
 	}
-	if err := live.Flush(); err != nil {
-		t.Fatal(err)
-	}
+	// Commands must survive a JSON round trip, as they do in the file journal.
 	hReplay := sha256.New()
-	replayed, err := Replay(bytes.NewReader(journal.Bytes()), func(_ Command, ev []Event) { eventHash(hReplay, ev) })
-	if err != nil {
-		t.Fatal(err)
+	replayed := New(nil)
+	for _, c := range j.cmds {
+		raw, _ := json.Marshal(c)
+		var back Command
+		if err := json.Unmarshal(raw, &back); err != nil {
+			t.Fatal(err)
+		}
+		ev, err := replayed.ApplyJournalled(back)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eventHash(hReplay, ev)
 	}
 	if !bytes.Equal(hLive.Sum(nil), hReplay.Sum(nil)) {
 		t.Fatal("replayed event stream differs from live stream")
@@ -243,10 +254,94 @@ func TestJournalReplayIsDeterministic(t *testing.T) {
 	if replayed.Seq() != live.Seq() {
 		t.Fatalf("seq %d vs %d", replayed.Seq(), live.Seq())
 	}
-	// A corrupted journal must be refused, not silently skipped.
-	bad := bytes.Replace(journal.Bytes(), []byte(`"q":5,`), []byte(`"q":7,`), 1)
-	if _, err := Replay(bytes.NewReader(bad), nil); err == nil {
+	gap := New(nil)
+	gap.ApplyJournalled(j.cmds[0])
+	if _, err := gap.ApplyJournalled(j.cmds[2]); err == nil {
 		t.Fatal("sequence gap not detected")
+	}
+}
+
+// TestSnapshotRestoreEquivalence restores snapshots taken mid-stream (after a JSON round trip)
+// and drives the restored engine and the live engine with the same commands: every event must
+// match, which proves priority, hidden iceberg quantity, stops and counters were all captured.
+func TestSnapshotRestoreEquivalence(t *testing.T) {
+	cmds := randomCommands(11, 120_000)
+	live := New(nil)
+	cuts := map[int]bool{5_000: true, 40_000: true, 90_000: true}
+	var restored *Engine
+	for i, c := range cmds {
+		if cuts[i] {
+			raw, err := json.Marshal(live.Snapshot())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var snap Snapshot
+			if err := json.Unmarshal(raw, &snap); err != nil {
+				t.Fatal(err)
+			}
+			if restored, err = Restore(&snap); err != nil {
+				t.Fatalf("restore at %d: %v", i, err)
+			}
+			if !bytes.Equal(depthHash(live), depthHash(restored)) {
+				t.Fatalf("depth differs right after restore at %d", i)
+			}
+		}
+		a, _ := live.Apply(c)
+		if restored != nil {
+			b, _ := restored.Apply(c)
+			ha, hb := sha256.New(), sha256.New()
+			eventHash(ha, a)
+			eventHash(hb, b)
+			if !bytes.Equal(ha.Sum(nil), hb.Sum(nil)) {
+				t.Fatalf("command %d: restored engine diverged\nlive:     %+v\nrestored: %+v", i, a, b)
+			}
+		}
+	}
+	for _, s := range restored.Symbols() {
+		checkBook(t, restored.Book(s))
+	}
+}
+
+func TestRestoreRejectsBadSnapshots(t *testing.T) {
+	live := New(nil)
+	for _, c := range randomCommands(5, 3_000) {
+		live.Apply(c)
+	}
+	good := live.Snapshot()
+	if _, err := Restore(good); err != nil {
+		t.Fatalf("good snapshot rejected: %v", err)
+	}
+	clone := func() *Snapshot {
+		raw, _ := json.Marshal(good)
+		var s Snapshot
+		json.Unmarshal(raw, &s)
+		return &s
+	}
+	var withBids int = -1
+	for i, b := range good.Books {
+		if len(b.Bids) > 1 && len(b.Asks) > 0 {
+			withBids = i
+			break
+		}
+	}
+	if withBids < 0 {
+		t.Fatal("fixture has no populated book")
+	}
+	mutations := map[string]func(*Snapshot){
+		"duplicate order":   func(s *Snapshot) { s.Books[withBids].Bids[1].ID = s.Books[withBids].Bids[0].ID },
+		"overfilled order":  func(s *Snapshot) { s.Books[withBids].Bids[0].Filled = s.Books[withBids].Bids[0].Qty },
+		"crossed book":      func(s *Snapshot) { s.Books[withBids].Bids[0].Price = s.Books[withBids].Asks[0].Price + 1 },
+		"priority reversed": func(s *Snapshot) { b := s.Books[withBids].Bids; b[0], b[1] = b[1], b[0] },
+		"zero visible":      func(s *Snapshot) { s.Books[withBids].Bids[0].Visible = 0 },
+		"id beyond counter": func(s *Snapshot) { s.OrderID = 0 },
+		"duplicate symbol":  func(s *Snapshot) { s.Books = append(s.Books, s.Books[0]) },
+	}
+	for name, mutate := range mutations {
+		s := clone()
+		mutate(s)
+		if _, err := Restore(s); err == nil {
+			t.Errorf("%s: corrupted snapshot accepted", name)
+		}
 	}
 }
 
