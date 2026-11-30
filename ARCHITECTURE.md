@@ -151,6 +151,8 @@ TLS everywhere (Caddy), Argon2id passwords + TOTP, short-lived JWT with WebSocke
 
 ## 10. Deployment
 
+Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/bootstrap.sh`.
+
 - `docker-compose.yml`: `caddy`, `farmexcd`, `postgres`, `mm-bot`; restart `unless-stopped`; health checks on `/healthz` and WebSocket ping.
 - Zero-downtime deploy: blue/green `farmexcd` behind Caddy; journal replay on start.
 - DNS: `farmexc.com` and `www.farmexc.com` A records → server IP (owner action at the registrar).
@@ -162,6 +164,6 @@ engine/          Go module: order book, matching, journal, tests, benchmarks
 server/          (phase 2) gateway, risk, ledger writer, market data
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
-deploy/          (phase 4) compose, Caddyfile, systemd units
+deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile
 .github/         CI and the daily 10:00 progress report (Israel time)
 ```

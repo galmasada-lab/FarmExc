@@ -22,3 +22,24 @@ jobs:
       - run: go vet ./...
       - run: go test -race -short ./...
       - run: go test ./...
+
+  deploy-scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          sudo apt-get install -y -q shellcheck
+          shellcheck -S warning deploy/bootstrap.sh
+          mkdir -p /tmp/sc
+          awk "/<<'GOLIVE'/{f=1;next}/^GOLIVE$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/golive.sh
+          awk "/<<'UPDATE'/{f=1;next}/^UPDATE$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/update.sh
+          shellcheck -S warning /tmp/sc/golive.sh /tmp/sc/update.sh
+      - name: bootstrap runs twice cleanly
+        run: |
+          sudo SKIP_SYSTEMD=1 bash deploy/bootstrap.sh
+          sudo cp /etc/farmexc/env /tmp/env1
+          sudo SKIP_SYSTEMD=1 bash deploy/bootstrap.sh
+          sudo cmp /etc/farmexc/env /tmp/env1
+          test "$(sudo iptables -S INPUT | grep -cE 'dport (80|443)')" = 3
+          test -x /usr/local/sbin/farmexc-golive
