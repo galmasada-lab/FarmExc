@@ -17,7 +17,7 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 <!-- brief:end -->
 
 ## Blockers needing the owner
-- [ ] Give the Claude GitHub App access to `galmasada-lab/farmexc` (pushes are refused until then)
+- [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
 - [ ] Oracle Cloud Always Free account (or another server) for hosting — phase 4
 - [ ] DNS for farmexc.com pointed at the server — phase 4
 
