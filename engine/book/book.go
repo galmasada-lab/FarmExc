@@ -517,3 +517,9 @@ func (b *Book) Status() Status { return b.status }
 
 // Last trade price, if any.
 func (b *Book) Last() (int64, bool) { return b.last, b.hasLast }
+
+// Settlement price, if any.
+func (b *Book) Settlement() (int64, bool) { return b.settle, b.hasSettle }
+
+// Symbol of the instrument.
+func (b *Book) Symbol() string { return b.spec.Symbol }

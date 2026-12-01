@@ -307,3 +307,21 @@ func TestValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestAccessors(t *testing.T) {
+	h := newHarness(t, Spec{Symbol: "FX-CRN-SPOT", Settlement: 800})
+	b := h.e.Book(h.s)
+	if b.Symbol() != "FX-CRN-SPOT" {
+		t.Fatalf("symbol %q", b.Symbol())
+	}
+	if s, ok := b.Settlement(); !ok || s != 800 {
+		t.Fatalf("settlement %d %v", s, ok)
+	}
+	h.do(Command{Kind: CmdEndSession, Settlement: 810})
+	if s, _ := b.Settlement(); s != 810 {
+		t.Fatalf("settlement after session %d", s)
+	}
+	if _, ok := newHarness(t, Spec{}).e.Book("FX-WHT").Settlement(); ok {
+		t.Fatal("no settlement expected")
+	}
+}
