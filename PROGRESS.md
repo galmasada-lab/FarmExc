@@ -3,21 +3,19 @@
 Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first unchecked task.
 
 <!-- brief:start -->
-**Overall completion:** 22% — Phase 2 of 4
+**Overall completion:** 33% — Phase 2 of 4 (backend more than half done)
 
-**Built and verified so far:**
-- System blueprint: 21 contracts specified (grains, softs, livestock, dairy, fertiliser, water, freight)
-- Matching engine core: all order types, two matching methods, price limits and circuit breakers
-- Crash-safe, tamper-proof order log: any edited or deleted record is detected; restart from a saved snapshot
-- All 21 products set up as 147 tradable contracts (spot plus futures months), each test-traded
-- Go-live guide and server setup scripts ready (free Oracle server, exact GoDaddy settings, tested)
-- Speed: ~134,000 orders/second, ~147,000 with every order written to disk (target was 10,000)
+**Built and verified since yesterday:**
+- The exchange server: people can open a paper-money session, see all 166 listed contracts, and place, change and cancel orders over the internet API
+- Every order is saved to disk before it is confirmed; restarts and crashes lose nothing (tested by stopping and restarting the real program)
+- Live price feed: best prices, full order book, every trade and price candles stream to screens instantly; your own fills arrive privately
+- Everything is stamped "simulation"; the server refuses to start in any other mode
 
-**Health:** all engine tests passing; nothing deployed yet (no server)
+**Health:** all tests passing (engine and server, including stress tests with many traders at once); nothing deployed yet (no server)
 
-**Next:** order entry server with live price feed, then margin and paper-money accounts
+**Next 24 hours:** paper-money accounts and ledger in the database, then margin and risk checks
 
-**Estimated finish:** backend 10–13 Dec · screens 26 Dec–1 Jan · ready to go live 4–10 Jan · go-live itself under 15 minutes (DEPLOYMENT.md)
+**Estimated finish:** backend 4–7 Dec · screens 14–22 Dec · ready to go live 19–29 Dec · go-live itself under 15 minutes (DEPLOYMENT.md)
 <!-- brief:end -->
 
 ## Milestone estimate (re-estimate every run)
@@ -27,12 +25,14 @@ Pace assumption: one automated build session per day at 06:12 Israel time, pushe
 | Milestone | Remaining work | Estimated finish | Depends on |
 |---|---|---|---|
 | Phase 1 — blueprint | none | Done 30 Nov 2026 | — |
-| Phase 2 — backend, matching, clearing | 6 items, ~9–12 sessions | 10–13 Dec 2026 | — |
-| Phase 3 — terminal and public site | 6 items, ~12–17 sessions, verified by automated visual and flow tests | 26 Dec 2026 – 1 Jan 2027 | — |
-| Phase 4 — bot, security, packaging | 4 items left, ~6–8 sessions | 4–10 Jan 2027 (deployment-ready) | — |
+| Phase 2 — backend, matching, clearing | 4 items (ledger, risk, physical settlement, stress test), ~3–5 sessions | 4–7 Dec 2026 | — |
+| Phase 3 — terminal and public site | 6 items, ~8–13 sessions, verified by automated visual and flow tests | 14–22 Dec 2026 | — |
+| Phase 4 — bot, security, packaging | 4 items left, ~4–6 sessions | 19–29 Dec 2026 (deployment-ready) | — |
 | Live on farmexc.com (simulation mode) | DEPLOYMENT.md Part B | Under 15 minutes after Gal runs Part B | Gal: Part A done beforehand (Oracle account + server) |
 
 Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift every later date by the same number of days.
+
+Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessions (server, market data), so remaining work was re-scaled by the observed pace (about 1.5× the original estimate, not the full 4×, since one fast day is thin evidence and the ledger adds a database dependency). Dates moved 1–2 weeks earlier.
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
@@ -52,9 +52,9 @@ Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift ev
 - [x] Tests: scenarios, 900k-command randomized invariants and conservation, replay, race detector, throughput
 - [x] Journal: fsync batching, SHA-256 hash chain, snapshots, crash and tamper recovery
 - [x] Contract registry loaded from ARCHITECTURE.md §1 (ticks, sizes, months, expiry, symbols; test keeps doc and code in sync)
-- [ ] `farmexcd` server: REST order entry, auth stub, per-instrument goroutines
-- [ ] Market data: WebSocket L1/L2/L3, trade tape, OHLCV aggregation
-- [ ] Postgres double-entry ledger: schema, append-only triggers, trade posting, reconciliation
+- [x] `farmexcd` server: REST order entry, auth stub, sharded engine goroutines with group commit (ARCHITECTURE.md §3a)
+- [x] Market data: WebSocket L1/L2/L3, trade tape, OHLCV aggregation, private order stream (§7)
+- [ ] Postgres double-entry ledger: schema, append-only triggers, trade posting, reconciliation; persist trade tape and candles (in memory today)
 - [ ] Risk engine: SPAN-style scenario margin, pre-trade check, MTM, liquidation waterfall
 - [ ] Physical settlement: warehouse receipts, escrow state machine, inspection records
 - [ ] Concurrency stress test: 10,000+ orders/s through the server end to end
@@ -76,6 +76,7 @@ Verified autonomously, no manual review gate (Gal, 2026-11-30): every screen get
 - [ ] Rehearse the full go-live locally (compose up, Caddy with a local certificate, /healthz, redirects), then `BUILD_COMPLETE.flag`
 
 ## Log
+- 2026-12-01: `farmexcd` server built: shards with their own journals (products assigned in a persisted layout, data directory locked), group commit (fsync before any reply), checkpoints, REST v1 with JWT auth stub, every response marked simulation, non-simulation mode refuses to start. Market data built: own RFC 6455 WebSocket (Go module downloads are blocked in the build sandbox, so no third-party library), L1/L2/L3 + tape + candles + private order stream with sequenced snapshot/deltas. Verified: concurrent randomized tests rebuild the book from the streams and match the engine; crash/restart tests; real binary start/stop/restart; Node WebSocket interop; two deliberate bugs injected to confirm the tests catch them. Note for the ledger: Go modules can be fetched from GitHub directly (GOPROXY=direct) but sum.golang.org is blocked here, so CI must cross-check go.sum against the checksum database; PostgreSQL 16 is available locally for tests. Estimate moved 1–2 weeks earlier.
 - 2026-11-30 (4): Gal removed the manual screen-review gate: Phase 3 is verified by Playwright visual snapshots, responsive viewports, accessibility and flow tests, then straight into Phase 4. DEPLOYMENT.md + deploy/bootstrap.sh + farmexc-golive/farmexc-update written; current DNS found at GoDaddy (parking A records); bootstrap tested twice on Ubuntu 24.04 (found and fixed: missing ssh-keygen package, duplicated firewall rules on re-run); CI now checks the scripts. Estimates: screens about 4 days earlier (no review wait), deployment-ready 4–10 Jan.
 - 2026-11-30 (3): Contract registry: 21 products, 147 listed contracts at a 12-month horizon, tick/notional math in integer cents, expiry rule, symbol parse/format, engine specs; test cross-checks ARCHITECTURE.md (verified it fails on a deliberate mismatch). Completion method changed to work-weighted (item count overstated progress). Phase 2 estimate tightened by a day.
 - 2026-11-30 (2): Daily report moved to 10:00 Israel time; build session moved to 06:12; milestone estimate added. Journal hardening done: SHA-256 hash chain, group-commit fsync, torn-tail repair, checksummed atomic snapshots, recovery = snapshot + tail; snapshot/restore proven equivalent by driving live and restored engines with the same 120k commands. Estimate unchanged.
