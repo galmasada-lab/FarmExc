@@ -120,6 +120,9 @@ Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustai
 | POST | `/api/v1/session` | — | open a paper-money session |
 | GET | `/api/v1/instruments` | — | contracts with status, last, settlement, best bid/ask |
 | GET | `/api/v1/instruments/{symbol}/book?depth=N` | — | aggregated depth (1–100 levels) |
+| GET | `/api/v1/instruments/{symbol}/trades?limit=N` | — | recent trades (§7) |
+| GET | `/api/v1/instruments/{symbol}/candles?interval=1m` | — | OHLCV bars (§7) |
+| GET | `/api/v1/stream` | token via `auth` op | WebSocket market data and private order events (§7) |
 | POST | `/api/v1/orders` | Bearer | `{symbol, side, type, tif, priceCents, stopPriceCents, qty, display}` |
 | PATCH | `/api/v1/orders/{symbol}/{id}` | Bearer | amend `{priceCents, qty}` |
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
@@ -161,6 +164,15 @@ balances(account_id, amount_minor, as_of_entry)  maintained by trigger, read-opt
 - WebSocket channels: `l1:<sym>` (best bid/ask), `l2:<sym>` (aggregated depth deltas), `l3:<sym>` (order-by-order, authorised members only), `trades:<sym>`, `ohlcv:<sym>:<1m|5m|1h|1d>`.
 - Snapshot + sequence-numbered deltas; clients resync on gap.
 
+Implementation (`server/internal/marketdata`, `server/internal/ws`):
+- Endpoint `GET /api/v1/stream` (WebSocket, RFC 6455, own standard-library implementation; browser origins must match the host). Client ops (JSON): `{"op":"auth","token":…}`, `{"op":"subscribe","channels":[…]}`, `{"op":"unsubscribe","channels":[…]}`, `{"op":"ping"}`. Max 200 subscriptions and 16 KB per client message; server pings every 30 s and drops a connection idle for 90 s.
+- Server messages: `{"mode":"simulation","type":"snapshot|delta|event|subscribed|unsubscribed|authenticated|error|pong","channel":…,"seq":n,"data":…}`. Each channel has its own sequence: the snapshot carries the current `seq`, deltas follow as seq+1, seq+2, …; on a gap the client re-subscribes.
+- Deltas: `l1` the new top of book; `l2` changed levels `{priceCents,qty,orders}` (qty 0 = level gone); `l3` changed orders `{id,side,priceCents,qty,priority}` (qty 0 = gone; queue order within a level is ascending `priority`; no accounts); `trades` new prints `{id,timeMs,priceCents,qty,aggressor}`; `ohlcv` the current bar `{time,open,high,low,close,volume,trades}` (UTC-aligned buckets).
+- Private channel `orders` (needs `auth`): the account's own accepted/amended/cancelled/rejected/triggered events and fills, as taker or maker.
+- Deltas are computed on the instrument's shard goroutine right after the batch is fsynced, and snapshots are taken on the same goroutine, so a subscription never misses or duplicates an update and never shows unacknowledged state. A subscriber whose 1,024-message buffer fills is disconnected (close 1008) rather than slowing the engine.
+- REST history: `GET /api/v1/instruments/{sym}/trades?limit=N` (last 500 kept) and `/candles?interval=1m|5m|1h|1d` (last 500 closed bars + the current one). Tape and candles are in memory for now; they are persisted with the Postgres history work.
+- Tests rebuild L2, L3 (including queue order) and candles from the streams under concurrent random trading, with a late subscriber, and compare them with the engine; Node's built-in WebSocket client was used to check interoperability.
+
 ## 8. Surveillance
 
 - Wash trades: trades between accounts with the same beneficial owner.
@@ -183,7 +195,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth); next: market data, risk, ledger writer
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket); next: ledger, risk
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile

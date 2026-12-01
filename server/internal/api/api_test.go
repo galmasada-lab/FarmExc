@@ -16,13 +16,36 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
+	"github.com/galmasada-lab/farmexc/server/internal/ws"
 )
 
 var day = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
+// clock is a settable test clock shared by the engine shards.
+var clock = &testClock{t: day}
+
+type testClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *testClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *testClock) set(t time.Time) {
+	c.mu.Lock()
+	c.t = t
+	c.mu.Unlock()
+}
+
 type env struct {
+	hub *marketdata.Hub
 	t   *testing.T
 	ts  *httptest.Server
 	r   *shard.Router
@@ -31,15 +54,17 @@ type env struct {
 
 func newEnv(t *testing.T, dir string) *env {
 	t.Helper()
-	r, err := shard.Open(dir, 2, contracts.All(day, 12), refdata.Opening, shard.Options{})
+	hub := marketdata.NewHub(2)
+	r, err := shard.Open(dir, 2, contracts.All(day, 12), refdata.Opening, shard.Options{OnCommit: hub.OnCommit, Now: clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}
+	hub.SetRouter(r)
 	signer, err := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, r: r, dir: dir, ts: httptest.NewServer((&Server{Router: r, Signer: signer}).Handler())}
+	e := &env{t: t, r: r, dir: dir, hub: hub, ts: httptest.NewServer((&Server{Router: r, Signer: signer, Hub: hub}).Handler())}
 	t.Cleanup(e.close)
 	return e
 }
@@ -104,7 +129,7 @@ func (e *env) login(account string) string {
 	return s.Token
 }
 
-func (e *env) order(tok string, req OrderReq) (int, []OrderEvent) {
+func (e *env) order(tok string, req OrderReq) (int, []marketdata.OrderEvent) {
 	e.t.Helper()
 	r := e.call("POST", "/api/v1/orders", tok, req)
 	var o OrderResp
@@ -220,18 +245,18 @@ func TestVisibleShowsOnlyTheCallersSide(t *testing.T) {
 		{Type: book.EvTrade, Seq: 7, Symbol: "FX-CRN-SPOT", OrderID: 9, Account: "alice", TakerSide: book.Sell, MakerID: 4, MakerAccount: "bob", Price: 759, Qty: 2, TradeID: 3},
 		{Type: book.EvTriggered, Seq: 7, Symbol: "FX-CRN-SPOT", OrderID: 5, Account: "carol"},
 	}
-	taker := Visible(ev, "alice", p)
+	taker := marketdata.Visible(ev, "alice", p)
 	if len(taker) != 2 || taker[1].Role != "taker" || taker[1].Side != "sell" || taker[1].OrderID != 9 || taker[1].PriceCents != 18_975 {
 		t.Fatalf("taker %+v", taker)
 	}
-	maker := Visible(ev, "bob", p)
+	maker := marketdata.Visible(ev, "bob", p)
 	if len(maker) != 1 || maker[0].Role != "maker" || maker[0].Side != "buy" || maker[0].OrderID != 4 || maker[0].TradeID != 3 {
 		t.Fatalf("maker %+v", maker)
 	}
-	if got := Visible(ev, "carol", p); len(got) != 1 || got[0].Type != "triggered" {
+	if got := marketdata.Visible(ev, "carol", p); len(got) != 1 || got[0].Type != "triggered" {
 		t.Fatalf("carol %+v", got)
 	}
-	if got := Visible(ev, "dave", p); len(got) != 0 || got == nil {
+	if got := marketdata.Visible(ev, "dave", p); len(got) != 0 || got == nil {
 		t.Fatalf("dave %+v", got)
 	}
 }
@@ -363,5 +388,171 @@ func TestConcurrentClients(t *testing.T) {
 		if accepted[sym] != 2*traded[sym]+cancelled[sym]+resting {
 			t.Fatalf("%s: accepted %d != 2*traded %d + cancelled %d + resting %d", sym, accepted[sym], traded[sym], cancelled[sym], resting)
 		}
+	}
+}
+
+type streamClient struct {
+	t *testing.T
+	c *ws.Conn
+}
+
+func (e *env) dialStream() *streamClient {
+	e.t.Helper()
+	c, err := ws.Dial("ws"+strings.TrimPrefix(e.ts.URL, "http")+"/api/v1/stream", nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { c.Close() })
+	return &streamClient{t: e.t, c: c}
+}
+
+func (s *streamClient) send(v any) {
+	b, _ := json.Marshal(v)
+	if err := s.c.WriteMessage(ws.OpText, b); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *streamClient) next() map[string]any {
+	s.t.Helper()
+	s.c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, b, err := s.c.ReadMessage()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		s.t.Fatal(err)
+	}
+	if m["mode"] != "simulation" {
+		s.t.Fatalf("stream message not marked simulation: %s", b)
+	}
+	return m
+}
+
+func TestStreamEndToEnd(t *testing.T) {
+	e := newEnv(t, t.TempDir())
+	alice, bob := e.login("alice"), e.login("bob")
+	const sym = "FX-CTN-SPOT"
+
+	anon := e.dialStream()
+	anon.send(map[string]any{"op": "subscribe", "channels": []string{"l2:" + sym, "trades:" + sym, "l3:" + sym, "l2:FX-NOPE-SPOT"}})
+	snapL2 := anon.next()
+	if snapL2["type"] != "snapshot" || snapL2["channel"] != "l2:"+sym {
+		t.Fatalf("l2 snapshot %v", snapL2)
+	}
+	if m := anon.next(); m["type"] != "snapshot" || m["channel"] != "trades:"+sym {
+		t.Fatalf("trades snapshot %v", m)
+	}
+	if m := anon.next(); m["type"] != "error" || !strings.Contains(m["error"].(string), "authentication required") {
+		t.Fatalf("anonymous l3: %v", m)
+	}
+	if m := anon.next(); m["type"] != "error" {
+		t.Fatalf("unknown symbol: %v", m)
+	}
+
+	priv := e.dialStream()
+	priv.send(map[string]any{"op": "auth", "token": "nope"})
+	if m := priv.next(); m["type"] != "error" {
+		t.Fatalf("bad token: %v", m)
+	}
+	priv.send(map[string]any{"op": "auth", "token": alice})
+	if m := priv.next(); m["type"] != "authenticated" {
+		t.Fatalf("auth: %v", m)
+	}
+	priv.send(map[string]any{"op": "auth", "token": bob})
+	if m := priv.next(); m["type"] != "error" {
+		t.Fatalf("account switch allowed: %v", m)
+	}
+	priv.send(map[string]any{"op": "subscribe", "channels": []string{"orders", "l3:" + sym}})
+	if m := priv.next(); m["type"] != "subscribed" || m["channel"] != "orders" {
+		t.Fatalf("orders: %v", m)
+	}
+	if m := priv.next(); m["type"] != "snapshot" || m["channel"] != "l3:"+sym {
+		t.Fatalf("l3: %v", m)
+	}
+
+	// Alice rests an offer; Bob lifts it. Alice learns of her fill as maker over the stream.
+	e.order(alice, OrderReq{Symbol: sym, Side: "sell", Type: "limit", PriceCents: 150_050, Qty: 3})
+	e.order(bob, OrderReq{Symbol: sym, Side: "buy", Type: "limit", PriceCents: 150_050, Qty: 2})
+
+	if m := anon.next(); m["type"] != "delta" || m["channel"] != "l2:"+sym || m["seq"].(float64) != snapL2["seq"].(float64)+1 {
+		t.Fatalf("l2 delta 1: %v", m)
+	}
+	if m := anon.next(); m["channel"] != "l2:"+sym {
+		t.Fatalf("l2 delta 2: %v", m)
+	}
+	tr := anon.next()
+	if tr["channel"] != "trades:"+sym || !strings.Contains(fmt.Sprint(tr["data"]), "150050") {
+		t.Fatalf("trade: %v", tr)
+	}
+	if strings.Contains(fmt.Sprint(tr), "alice") || strings.Contains(fmt.Sprint(tr), "bob") {
+		t.Fatalf("public tape discloses accounts: %v", tr)
+	}
+	var sawFill bool
+	for i := 0; i < 6 && !sawFill; i++ {
+		m := priv.next()
+		if m["channel"] == "orders" && strings.Contains(fmt.Sprint(m["data"]), "role:maker") {
+			sawFill = true
+		}
+	}
+	if !sawFill {
+		t.Fatal("maker fill not delivered on the private stream")
+	}
+
+	// Unsubscribe, ping, garbage, unknown op.
+	anon.send(map[string]any{"op": "unsubscribe", "channels": []string{"trades:" + sym}})
+	if m := anon.next(); m["type"] != "unsubscribed" {
+		t.Fatalf("unsubscribe: %v", m)
+	}
+	anon.send(map[string]any{"op": "ping"})
+	if m := anon.next(); m["type"] != "pong" {
+		t.Fatalf("ping: %v", m)
+	}
+	anon.c.WriteMessage(ws.OpText, []byte("{"))
+	if m := anon.next(); m["type"] != "error" {
+		t.Fatalf("garbage: %v", m)
+	}
+	anon.send(map[string]any{"op": "dance"})
+	if m := anon.next(); m["type"] != "error" {
+		t.Fatalf("unknown op: %v", m)
+	}
+
+	// REST history matches.
+	r := e.call("GET", "/api/v1/instruments/"+sym+"/trades?limit=5", "", nil)
+	var trades []marketdata.Trade
+	json.Unmarshal(r.Data, &trades)
+	if r.Status != 200 || len(trades) != 1 || trades[0].PriceCents != 150_050 || trades[0].Qty != 2 || trades[0].Aggressor != "buy" {
+		t.Fatalf("trades: %d %s", r.Status, r.Data)
+	}
+	r = e.call("GET", "/api/v1/instruments/"+sym+"/candles?interval=5m", "", nil)
+	var candles []marketdata.Candle
+	json.Unmarshal(r.Data, &candles)
+	if r.Status != 200 || len(candles) != 1 || candles[0].Volume != 2 || candles[0].Time%300 != 0 {
+		t.Fatalf("candles: %d %s", r.Status, r.Data)
+	}
+	for path, want := range map[string]int{
+		"/api/v1/instruments/" + sym + "/candles?interval=2m": 400,
+		"/api/v1/instruments/" + sym + "/trades?limit=0":      400,
+		"/api/v1/instruments/FX-NOPE-SPOT/trades":             404,
+	} {
+		if r := e.call("GET", path, "", nil); r.Status != want {
+			t.Errorf("%s: %d want %d", path, r.Status, want)
+		}
+	}
+	// A cross-origin browser page cannot open the stream.
+	req, _ := http.NewRequest("GET", e.ts.URL+"/api/v1/stream", nil)
+	req.Header.Set("Upgrade", "websocket")
+	req.Header.Set("Connection", "Upgrade")
+	req.Header.Set("Sec-WebSocket-Version", "13")
+	req.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+	req.Header.Set("Origin", "https://evil.example")
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 403 {
+		t.Fatalf("cross-origin upgrade: %d", resp.StatusCode)
 	}
 }

@@ -52,14 +52,25 @@ type Shard struct {
 	every     uint64
 	lastCkpt  uint64
 	now       func() time.Time
+	onCommit  func(int, *book.Engine, []Applied)
+	applied   []Applied
 	closeErr  error
 	Recovered journal.Recovered
+}
+
+// Applied is one command (with its sequence and timestamp) and the events it produced.
+type Applied struct {
+	Cmd    book.Command
+	Events []book.Event
 }
 
 // Options for shards.
 type Options struct {
 	CheckpointEvery uint64           // snapshot after this many commands (0 = 50,000)
 	Now             func() time.Time // clock for command timestamps
+	// OnCommit, if set, runs on the shard goroutine after each batch is durable and before any
+	// read in that batch, so market data derived from it is never ahead of the journal.
+	OnCommit func(shardID int, e *book.Engine, applied []Applied)
 }
 
 func openShard(dir string, id int, o Options) (*Shard, error) {
@@ -68,7 +79,7 @@ func openShard(dir string, id int, o Options) (*Shard, error) {
 		return nil, fmt.Errorf("shard %d: %w", id, err)
 	}
 	s := &Shard{ID: id, dir: dir, reqs: make(chan *request, 4096), quit: make(chan struct{}), stopped: make(chan struct{}),
-		eng: eng, w: w, every: o.CheckpointEvery, lastCkpt: eng.Seq(), now: o.Now, Recovered: rep}
+		eng: eng, w: w, every: o.CheckpointEvery, lastCkpt: eng.Seq(), now: o.Now, onCommit: o.OnCommit, Recovered: rep}
 	go s.loop()
 	return s, nil
 }
@@ -106,6 +117,7 @@ func (s *Shard) loop() {
 
 func (s *Shard) process(batch []*request) {
 	wrote := false
+	s.applied = s.applied[:0]
 	for _, r := range batch {
 		if r.read != nil {
 			continue
@@ -122,6 +134,8 @@ func (s *Shard) process(batch []*request) {
 			continue
 		}
 		wrote = true
+		r.cmd.Seq = s.eng.Seq()
+		s.applied = append(s.applied, Applied{Cmd: r.cmd, Events: r.events})
 	}
 	if wrote {
 		if err := s.w.Sync(); err != nil {
@@ -131,6 +145,8 @@ func (s *Shard) process(batch []*request) {
 					r.events, r.err = nil, s.failed
 				}
 			}
+		} else if s.onCommit != nil && len(s.applied) > 0 {
+			s.onCommit(s.ID, s.eng, s.applied)
 		}
 	}
 	// Reads run after the batch is durable, so they never show unacknowledged state.

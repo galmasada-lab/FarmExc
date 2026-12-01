@@ -16,6 +16,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -28,6 +29,9 @@ const maxBody = 8 << 10
 type Server struct {
 	Router *shard.Router
 	Signer *auth.Signer
+	Hub    *marketdata.Hub
+	// CheckOrigin decides which browser origins may open the WebSocket (nil = same origin).
+	CheckOrigin func(*http.Request) bool
 	// Ready, if set, is consulted by /healthz in addition to the engine shards (e.g. database ping).
 	Ready func() error
 }
@@ -56,6 +60,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/session", s.session)
 	m.HandleFunc("GET /api/v1/instruments", s.instruments)
 	m.HandleFunc("GET /api/v1/instruments/{symbol}/book", s.depth)
+	m.HandleFunc("GET /api/v1/instruments/{symbol}/trades", s.trades)
+	m.HandleFunc("GET /api/v1/instruments/{symbol}/candles", s.candles)
+	m.HandleFunc("GET /api/v1/stream", s.stream)
 	m.HandleFunc("POST /api/v1/orders", s.authed(s.newOrder))
 	m.HandleFunc("PATCH /api/v1/orders/{symbol}/{id}", s.authed(s.amend))
 	m.HandleFunc("DELETE /api/v1/orders/{symbol}/{id}", s.authed(s.cancel))

@@ -26,6 +26,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
@@ -72,10 +73,12 @@ func Build(c Config, now func() time.Time) (*http.Server, func() error, error) {
 	if now == nil {
 		now = time.Now
 	}
-	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now})
+	hub := marketdata.NewHub(c.Shards)
+	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now, OnCommit: hub.OnCommit})
 	if err != nil {
 		return nil, nil, err
 	}
+	hub.SetRouter(r)
 	signer, err := auth.NewSigner(c.Secret, 12*time.Hour, now)
 	if err != nil {
 		r.Close()
@@ -83,7 +86,7 @@ func Build(c Config, now func() time.Time) (*http.Server, func() error, error) {
 	}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer}).Handler(),
+		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
