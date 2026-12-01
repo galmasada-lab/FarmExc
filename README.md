@@ -7,3 +7,5 @@ Global exchange for agricultural commodities: spot, futures, livestock, inputs a
 - `ARCHITECTURE.md` — system design, contract specs, schemas
 - `PROGRESS.md` — what is built, what is next
 - `engine/` — matching engine (Go). Run `cd engine && go test ./...`
+- `server/` — `farmexcd` exchange server (Go). Run `cd server && go test ./...`; start locally with
+  `FARMEXC_JWT_SECRET=$(openssl rand -hex 32) FARMEXC_DATA=./data go run ./cmd/farmexcd`

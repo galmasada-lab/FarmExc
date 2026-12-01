@@ -105,6 +105,28 @@ Events: `Accepted, Rejected, Trade, Cancelled, Amended, Triggered, Halted, Resum
 
 Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustained on 2 vCPUs (expect > 500,000/s in-engine).
 
+## 3a. Server (`server/`, binary `farmexcd`)
+
+- **Shards:** `FARMEXC_SHARDS` engine goroutines (default 2 = vCPUs), each with its own journal directory `shard-NN/` (journal + snapshot). Products, not contracts, are assigned to shards so a product's months (and later its calendar spreads) share one sequencer. The assignment is persisted in `layout.json` (new products go to the least-loaded shard; existing ones never move) and the shard count is fixed for a data directory. A `LOCK` file (flock) stops two servers using the same directory.
+- **Group commit:** a shard drains every waiting request (up to 512), journals and applies each write, fsyncs once, then answers; reads run after the fsync so nobody sees unacknowledged state. A journal write or fsync failure stops writes on that shard (reads continue) until restart recovers from the durable journal.
+- **Checkpoints:** snapshot every 50,000 commands and on clean shutdown (SIGTERM), so restarts replay only the tail.
+- **Listing:** on start every contract in the registry (12-month horizon) that a shard lacks is added with a simulated opening settlement price (`server/internal/refdata`, cents per unit, not live data).
+- **Auth stub:** `POST /api/v1/session {"account"}` returns an HS256 JWT (12 h, `FARMEXC_JWT_SECRET` ≥ 32 bytes) with `role` trader/mm/admin and `mode:simulation`; the header is fixed, so `alg:none` and swapped claims are rejected. `mm-sim-*` names are reserved for the simulated market maker. Passwords/TOTP replace the session endpoint in Phase 4.
+- **REST v1** (every response `{"mode":"simulation","data"|"error"}` plus header `X-FarmExc-Mode: simulation`; prices are integer cents per unit and must be on the tick grid; floats and unknown fields are rejected; body ≤ 8 KB):
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/healthz` | — | 200 when every shard answers |
+| POST | `/api/v1/session` | — | open a paper-money session |
+| GET | `/api/v1/instruments` | — | contracts with status, last, settlement, best bid/ask |
+| GET | `/api/v1/instruments/{symbol}/book?depth=N` | — | aggregated depth (1–100 levels) |
+| POST | `/api/v1/orders` | Bearer | `{symbol, side, type, tif, priceCents, stopPriceCents, qty, display}` |
+| PATCH | `/api/v1/orders/{symbol}/{id}` | Bearer | amend `{priceCents, qty}` |
+| DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
+
+  Order replies list only the caller's events (taker or maker side of each trade); counterparties are never disclosed. A rejection answers 422. Order IDs are unique per shard; an order is addressed by symbol + ID.
+- **Config:** `FARMEXC_MODE` (anything but `simulation` refuses to start), `FARMEXC_LISTEN` (`:8080`), `FARMEXC_DATA` (`/var/lib/farmexc/journal`), `FARMEXC_SHARDS`, `FARMEXC_HORIZON`, `FARMEXC_JWT_SECRET`.
+
 ## 4. Risk and margin
 
 - SPAN-style scenario grid per contract: 16 scenarios (price move ±1/3, ±2/3, ±3/3 of the price scan range, volatility up/down, plus two extreme moves at 2× range weighted 35%). Futures only use the price dimension until options launch.
@@ -161,7 +183,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          (phase 2) gateway, risk, ledger writer, market data
+server/          Go module: farmexcd (REST gateway, shards, auth); next: market data, risk, ledger writer
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile

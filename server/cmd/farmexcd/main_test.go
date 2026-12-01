@@ -1,0 +1,161 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+const secret = "0123456789abcdef0123456789abcdef"
+
+func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+func TestLoadConfig(t *testing.T) {
+	c, err := LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret}))
+	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" {
+		t.Fatalf("defaults: %+v %v", c, err)
+	}
+	c, err = LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "simulation", "FARMEXC_SHARDS": "4", "FARMEXC_LISTEN": ":9000", "FARMEXC_DATA": "/tmp/x"}))
+	if err != nil || c.Shards != 4 || c.Listen != ":9000" || c.Data != "/tmp/x" {
+		t.Fatalf("overrides: %+v %v", c, err)
+	}
+	for name, env := range map[string]map[string]string{
+		"live mode refused": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "live"},
+		"missing secret":    {},
+		"short secret":      {"FARMEXC_JWT_SECRET": "short"},
+		"bad shards":        {"FARMEXC_JWT_SECRET": secret, "FARMEXC_SHARDS": "0"},
+		"bad horizon":       {"FARMEXC_JWT_SECRET": secret, "FARMEXC_HORIZON": "x"},
+	} {
+		if _, err := LoadConfig(envOf(env)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func freePort(t *testing.T) string {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().String()
+}
+
+func waitHealthy(t *testing.T, url string) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if resp, err := http.Get(url + "/healthz"); err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == 200 {
+				return
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("server never became healthy")
+}
+
+// TestBinaryStartStopRestart builds farmexcd, runs it, places an order over HTTP, stops it with
+// SIGTERM, and checks that a second start serves the same book from its snapshot.
+func TestBinaryStartStopRestart(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	tmp := t.TempDir()
+	bin := filepath.Join(tmp, "farmexcd")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	addr := freePort(t)
+	url := "http://" + addr
+	start := func() *exec.Cmd {
+		cmd := exec.Command(bin)
+		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"))
+		cmd.Stderr = os.Stderr
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waitHealthy(t, url)
+		return cmd
+	}
+	stop := func(cmd *exec.Cmd) {
+		cmd.Process.Signal(syscall.SIGTERM)
+		if err := cmd.Wait(); err != nil {
+			t.Fatalf("unclean exit: %v", err)
+		}
+	}
+	post := func(path, tok, body string) map[string]any {
+		req, _ := http.NewRequest("POST", url+path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		json.NewDecoder(resp.Body).Decode(&out)
+		if out["mode"] != "simulation" {
+			t.Fatalf("not marked simulation: %v", out)
+		}
+		return out
+	}
+	book := func() string {
+		resp, err := http.Get(url + "/api/v1/instruments/FX-WHT-SPOT/book")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct {
+			Data struct {
+				Bids []map[string]any `json:"bids"`
+			} `json:"data"`
+		}
+		json.NewDecoder(resp.Body).Decode(&out)
+		return fmt.Sprint(out.Data.Bids)
+	}
+
+	cmd := start()
+	sess := post("/api/v1/session", "", `{"account":"smoke"}`)
+	tok := sess["data"].(map[string]any)["token"].(string)
+	post("/api/v1/orders", tok, `{"symbol":"FX-WHT-SPOT","side":"buy","type":"limit","priceCents":22975,"qty":4}`)
+	before := book()
+	if !strings.Contains(before, "22975") {
+		t.Fatalf("order not on book: %s", before)
+	}
+	stop(cmd)
+	cmd = start()
+	if after := book(); after != before {
+		t.Fatalf("book changed across restart: %s vs %s", before, after)
+	}
+	second := func(extra ...string) string {
+		c := exec.Command(bin)
+		c.Env = append(append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+freePort(t), "FARMEXC_DATA="+filepath.Join(tmp, "data")), extra...)
+		out, err := c.CombinedOutput()
+		if err == nil {
+			t.Fatalf("second instance started: %v", extra)
+		}
+		return string(out)
+	}
+	if out := second(); !strings.Contains(out, "in use by another farmexcd") {
+		t.Fatalf("running instance not detected: %s", out)
+	}
+	stop(cmd)
+	if out := second("FARMEXC_SHARDS=3"); !strings.Contains(out, "refusing to start with 3") {
+		t.Fatalf("shard count change not refused: %s", out)
+	}
+	if out := second("FARMEXC_MODE=live"); !strings.Contains(out, "simulation mode") {
+		t.Fatalf("live mode not refused: %s", out)
+	}
+}
