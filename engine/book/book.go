@@ -523,3 +523,27 @@ func (b *Book) Settlement() (int64, bool) { return b.settle, b.hasSettle }
 
 // Symbol of the instrument.
 func (b *Book) Symbol() string { return b.spec.Symbol }
+
+// RestingOrder is a public view of one resting order (no account): used for L3 market data.
+type RestingOrder struct {
+	ID      uint64 `json:"id"`
+	Side    Side   `json:"side"`
+	Price   int64  `json:"price"`
+	Visible int64  `json:"qty"` // displayed quantity (iceberg hidden part excluded)
+	// Priority orders the queue within a price level (lower = earlier). It changes whenever the
+	// order loses its place: price change, size increase or iceberg refill.
+	Priority uint64 `json:"priority"`
+}
+
+// Resting lists resting orders, bids then asks, each best price first and in queue order.
+func (b *Book) Resting() []RestingOrder {
+	var out []RestingOrder
+	for _, d := range []*ladder{b.bids, b.asks} {
+		for i := len(d.levels) - 1; i >= 0; i-- {
+			for o := d.levels[i].head; o != nil; o = o.next {
+				out = append(out, RestingOrder{ID: o.ID, Side: o.Side, Price: o.Price, Visible: o.visible, Priority: o.seq})
+			}
+		}
+	}
+	return out
+}

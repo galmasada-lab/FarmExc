@@ -325,3 +325,48 @@ func TestAccessors(t *testing.T) {
 		t.Fatal("no settlement expected")
 	}
 }
+
+func TestRestingOrdersInPriorityOrder(t *testing.T) {
+	h := newHarness(t, Spec{})
+	b1, _ := h.limit("a", Buy, 100, 5, GTC)
+	b2, _ := h.limit("b", Buy, 101, 3, GTC)
+	b3, _ := h.limit("c", Buy, 100, 2, GTC)
+	ev := h.do(Command{Kind: CmdNewOrder, Account: "d", Side: Sell, Type: Limit, TIF: GTC, Price: 105, Qty: 10, Display: 4})
+	a1 := ev[0].OrderID
+	got := h.e.Book(h.s).Resting()
+	want := []RestingOrder{{b2, Buy, 101, 3, 0}, {b1, Buy, 100, 5, 0}, {b3, Buy, 100, 2, 0}, {a1, Sell, 105, 4, 0}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		want[i].Priority = got[i].Priority
+		if got[i] != want[i] {
+			t.Fatalf("got %+v want %+v", got, want)
+		}
+	}
+	if !(got[1].Priority < got[2].Priority) {
+		t.Fatalf("queue priority not increasing within a level: %+v", got)
+	}
+	// Visible quantities agree with aggregated depth.
+	bids, asks := h.depth()
+	var sum int64
+	for _, l := range append(bids, asks...) {
+		sum += l.Qty
+	}
+	var sum2 int64
+	for _, o := range got {
+		sum2 += o.Visible
+	}
+	if sum != sum2 {
+		t.Fatalf("depth %d vs resting %d", sum, sum2)
+	}
+	// An iceberg refill loses priority even though its displayed size is unchanged.
+	before := got[3].Priority
+	h.limit("e", Sell, 105, 1, GTC)
+	h.do(Command{Kind: CmdNewOrder, Account: "f", Side: Buy, Type: Limit, TIF: IOC, Price: 105, Qty: 4})
+	after := h.e.Book(h.s).Resting()
+	last := after[len(after)-1]
+	if last.ID != a1 || last.Visible != 4 || last.Priority <= before {
+		t.Fatalf("iceberg refill: %+v (priority before %d)", after, before)
+	}
+}
