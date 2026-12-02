@@ -86,8 +86,21 @@ func (s *Server) newOrder(w http.ResponseWriter, r *http.Request, cl auth.Claims
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.submit(w, sh, c.Product, cl.Sub, book.Command{Kind: book.CmdNewOrder, Symbol: req.Symbol, Account: cl.Sub,
-		Side: side, Type: typ, TIF: tif, Price: px, StopPrice: stop, Qty: req.Qty, Display: req.Display})
+	cmd := book.Command{Kind: book.CmdNewOrder, Symbol: req.Symbol, Account: cl.Sub,
+		Side: side, Type: typ, TIF: tif, Price: px, StopPrice: stop, Qty: req.Qty, Display: req.Display}
+	if s.Risk != nil {
+		defer s.Risk.Lock(cl.Sub)()
+		if err := s.Risk.CheckNew(cl.Sub, cmd); err != nil {
+			riskReject(w, req.Symbol, err)
+			return
+		}
+	}
+	s.submit(w, sh, c.Product, cl.Sub, cmd)
+}
+
+// riskReject answers 422 with a rejection event, like an engine rejection.
+func riskReject(w http.ResponseWriter, symbol string, err error) {
+	writeJSON(w, http.StatusUnprocessableEntity, OrderResp{Events: []marketdata.OrderEvent{{Type: book.EvRejected.String(), Symbol: symbol, Reason: err.Error()}}}, "")
 }
 
 func orderRef(w http.ResponseWriter, r *http.Request, s *Server) (*shard.Shard, contracts.Contract, uint64, bool) {
@@ -120,6 +133,13 @@ func (s *Server) amend(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if s.Risk != nil {
+		defer s.Risk.Lock(cl.Sub)()
+		if err := s.Risk.CheckAmend(cl.Sub, c.Symbol, id, px, req.Qty); err != nil {
+			riskReject(w, c.Symbol, err)
+			return
+		}
 	}
 	s.submit(w, sh, c.Product, cl.Sub, book.Command{Kind: book.CmdReplace, Symbol: c.Symbol, Account: cl.Sub, OrderID: id, Price: px, Qty: req.Qty})
 }

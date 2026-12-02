@@ -36,6 +36,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
+	"github.com/galmasada-lab/farmexc/server/internal/risk"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -103,27 +104,30 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	return c, nil
 }
 
-// accounts adapts the ledger to the gateway.
-type accounts struct{ l *ledger.Ledger }
+// accounts adapts the ledger (funding) and the risk engine (live figures) to the gateway.
+type accounts struct {
+	l    *ledger.Ledger
+	risk *risk.Engine
+}
 
 func (a accounts) Open(ctx context.Context, account string) error {
-	_, err := a.l.Fund(ctx, account, InitialCashCents, "initial:"+account)
+	issued, err := a.l.Fund(ctx, account, InitialCashCents, "initial:"+account)
+	if err == nil && issued {
+		a.risk.Deposit(account, InitialCashCents)
+	}
 	return err
 }
 
-func (a accounts) Summary(ctx context.Context, account string) (api.AccountSummary, error) {
+func (a accounts) Summary(_ context.Context, account string) (api.AccountSummary, error) {
 	s := api.AccountSummary{Account: account, Currency: ledger.Currency}
-	b, err := a.l.Balances(ctx, account)
+	f, err := a.risk.Summary(account)
 	if err != nil {
 		return s, err
 	}
-	s.CashCents, s.SettlementCents, s.MarginLockedCents = b[ledger.Cash], b[ledger.Settlement], b[ledger.MarginLocked]
-	ps, err := a.l.Positions(ctx, account)
-	if err != nil {
-		return s, err
-	}
-	for _, p := range ps {
-		s.Positions = append(s.Positions, api.PositionEntry{Symbol: p.Symbol, NetQty: p.NetQty})
+	s.CashCents, s.SettlementCents, s.UnrealizedCents, s.EquityCents = f.Cash, f.Settlement, f.Unrealized, f.Equity
+	s.MaintenanceCents, s.InitialCents, s.SpotReserveCents, s.AvailableCents = f.Maintenance, f.Initial, f.SpotReserve, f.Available
+	for _, p := range a.risk.Positions(account) {
+		s.Positions = append(s.Positions, api.PositionEntry{Symbol: p.Symbol, NetQty: p.NetQty, MarkCents: p.MarkCents, UnrealizedCents: p.UnrealizedCents})
 	}
 	return s, nil
 }
@@ -176,8 +180,10 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	hub := marketdata.NewHub(c.Shards)
 	poster := posting.New(l, c.Shards)
+	rk := risk.New(ledger.DefaultFees)
 	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
 		poster.OnCommit(id, e, applied)
+		rk.OnCommit(id, e, applied)
 		hub.OnCommit(id, e, applied)
 	}
 	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now, OnCommit: onCommit})
@@ -198,6 +204,9 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	if n > 0 {
 		log.Info("ledger caught up from the engine journal", "trades", n)
+	}
+	if err := rk.Load(ctx, l, r); err != nil {
+		return fail(fmt.Errorf("risk engine: %w", err))
 	}
 	poster.Start()
 	if err := preload(ctx, l, hub, r); err != nil {
@@ -224,7 +233,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l}}).Handler(),
+		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

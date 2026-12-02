@@ -118,7 +118,7 @@ Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustai
 |---|---|---|---|
 | GET | `/healthz` | — | 200 when every shard answers, the ledger database answers and ledger posting is not failing |
 | POST | `/api/v1/session` | — | open a paper-money session (first session funds the account once with $1,000,000 paper money) |
-| GET | `/api/v1/account` | Bearer | paper balances (cash, settlement escrow, margin locked, cents) and net positions |
+| GET | `/api/v1/account` | Bearer | paper balances, equity, maintenance and initial margin, spot reserve, available, positions with mark and unrealised P&L (cents) |
 | GET | `/api/v1/instruments` | — | contracts with status, last, settlement, best bid/ask |
 | GET | `/api/v1/instruments/{symbol}/book?depth=N` | — | aggregated depth (1–100 levels) |
 | GET | `/api/v1/instruments/{symbol}/trades?limit=N` | — | recent trades (§7) |
@@ -141,6 +141,15 @@ Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustai
 - Mark-to-market: continuous on last trade; daily variation settlement at session end.
 - Liquidation waterfall: margin call → block risk-increasing orders → cancel open orders → liquidate with IOC limit orders inside the band → member collateral → member default fund contribution → FarmExc skin-in-the-game → mutualised default fund. (Paper money in simulation mode.)
 - Weather shock handling: daily limits expand 50% the session after a limit-locked close.
+
+Implementation so far (`server/internal/risk`):
+- Scan range per product = its daily price limit (cents per unit) × contract size; the 16-scenario grid is evaluated on each product's net position across all its months and spot (months offset), plus an intra-commodity spread charge of 20% of one contract's scan risk per spread (min of long and short contracts). Futures-only, so volatility scenarios coincide until options launch.
+- Open orders: per product the worse of "every open buy fills" and "every open sell fills".
+- Inter-commodity credits (opposite directions only, and only when open orders cannot flip a product's direction): WHT–CRN 35%, WHT–BRL 30%, CRN–BRL 30%, SOY–CNL 25%, LCT–FCT 40%, LCT–LHG 15%, URE–POT 20%. A credit is Pct% of the smaller leg's remaining risk, counted once and consumed from both legs. Randomised tests check margin is never negative, symmetric long/short, never reduced by adding orders, never above the legs margined separately.
+- Equity = cash + spot settlement escrow + unrealised P&L (position × mark − cost; mark = last trade, else settlement). Spot buys also need cash: open spot buy orders reserve their notional (market orders at mark + daily limit) plus the fee of every open order.
+- Pre-trade check at the gateway: an order or amendment is refused (422, reason "insufficient collateral …") if afterwards initial margin > equity or spot reserve > cash; an order that raises neither initial margin nor the spot reserve is always accepted, so positions can always be reduced. One account's check-then-submit is serialised by a per-account lock; the engine's commit hook updates positions, open orders, fees and marks before the submission returns.
+- State is rebuilt on start from the ledger (cash, escrow, positions and cost after catch-up) and the shards' books (open orders, marks); a test rebuilds it after random trading and compares every figure with the live state.
+- Next: mark-to-market and daily variation settlement into the ledger (`margin_locked`), then the liquidation waterfall.
 
 ## 5. Double-entry ledger (PostgreSQL)
 
@@ -205,7 +214,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting); next: risk
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine); next: variation settlement, liquidation
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile

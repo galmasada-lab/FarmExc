@@ -181,8 +181,19 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	if acct["cashCents"] != float64(1_000_000_00-1148750-50) || acct["settlementCents"] != float64(1148750) {
 		t.Fatalf("account after restart: %v", acct)
 	}
-	if fmt.Sprint(acct["positions"]) != "[map[netQty:1 symbol:FX-WHT-SPOT]]" {
+	if fmt.Sprint(acct["positions"]) != "[map[markCents:22975 netQty:1 symbol:FX-WHT-SPOT unrealizedCents:0]]" {
 		t.Fatalf("positions: %v", acct["positions"])
+	}
+	// Risk figures rebuilt on restart: long 1 plus 3 open buys = 4 × $1,250 maintenance, 110%
+	// initial; the open spot buys hold back 3 × $11,487.50 of cash plus $1.50 fee each.
+	if acct["initialMarginCents"] != float64(550_000) || acct["spotReserveCents"] != float64(3*1148750+3*150) ||
+		acct["equityCents"] != float64(1_000_000_00-50) {
+		t.Fatalf("risk figures after restart: %v", acct)
+	}
+	// An order the account cannot afford is refused before it reaches the engine.
+	big := post("/api/v1/orders", tok, `{"symbol":"FX-KCA-H27","side":"buy","type":"limit","priceCents":850000,"qty":20000}`)
+	if !strings.Contains(fmt.Sprint(big["data"]), "insufficient collateral") {
+		t.Fatalf("unaffordable order: %v", big)
 	}
 	second := func(extra ...string) string {
 		c := exec.Command(bin)

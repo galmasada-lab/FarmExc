@@ -17,8 +17,10 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
+	"github.com/galmasada-lab/farmexc/server/internal/risk"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 	"github.com/galmasada-lab/farmexc/server/internal/ws"
 )
@@ -613,5 +615,31 @@ func TestAccountEndpoint(t *testing.T) {
 	}
 	if r := e.call("GET", "/api/v1/account", tok, nil); r.Status != 503 || strings.Contains(r.Error, "database") {
 		t.Fatalf("account while ledger down: %d %q", r.Status, r.Error)
+	}
+}
+
+func TestPreTradeRiskCheck(t *testing.T) {
+	e := newEnv(t, t.TempDir())
+	rk := risk.New(ledger.DefaultFees)
+	e.ts.Close()
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub, Risk: rk}).Handler())
+	// This env's shards feed only the market-data hub, so this test covers the gateway wiring; the
+	// risk engine's event handling is tested in package risk and end to end in cmd/farmexcd.
+	tok := e.login("pauper")
+	st, ev := e.order(tok, OrderReq{Symbol: "FX-WHT-H27", Side: "buy", Type: "limit", PriceCents: 23000, Qty: 1})
+	if st != 422 || len(ev) != 1 || ev[0].Type != "rejected" || !strings.Contains(ev[0].Reason, "insufficient collateral") {
+		t.Fatalf("unfunded order: %d %+v", st, ev)
+	}
+	rk.Deposit("pauper", 2_000_00)
+	st, ev = e.order(tok, OrderReq{Symbol: "FX-WHT-H27", Side: "buy", Type: "limit", PriceCents: 23000, Qty: 1})
+	if st != 200 || ev[0].Type != "accepted" {
+		t.Fatalf("funded order: %d %+v", st, ev)
+	}
+	// The risk engine did not see the acceptance (not wired to this env's shards), so an amend of
+	// an order it does not know is left to the engine.
+	r := e.call("PATCH", fmt.Sprintf("/api/v1/orders/FX-WHT-H27/%d", ev[0].OrderID), tok, AmendReq{PriceCents: 23000, Qty: 1})
+	if r.Status != 200 {
+		t.Fatalf("amend: %d %s", r.Status, r.Data)
 	}
 }

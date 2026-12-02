@@ -37,6 +37,16 @@ type Server struct {
 	Ready func() error
 	// Accounts, if set, opens paper-money accounts on first session and serves /api/v1/account.
 	Accounts Accounts
+	// Risk, if set, runs the pre-trade margin check on new orders and amendments.
+	Risk Risk
+}
+
+// Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
+// check and the submission so two orders cannot use the same collateral.
+type Risk interface {
+	Lock(account string) func()
+	CheckNew(account string, cmd book.Command) error
+	CheckAmend(account, symbol string, id uint64, priceTicks, qty int64) error
 }
 
 // Accounts is the ledger as the gateway sees it.
@@ -54,13 +64,22 @@ type AccountSummary struct {
 	CashCents         int64           `json:"cashCents"`
 	SettlementCents   int64           `json:"settlementCents"`
 	MarginLockedCents int64           `json:"marginLockedCents"`
+	UnrealizedCents   int64           `json:"unrealizedCents"`
+	EquityCents       int64           `json:"equityCents"` // cash + settlement escrow + unrealized
+	MaintenanceCents  int64           `json:"maintenanceMarginCents"`
+	InitialCents      int64           `json:"initialMarginCents"` // positions and open orders
+	SpotReserveCents  int64           `json:"spotReserveCents"`   // cash held for open spot buys and fees
+	AvailableCents    int64           `json:"availableCents"`     // free for new risk
 	Positions         []PositionEntry `json:"positions"`
 }
 
-// PositionEntry is a net position in contracts (positive = long).
+// PositionEntry is a net position in contracts (positive = long), marked to the last trade
+// (or settlement price).
 type PositionEntry struct {
-	Symbol string `json:"symbol"`
-	NetQty int64  `json:"netQty"`
+	Symbol          string `json:"symbol"`
+	NetQty          int64  `json:"netQty"`
+	MarkCents       int64  `json:"markCents"`
+	UnrealizedCents int64  `json:"unrealizedCents"`
 }
 
 type envelope struct {

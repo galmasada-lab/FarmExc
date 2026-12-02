@@ -683,3 +683,58 @@ func (l *Ledger) Candles(ctx context.Context, widthSec int64, limit int) ([]Bar,
 	}
 	return out, rows.Err()
 }
+
+// Holding is an account's net position in one instrument with its cost: the sum over its trades
+// of signed quantity × price in cents per unit (multiply by contract size for money).
+type Holding struct {
+	Account   string
+	Symbol    string
+	NetQty    int64
+	CostTicks int64 // Σ signed qty × price cents per unit
+}
+
+// Holdings returns every account's holdings, including flat ones with a non-zero cost
+// (realised profit or loss not yet settled).
+func (l *Ledger) Holdings(ctx context.Context) ([]Holding, error) {
+	rows, err := l.DB.QueryContext(ctx, `SELECT account, symbol, sum(q)::bigint, sum(q * price_cents)::bigint FROM (
+			SELECT buyer AS account, symbol, qty AS q, price_cents FROM trades
+			UNION ALL
+			SELECT seller, symbol, -qty, price_cents FROM trades) t
+		GROUP BY account, symbol ORDER BY account, symbol`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Holding
+	for rows.Next() {
+		var h Holding
+		if err := rows.Scan(&h.Account, &h.Symbol, &h.NetQty, &h.CostTicks); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// AllBalances returns every account balance as owner → kind → cents.
+func (l *Ledger) AllBalances(ctx context.Context) (map[string]map[string]int64, error) {
+	rows, err := l.DB.QueryContext(ctx, `SELECT a.owner, a.kind, b.amount_minor FROM accounts a
+		JOIN balances b ON b.account_id = a.id WHERE a.currency = $1`, Currency)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]map[string]int64{}
+	for rows.Next() {
+		var o, k string
+		var v int64
+		if err := rows.Scan(&o, &k, &v); err != nil {
+			return nil, err
+		}
+		if out[o] == nil {
+			out[o] = map[string]int64{}
+		}
+		out[o][k] = v
+	}
+	return out, rows.Err()
+}
