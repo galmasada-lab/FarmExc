@@ -32,6 +32,7 @@ type order struct {
 
 type account struct {
 	entry  sync.Mutex // serialises one account's check-then-submit
+	mu     sync.Mutex // guards the fields below
 	cash   int64
 	settle int64
 	pos    map[string]int64 // net contracts
@@ -41,12 +42,17 @@ type account struct {
 
 // Engine keeps every account's positions, open orders and paper cash in memory, updated from
 // committed engine events, and answers pre-trade checks.
+//
+// Locking: each account has its own lock, so checks for different accounts run in parallel.
+// mu guards only the account map and marksMu only the marks; both are leaf locks, taken after an
+// account lock (never the other way round), and never held while taking an account lock.
 type Engine struct {
 	Fees ledger.FeeSchedule
 
-	mu    sync.Mutex
-	accts map[string]*account
-	marks map[string]int64 // cents per unit: last trade, else settlement
+	mu      sync.RWMutex
+	accts   map[string]*account
+	marksMu sync.RWMutex
+	marks   map[string]int64 // cents per unit: last trade, else settlement
 }
 
 // New creates an empty risk engine.
@@ -54,17 +60,57 @@ func New(fees ledger.FeeSchedule) *Engine {
 	return &Engine{Fees: fees, accts: map[string]*account{}, marks: map[string]int64{}}
 }
 
+func newAccount() *account {
+	return &account{pos: map[string]int64{}, cost: map[string]int64{}, orders: map[orderKey]*order{}}
+}
+
+// acct returns the account (created if new). The caller locks a.mu itself.
 func (e *Engine) acct(name string) *account {
+	e.mu.RLock()
 	a := e.accts[name]
-	if a == nil {
-		a = &account{pos: map[string]int64{}, cost: map[string]int64{}, orders: map[orderKey]*order{}}
+	e.mu.RUnlock()
+	if a != nil {
+		return a
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if a = e.accts[name]; a == nil {
+		a = newAccount()
 		e.accts[name] = a
 	}
 	return a
 }
 
-func product(sym string) (contracts.Contract, bool) {
+// with runs fn with the account locked.
+func (e *Engine) with(name string, fn func(a *account)) {
+	a := e.acct(name)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	fn(a)
+}
+
+func (e *Engine) setMark(sym string, cents int64) {
+	e.marksMu.Lock()
+	e.marks[sym] = cents
+	e.marksMu.Unlock()
+}
+
+// symbols caches parsed contract symbols (parsing is on the pre-trade hot path).
+var symbols sync.Map // string -> contracts.Contract
+
+func parse(sym string) (contracts.Contract, error) {
+	if v, ok := symbols.Load(sym); ok {
+		return v.(contracts.Contract), nil
+	}
 	c, err := contracts.ParseSymbol(sym)
+	if err == nil {
+		symbols.Store(sym, c)
+	}
+	return c, err
+}
+
+func product(sym string) (contracts.Contract, bool) {
+	c, err := parse(sym)
 	return c, err == nil
 }
 
@@ -108,43 +154,49 @@ func (e *Engine) Load(ctx context.Context, l *ledger.Ledger, r *shard.Router) er
 			return err
 		}
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.accts = map[string]*account{}
-	e.marks = map[string]int64{}
+	accts := map[string]*account{}
+	get := func(name string) *account {
+		if accts[name] == nil {
+			accts[name] = newAccount()
+		}
+		return accts[name]
+	}
+	marks := map[string]int64{}
 	for owner, kinds := range bals {
 		if owner == ledger.System {
 			continue
 		}
-		a := e.acct(owner)
+		a := get(owner)
 		a.cash, a.settle = kinds[ledger.Cash], kinds[ledger.Settlement]
 	}
 	for _, h := range hs {
-		a := e.acct(h.Account)
+		a := get(h.Account)
 		a.pos[h.Symbol], a.cost[h.Symbol] = h.NetQty, h.CostTicks
 	}
 	for _, b := range books {
 		if b.mark > 0 {
-			e.marks[b.sym] = b.mark
+			marks[b.sym] = b.mark
 		}
 		for _, o := range b.orders {
-			e.acct(o.Account).orders[orderKey{b.sym, o.ID}] = &order{side: o.Side, typ: o.Type, price: o.Price, qty: o.Qty, filled: o.Filled}
+			get(o.Account).orders[orderKey{b.sym, o.ID}] = &order{side: o.Side, typ: o.Type, price: o.Price, qty: o.Qty, filled: o.Filled}
 		}
 	}
+	e.mu.Lock()
+	e.accts = accts
+	e.mu.Unlock()
+	e.marksMu.Lock()
+	e.marks = marks
+	e.marksMu.Unlock()
 	return nil
 }
 
 // Deposit credits paper money issued to an account (after the ledger recorded it).
-func (e *Engine) Deposit(account string, cents int64) {
-	e.mu.Lock()
-	e.acct(account).cash += cents
-	e.mu.Unlock()
+func (e *Engine) Deposit(name string, cents int64) {
+	e.with(name, func(a *account) { a.cash += cents })
 }
 
 // OnCommit is the shard hook: it applies committed events (orders, fills, session ends).
 func (e *Engine) OnCommit(_ int, _ *book.Engine, applied []shard.Applied) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	for _, ap := range applied {
 		for _, ev := range ap.Events {
 			e.apply(ap.Cmd, ev)
@@ -156,22 +208,28 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 	switch ev.Type {
 	case book.EvAccepted:
 		if cmd.Kind == book.CmdNewOrder {
-			e.acct(ev.Account).orders[orderKey{ev.Symbol, ev.OrderID}] = &order{side: cmd.Side, typ: cmd.Type, price: cmd.Price, qty: ev.Qty}
+			e.with(ev.Account, func(a *account) {
+				a.orders[orderKey{ev.Symbol, ev.OrderID}] = &order{side: cmd.Side, typ: cmd.Type, price: cmd.Price, qty: ev.Qty}
+			})
 		}
 	case book.EvAmended:
-		if o := e.acct(ev.Account).orders[orderKey{ev.Symbol, ev.OrderID}]; o != nil {
-			o.price, o.qty = ev.Price, ev.Qty
-		}
-	case book.EvTriggered:
-		if o := e.acct(ev.Account).orders[orderKey{ev.Symbol, ev.OrderID}]; o != nil {
-			if o.typ == book.Stop {
-				o.typ = book.Market
-			} else {
-				o.typ = book.Limit
+		e.with(ev.Account, func(a *account) {
+			if o := a.orders[orderKey{ev.Symbol, ev.OrderID}]; o != nil {
+				o.price, o.qty = ev.Price, ev.Qty
 			}
-		}
+		})
+	case book.EvTriggered:
+		e.with(ev.Account, func(a *account) {
+			if o := a.orders[orderKey{ev.Symbol, ev.OrderID}]; o != nil {
+				if o.typ == book.Stop {
+					o.typ = book.Market
+				} else {
+					o.typ = book.Limit
+				}
+			}
+		})
 	case book.EvCancelled:
-		delete(e.acct(ev.Account).orders, orderKey{ev.Symbol, ev.OrderID})
+		e.with(ev.Account, func(a *account) { delete(a.orders, orderKey{ev.Symbol, ev.OrderID}) })
 	case book.EvTrade:
 		c, ok := product(ev.Symbol)
 		if !ok {
@@ -179,7 +237,7 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 		}
 		p := c.Product
 		px := p.ToCents(ev.Price)
-		e.marks[ev.Symbol] = px
+		e.setMark(ev.Symbol, px)
 		buyer, seller := ev.Account, ev.MakerAccount
 		bid, sid := ev.OrderID, ev.MakerID
 		if ev.TakerSide == book.Sell {
@@ -190,24 +248,27 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 			id   uint64
 			sign int64
 		}{{buyer, bid, 1}, {seller, sid, -1}} {
-			a := e.acct(leg.name)
-			a.pos[ev.Symbol] += leg.sign * ev.Qty
-			a.cost[ev.Symbol] += leg.sign * ev.Qty * px
-			k := orderKey{ev.Symbol, leg.id}
-			if o := a.orders[k]; o != nil {
-				o.filled += ev.Qty
-				if o.filled >= o.qty {
-					delete(a.orders, k)
+			e.with(leg.name, func(a *account) {
+				a.pos[ev.Symbol] += leg.sign * ev.Qty
+				a.cost[ev.Symbol] += leg.sign * ev.Qty * px
+				k := orderKey{ev.Symbol, leg.id}
+				if o := a.orders[k]; o != nil {
+					o.filled += ev.Qty
+					if o.filled >= o.qty {
+						delete(a.orders, k)
+					}
 				}
-			}
-		}
-		e.acct(ev.Account).cash -= e.Fees.TakerCents * ev.Qty
-		e.acct(ev.MakerAccount).cash -= e.Fees.MakerCents * ev.Qty
-		if c.IsSpot() {
-			n := p.NotionalCents(ev.Price, ev.Qty)
-			b := e.acct(buyer)
-			b.cash -= n
-			b.settle += n
+				if leg.name == ev.Account {
+					a.cash -= e.Fees.TakerCents * ev.Qty
+				} else {
+					a.cash -= e.Fees.MakerCents * ev.Qty
+				}
+				if c.IsSpot() && leg.sign == 1 {
+					n := p.NotionalCents(ev.Price, ev.Qty)
+					a.cash -= n
+					a.settle += n
+				}
+			})
 		}
 	case book.EvSessionEnded:
 		c, ok := product(ev.Symbol)
@@ -215,30 +276,39 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 			return
 		}
 		px := c.Product.ToCents(ev.Price)
-		e.marks[ev.Symbol] = px
+		e.setMark(ev.Symbol, px)
 		if c.IsSpot() {
 			return
 		}
 		// Daily variation settlement (mirrors ledger.settle): profit or loss since the cost basis
 		// moves into cash and the basis becomes position × settlement.
-		for _, a := range e.accts {
-			cost, ok := a.cost[ev.Symbol]
-			if !ok {
-				continue
+		for _, a := range e.all() {
+			a.mu.Lock()
+			if cost, ok := a.cost[ev.Symbol]; ok {
+				delta := a.pos[ev.Symbol]*px - cost
+				a.cash += delta * c.Product.Size
+				a.cost[ev.Symbol] = cost + delta
 			}
-			delta := a.pos[ev.Symbol]*px - cost
-			a.cash += delta * c.Product.Size
-			a.cost[ev.Symbol] = cost + delta
+			a.mu.Unlock()
 		}
 	}
+}
+
+// all returns every account (a snapshot of the map).
+func (e *Engine) all() map[string]*account {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	out := make(map[string]*account, len(e.accts))
+	for k, v := range e.accts {
+		out[k] = v
+	}
+	return out
 }
 
 // Lock serialises order entry for one account: hold it across Check and Submit so two
 // concurrent orders cannot both use the same collateral. It returns the unlock function.
 func (e *Engine) Lock(account string) func() {
-	e.mu.Lock()
 	a := e.acct(account)
-	e.mu.Unlock()
 	a.entry.Lock()
 	return a.entry.Unlock
 }
@@ -256,7 +326,10 @@ type Figures struct {
 }
 
 func (e *Engine) markOf(sym string, p contracts.Product, o *order) int64 {
-	if m, ok := e.marks[sym]; ok {
+	e.marksMu.RLock()
+	m, ok := e.marks[sym]
+	e.marksMu.RUnlock()
+	if ok {
 		return m
 	}
 	if o != nil && o.price > 0 {
@@ -266,8 +339,14 @@ func (e *Engine) markOf(sym string, p contracts.Product, o *order) int64 {
 }
 
 // figures computes an account's numbers with an optional hypothetical order change applied.
-// Caller holds e.mu.
+// Caller holds a.mu.
 func (e *Engine) figures(a *account, change map[orderKey]*order) (Figures, error) {
+	return e.figuresOpt(a, change, true)
+}
+
+// figuresOpt computes figures; withCall=false skips the positions-only margin (margin call),
+// which the pre-trade check does not need.
+func (e *Engine) figuresOpt(a *account, change map[orderKey]*order, withCall bool) (Figures, error) {
 	f := Figures{Cash: a.cash, Settlement: a.settle}
 	legs := map[string]*Leg{}
 	leg := func(sym string) *Leg {
@@ -352,25 +431,27 @@ func (e *Engine) figures(a *account, change map[orderKey]*order) (Figures, error
 	if f.Maintenance, err = Maintenance(list); err != nil {
 		return f, err
 	}
-	if f.PositionMaintenance, err = Maintenance(held); err != nil {
-		return f, err
+	if withCall {
+		if f.PositionMaintenance, err = Maintenance(held); err != nil {
+			return f, err
+		}
 	}
 	if f.Initial, err = Initial(f.Maintenance); err != nil {
 		return f, err
 	}
 	f.Equity = f.Cash + f.Settlement + f.Unrealized
 	f.Available = min(f.Equity-f.Initial, f.Cash-f.SpotReserve)
-	f.MarginCall = f.Equity < f.PositionMaintenance
+	f.MarginCall = withCall && f.Equity < f.PositionMaintenance
 	return f, nil
 }
 
 // MarginCalls lists accounts whose equity is below the maintenance margin of their positions.
 func (e *Engine) MarginCalls() ([]string, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	var out []string
-	for name, a := range e.accts {
+	for name, a := range e.all() {
+		a.mu.Lock()
 		f, err := e.figures(a, nil)
+		a.mu.Unlock()
 		if err != nil {
 			return nil, err
 		}
@@ -384,9 +465,10 @@ func (e *Engine) MarginCalls() ([]string, error) {
 
 // Summary returns an account's current figures.
 func (e *Engine) Summary(account string) (Figures, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.figures(e.acct(account), nil)
+	a := e.acct(account)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return e.figures(a, nil)
 }
 
 // Position is a net position with its mark and unrealised profit or loss.
@@ -399,9 +481,9 @@ type Position struct {
 
 // Positions returns the account's non-zero positions by symbol.
 func (e *Engine) Positions(account string) []Position {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	a := e.acct(account)
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	var out []Position
 	for sym, q := range a.pos {
 		c, ok := product(sym)
@@ -430,14 +512,17 @@ func money(c int64) string {
 // check accepts a change unless the account would lack collateral. A change that does not
 // increase initial margin or the spot reserve is always accepted, so positions can be reduced.
 func (e *Engine) check(account string, change map[orderKey]*order) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	a := e.acct(account)
-	now, err := e.figures(a, nil)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	post, err := e.figuresOpt(a, change, false)
 	if err != nil {
 		return err
 	}
-	post, err := e.figures(a, change)
+	if post.Equity-post.Initial >= 0 && post.Cash-post.SpotReserve >= 0 {
+		return nil // affordable: no need to compare with the current figures
+	}
+	now, err := e.figuresOpt(a, nil, false)
 	if err != nil {
 		return err
 	}
@@ -487,14 +572,14 @@ func (e *Engine) CheckNew(account string, cmd book.Command) error {
 // CheckAmend decides whether an open order may be amended to price (ticks) and total qty.
 // Unknown orders pass (the engine rejects them).
 func (e *Engine) CheckAmend(account, symbol string, id uint64, price, qty int64) error {
-	e.mu.Lock()
 	a := e.acct(account)
+	a.mu.Lock()
 	o := a.orders[orderKey{symbol, id}]
 	var n order
 	if o != nil {
 		n = *o
 	}
-	e.mu.Unlock()
+	a.mu.Unlock()
 	if o == nil || qty <= n.filled {
 		return nil
 	}
@@ -505,17 +590,19 @@ func (e *Engine) CheckAmend(account, symbol string, id uint64, price, qty int64)
 // ApplyDelivery applies a finished spot escrow (mirrors the ledger): the buyer's escrowed cash
 // goes to the seller (release) or back to the buyer (refund), and both spot positions close.
 func (e *Engine) ApplyDelivery(buyer, seller, symbol string, qty, priceCents, notionalCents int64, released bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	b, s := e.acct(buyer), e.acct(seller)
-	b.settle -= notionalCents
-	if released {
-		s.cash += notionalCents
-	} else {
-		b.cash += notionalCents
-	}
-	b.pos[symbol] -= qty
-	b.cost[symbol] -= qty * priceCents
-	s.pos[symbol] += qty
-	s.cost[symbol] += qty * priceCents
+	e.with(buyer, func(b *account) {
+		b.settle -= notionalCents
+		if !released {
+			b.cash += notionalCents
+		}
+		b.pos[symbol] -= qty
+		b.cost[symbol] -= qty * priceCents
+	})
+	e.with(seller, func(s *account) {
+		if released {
+			s.cash += notionalCents
+		}
+		s.pos[symbol] += qty
+		s.cost[symbol] += qty * priceCents
+	})
 }

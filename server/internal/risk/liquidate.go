@@ -71,12 +71,12 @@ func (q *Liquidator) liquidate(ctx context.Context, acct string) (Action, error)
 	defer q.Risk.Lock(acct)() // no order entry by the account while it is being liquidated
 
 	// Cancel open orders.
-	q.Risk.mu.Lock()
 	var orders []orderKey
-	for k := range q.Risk.acct(acct).orders {
-		orders = append(orders, k)
-	}
-	q.Risk.mu.Unlock()
+	q.Risk.with(acct, func(a *account) {
+		for k := range a.orders {
+			orders = append(orders, k)
+		}
+	})
 	sort.Slice(orders, func(i, j int) bool {
 		if orders[i].sym != orders[j].sym {
 			return orders[i].sym < orders[j].sym

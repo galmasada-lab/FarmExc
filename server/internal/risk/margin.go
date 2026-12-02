@@ -183,7 +183,7 @@ func Maintenance(legs []Leg) (int64, error) {
 	byProd := map[string]*agg{}
 	var order []string
 	for _, l := range legs {
-		c, err := contracts.ParseSymbol(l.Symbol)
+		c, err := parse(l.Symbol)
 		if err != nil {
 			return 0, err
 		}
