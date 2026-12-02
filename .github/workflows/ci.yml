@@ -28,12 +28,29 @@ jobs:
     defaults:
       run:
         working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      FARMEXC_TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres?sslmode=disable
+      FARMEXC_REQUIRE_PG: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
       - run: test -z "$(gofmt -l .)"
+      # Downloads modules through the Go proxy, which checks go.sum against sum.golang.org.
+      - run: go mod download && go mod verify
       - run: go vet ./...
       - run: go test -race -short ./...
       - run: go test ./...
