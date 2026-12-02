@@ -3,17 +3,17 @@
 Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first unchecked task.
 
 <!-- brief:start -->
-**Overall completion:** 44% — Phase 2 of 4 (backend about 85% done)
+**Overall completion:** 46% — Phase 2 of 4 (backend about 95% done)
 
 **Built and verified since yesterday:**
-- The money ledger: every paper dollar and trade is recorded with strict double-entry bookkeeping; the database itself refuses edits, deletions and entries that do not balance, and the books are re-checked on every start
-- Nothing is lost if the server or database stops: missing trades are recovered from the order journal, and trade history and charts survive restarts (tested with simulated crashes and a database outage)
-- Risk management: exchange-style scenario margin checked before every order; a daily close at 21:00 UTC settles each day's profit and loss in cash
-- Accounts that run out of margin get a margin call and are then automatically liquidated; any shortfall is covered by FarmExc's (paper) default fund
+- The money ledger: every paper dollar and trade is recorded with strict double-entry bookkeeping that the database itself enforces; nothing is lost if the server or database stops (tested with simulated crashes and a database outage)
+- Risk management: margin checked before every order, a daily close at 21:00 UTC that settles each day's profit and loss, margin calls, and automatic liquidation backed by FarmExc's (paper) default fund
+- Physical delivery for spot trades: warehouse receipts, escrow of the buyer's money, inspections, disputes and refunds
+- A load test of the whole system: about 10,600 orders per second without trades, but only 5,300–6,400 when half the orders trade, below the 10,000 target on this small test machine
 
 **Health:** all tests passing locally and on GitHub (now including a real database); nothing deployed yet (no server)
 
-**Next 24 hours:** physical delivery (warehouse receipts, escrow, inspections), then a 10,000-orders-per-second load test
+**Next 24 hours:** raise trading throughput toward 10,000 orders per second, then start the trading screens (Phase 3)
 
 **Estimated finish:** backend 3–4 Dec · screens 11–18 Dec · ready to go live 15–24 Dec · go-live itself under 15 minutes (DEPLOYMENT.md)
 <!-- brief:end -->
@@ -25,14 +25,14 @@ Pace assumption: one automated build session per day at 06:12 Israel time, pushe
 | Milestone | Remaining work | Estimated finish | Depends on |
 |---|---|---|---|
 | Phase 1 — blueprint | none | Done 30 Nov 2026 | — |
-| Phase 2 — backend, matching, clearing | physical settlement, stress test: ~1–2 sessions | 3–4 Dec 2026 | — |
+| Phase 2 — backend, matching, clearing | throughput with trading flow (5,300–6,400 → 10,000 orders/s): ~1 session | 3–4 Dec 2026 | — |
 | Phase 3 — terminal and public site | 6 items, ~7–11 sessions, verified by automated visual and flow tests | 11–18 Dec 2026 | — |
 | Phase 4 — bot, security, packaging | 4 items left, ~3–5 sessions | 15–24 Dec 2026 (deployment-ready) | — |
 | Live on farmexc.com (simulation mode) | DEPLOYMENT.md Part B | Under 15 minutes after Gal runs Part B | Gal: Part A done beforehand (Oracle account + server) |
 
 Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift every later date by the same number of days.
 
-Re-estimate 2 Dec: the 2 Dec session finished the ledger (estimated 1–2 sessions) and the whole risk engine (estimated 2–3), about 4 sessions of planned work. Two fast days in a row, so remaining work is now scaled at about 1.7× the original estimates (was 1.5×); the screens are new territory with visual verification, so their range stays wide. Dates moved 3–5 days earlier.
+Re-estimate 2 Dec: the 2 Dec session finished the ledger (estimated 1–2 sessions), the whole risk engine (estimated 2–3) and physical settlement (estimated 1), about 5 sessions of planned work; the stress test found a throughput gap that keeps Phase 2 open about one more session. Two fast days in a row, so remaining work is now scaled at about 1.7× the original estimates (was 1.5×); the screens are new territory with visual verification, so their range stays wide. Dates moved 3–5 days earlier.
 
 Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessions (server, market data), so remaining work was re-scaled by the observed pace (about 1.5× the original estimate, not the full 4×, since one fast day is thin evidence and the ledger adds a database dependency). Dates moved 1–2 weeks earlier.
 
