@@ -59,18 +59,22 @@ type Accounts interface {
 
 // AccountSummary is the body of GET /api/v1/account. Money is integer US cents (paper money).
 type AccountSummary struct {
-	Account           string          `json:"account"`
-	Currency          string          `json:"currency"`
-	CashCents         int64           `json:"cashCents"`
-	SettlementCents   int64           `json:"settlementCents"`
-	MarginLockedCents int64           `json:"marginLockedCents"`
-	UnrealizedCents   int64           `json:"unrealizedCents"`
-	EquityCents       int64           `json:"equityCents"` // cash + settlement escrow + unrealized
-	MaintenanceCents  int64           `json:"maintenanceMarginCents"`
-	InitialCents      int64           `json:"initialMarginCents"` // positions and open orders
-	SpotReserveCents  int64           `json:"spotReserveCents"`   // cash held for open spot buys and fees
-	AvailableCents    int64           `json:"availableCents"`     // free for new risk
-	Positions         []PositionEntry `json:"positions"`
+	Account           string `json:"account"`
+	Currency          string `json:"currency"`
+	CashCents         int64  `json:"cashCents"`
+	SettlementCents   int64  `json:"settlementCents"`
+	MarginLockedCents int64  `json:"marginLockedCents"`
+	UnrealizedCents   int64  `json:"unrealizedCents"`
+	EquityCents       int64  `json:"equityCents"` // cash + settlement escrow + unrealized
+	MaintenanceCents  int64  `json:"maintenanceMarginCents"`
+	InitialCents      int64  `json:"initialMarginCents"` // positions and open orders
+	SpotReserveCents  int64  `json:"spotReserveCents"`   // cash held for open spot buys and fees
+	AvailableCents    int64  `json:"availableCents"`     // free for new risk
+	// PositionMaintenanceCents is maintenance margin on positions alone; equity below it is a
+	// margin call (new risk is refused; liquidation follows in a later release).
+	PositionMaintenanceCents int64           `json:"positionMaintenanceMarginCents"`
+	MarginCall               bool            `json:"marginCall"`
+	Positions                []PositionEntry `json:"positions"`
 }
 
 // PositionEntry is a net position in contracts (positive = long), marked to the last trade

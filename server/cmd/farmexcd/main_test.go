@@ -24,7 +24,7 @@ func envOf(m map[string]string) func(string) string { return func(k string) stri
 
 func TestLoadConfig(t *testing.T) {
 	c, err := LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL}))
-	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" || c.DB != dbURL {
+	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" || c.DB != dbURL || c.Close != 21*time.Hour {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
 	c, err = LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "POSTGRES_PASSWORD": "p@ss/w:rd", "POSTGRES_USER": "fx"}))
@@ -42,6 +42,7 @@ func TestLoadConfig(t *testing.T) {
 		"bad shards":        {"FARMEXC_JWT_SECRET": secret, "FARMEXC_SHARDS": "0", "FARMEXC_DATABASE_URL": dbURL},
 		"bad horizon":       {"FARMEXC_JWT_SECRET": secret, "FARMEXC_HORIZON": "x", "FARMEXC_DATABASE_URL": dbURL},
 		"no database":       {"FARMEXC_JWT_SECRET": secret},
+		"bad session close": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL, "FARMEXC_SESSION_CLOSE": "25:00"},
 	} {
 		if _, err := LoadConfig(envOf(env)); err == nil {
 			t.Errorf("%s: accepted", name)

@@ -18,6 +18,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
+	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -372,7 +373,11 @@ func TestCatchUpAfterCrash(t *testing.T) {
 			} else {
 				g.poster.Close(time.Second) // stop posting; commits keep queueing in memory only
 			}
-			trade(t, g.r, 60, 3)
+			trade(t, g.r, 30, 3)
+			if _, err := (&session.Scheduler{Router: g.r}).EndAll(); err != nil { // a daily close while unposted
+				t.Fatal(err)
+			}
+			trade(t, g.r, 30, 6)
 			crash := t.TempDir()
 			copyDir(t, dir, crash) // every answered command is fsynced, so this is a valid crash image
 			want := rec.snapshot()
@@ -393,6 +398,15 @@ func TestCatchUpAfterCrash(t *testing.T) {
 				t.Fatalf("catch-up found %d trades, want %d", n, len(want)-posted)
 			}
 			checkLedger(t, l, want)
+			var settled, futures int
+			for _, c := range listed() {
+				if !c.IsSpot() {
+					futures++
+				}
+			}
+			if err := l.DB.QueryRow(`SELECT count(*) FROM settlements`).Scan(&settled); err != nil || settled != futures {
+				t.Fatalf("futures settled at the close: %d, want every listed future (%d) %v", settled, futures, err)
+			}
 			again, err := CatchUp(ctx, l, g2.r)
 			if err != nil || again != 0 {
 				t.Fatalf("second catch-up: %d %v", again, err)

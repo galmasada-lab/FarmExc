@@ -9,6 +9,8 @@
 //	FARMEXC_SHARDS      engine shards (default 2; fixed for a data directory)
 //	FARMEXC_JWT_SECRET  token signing secret, at least 32 bytes (required)
 //	FARMEXC_HORIZON     months of futures to list (default 12)
+//	FARMEXC_SESSION_CLOSE daily close, HH:MM UTC (default 21:00): DAY orders expire, settlement
+//	                    prices are set and futures are variation-settled
 //	FARMEXC_DATABASE_URL PostgreSQL DSN of the ledger; if unset it is built from POSTGRES_HOST
 //	                    (default "postgres"), POSTGRES_PORT (5432), POSTGRES_USER, POSTGRES_PASSWORD
 //	                    and POSTGRES_DB, as written to /etc/farmexc/env by deploy/bootstrap.sh
@@ -37,6 +39,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/risk"
+	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -51,6 +54,7 @@ type Config struct {
 	Secret  []byte
 	Horizon int
 	DB      string
+	Close   time.Duration // daily session close, offset from midnight UTC
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -73,6 +77,14 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 			}
 			*dst = n
 		}
+	}
+	closeAt := "21:00"
+	if v := getenv("FARMEXC_SESSION_CLOSE"); v != "" {
+		closeAt = v
+	}
+	var err error
+	if c.Close, err = session.ParseClose(closeAt); err != nil {
+		return c, err
 	}
 	c.Secret = []byte(getenv("FARMEXC_JWT_SECRET"))
 	if len(c.Secret) < 32 {
@@ -126,6 +138,7 @@ func (a accounts) Summary(_ context.Context, account string) (api.AccountSummary
 	}
 	s.CashCents, s.SettlementCents, s.UnrealizedCents, s.EquityCents = f.Cash, f.Settlement, f.Unrealized, f.Equity
 	s.MaintenanceCents, s.InitialCents, s.SpotReserveCents, s.AvailableCents = f.Maintenance, f.Initial, f.SpotReserve, f.Available
+	s.PositionMaintenanceCents, s.MarginCall = f.PositionMaintenance, f.MarginCall
 	for _, p := range a.risk.Positions(account) {
 		s.Positions = append(s.Positions, api.PositionEntry{Symbol: p.Symbol, NetQty: p.NetQty, MarkCents: p.MarkCents, UnrealizedCents: p.UnrealizedCents})
 	}
@@ -219,10 +232,18 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	} else {
 		log.Info("ledger reconciled", "entries", rep.Entries, "trades", rep.Trades)
 	}
+	sched := &session.Scheduler{Router: r, Dir: c.Data, Close: c.Close, Now: now}
+	if ran, err := sched.CatchUp(); err != nil {
+		return fail(fmt.Errorf("session close: %w", err))
+	} else if ran {
+		log.Info("ran the daily close missed while stopped", "close", sched.Last(now()))
+	}
 	signer, err := auth.NewSigner(c.Secret, 12*time.Hour, now)
 	if err != nil {
 		return fail(err)
 	}
+	stopSched := make(chan struct{})
+	go sched.Run(stopSched, func(err error) { log.Error("daily close failed; retrying in a minute", "err", err) })
 	ready := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -241,6 +262,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		MaxHeaderBytes:    16 << 10,
 	}
 	closeAll := func() error {
+		close(stopSched)
 		err := r.Close() // final commits are queued for posting before this returns
 		if perr := poster.Close(10 * time.Second); perr != nil {
 			log.Warn("ledger posting incomplete at shutdown; it is replayed from the journal on next start", "err", perr)

@@ -411,10 +411,38 @@ func tradeEntry(f Fill, fees FeeSchedule) entry {
 	return e
 }
 
+// Settle is a futures session end: every open position in Symbol is settled at PriceCents (cents
+// per unit), moving each account's profit or loss since its cost basis into cash and resetting
+// the basis to position × settlement. Spot instruments are not variation-settled.
+type Settle struct {
+	Shard      int
+	Seq        uint64
+	TSNanos    int64
+	Symbol     string
+	PriceCents int64
+	Size       int64 // units per contract
+}
+
 // PostTrades records fills from one shard and advances that shard's cursor to upToSeq, in one
 // transaction. Fills already recorded are skipped, so the same journal range can be posted
 // again safely. Futures fills with a zero fee schedule only persist the trade row.
 func (l *Ledger) PostTrades(ctx context.Context, shard int, upToSeq uint64, fills []Fill) error {
+	return l.PostBatch(ctx, shard, upToSeq, fills, nil)
+}
+
+// PostBatch is PostTrades with session-end settlements, applied in engine sequence order with
+// the fills (a settlement sees exactly the trades before it). Each settlement is applied once.
+func (l *Ledger) PostBatch(ctx context.Context, shard int, upToSeq uint64, fills []Fill, settles []Settle) error {
+	for _, st := range settles {
+		switch {
+		case st.Shard != shard:
+			return fmt.Errorf("settlement for shard %d posted to shard %d", st.Shard, shard)
+		case st.Seq == 0 || st.Seq > upToSeq:
+			return fmt.Errorf("settlement of %s at seq %d outside cursor %d", st.Symbol, st.Seq, upToSeq)
+		case st.PriceCents <= 0 || st.Size <= 0 || st.Symbol == "":
+			return fmt.Errorf("settlement of %q: price and size must be positive", st.Symbol)
+		}
+	}
 	for _, f := range fills {
 		if f.Shard != shard {
 			return fmt.Errorf("fill for shard %d posted to shard %d", f.Shard, shard)
@@ -426,25 +454,116 @@ func (l *Ledger) PostTrades(ctx context.Context, shard int, upToSeq uint64, fill
 			return fmt.Errorf("trade %d at seq %d is beyond cursor %d", f.TradeID, f.Seq, upToSeq)
 		}
 	}
+	sort.SliceStable(settles, func(i, j int) bool { return settles[i].Seq < settles[j].Seq })
 	return l.inTx(ctx, func(tx *sql.Tx) error {
-		if len(fills) > 0 {
-			if err := insertTrades(ctx, tx, fills); err != nil {
-				return err
-			}
-			var es []entry
-			for _, f := range fills {
-				if e := tradeEntry(f, l.Fees); len(e.legs) > 0 {
-					es = append(es, e)
+		rest := fills
+		for _, st := range settles {
+			var before []Fill
+			var after []Fill
+			for _, f := range rest {
+				if f.Seq < st.Seq {
+					before = append(before, f)
+				} else {
+					after = append(after, f)
 				}
 			}
-			if _, err := writeEntries(ctx, tx, es); err != nil {
+			if err := l.postFills(ctx, tx, before); err != nil {
 				return err
 			}
+			if err := settle(ctx, tx, st); err != nil {
+				return err
+			}
+			rest = after
+		}
+		if err := l.postFills(ctx, tx, rest); err != nil {
+			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO ledger_cursor (shard, seq) VALUES ($1, $2)
 			ON CONFLICT (shard) DO UPDATE SET seq = greatest(ledger_cursor.seq, excluded.seq)`, shard, int64(upToSeq))
 		return err
 	})
+}
+
+func (l *Ledger) postFills(ctx context.Context, tx *sql.Tx, fills []Fill) error {
+	if len(fills) == 0 {
+		return nil
+	}
+	if err := insertTrades(ctx, tx, fills); err != nil {
+		return err
+	}
+	var es []entry
+	for _, f := range fills {
+		if e := tradeEntry(f, l.Fees); len(e.legs) > 0 {
+			es = append(es, e)
+		}
+	}
+	_, err := writeEntries(ctx, tx, es)
+	return err
+}
+
+// settle applies one session end (once: the settlements row is the marker).
+func settle(ctx context.Context, tx *sql.Tx, st Settle) error {
+	ts := time.Unix(0, st.TSNanos).UTC()
+	var one int
+	err := tx.QueryRowContext(ctx, `INSERT INTO settlements (shard, engine_seq, symbol, ts, settlement_cents)
+		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`, st.Shard, int64(st.Seq), st.Symbol, ts, st.PriceCents).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // already settled
+	}
+	if err != nil {
+		return fmt.Errorf("settlement: %w", err)
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT account, sum(q)::bigint, sum(c)::bigint FROM (
+			SELECT buyer AS account, qty AS q, qty * price_cents AS c FROM trades WHERE symbol = $1 AND engine_seq < $2
+			UNION ALL
+			SELECT seller, -qty, -qty * price_cents FROM trades WHERE symbol = $1 AND engine_seq < $2
+			UNION ALL
+			SELECT account, 0, delta_cost FROM cost_resets WHERE symbol = $1 AND engine_seq < $2) t
+		GROUP BY account ORDER BY account`, st.Symbol, int64(st.Seq))
+	if err != nil {
+		return err
+	}
+	type res struct {
+		account   string
+		pos, cost int64
+	}
+	var hs []res
+	for rows.Next() {
+		var r res
+		if err := rows.Scan(&r.account, &r.pos, &r.cost); err != nil {
+			rows.Close()
+			return err
+		}
+		hs = append(hs, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	shard, seq := st.Shard, int64(st.Seq)
+	e := entry{kind: "variation", refType: "variation", refID: fmt.Sprintf("s%d:q%d:%s", st.Shard, st.Seq, st.Symbol), ts: ts, shard: &shard, seq: &seq}
+	var accts []string
+	var deltas []int64
+	for _, h := range hs {
+		target := h.pos * st.PriceCents
+		delta := target - h.cost
+		if delta == 0 {
+			continue
+		}
+		accts = append(accts, h.account)
+		deltas = append(deltas, delta)
+		e.legs = append(e.legs, posting{acctKey{h.account, Cash}, delta * st.Size})
+	}
+	if len(accts) == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO cost_resets (shard, engine_seq, symbol, account, delta_cost)
+		SELECT $1, $2, $3, a, d FROM unnest($4::text[], $5::bigint[]) AS u(a, d)`,
+		st.Shard, int64(st.Seq), st.Symbol, pq.Array(accts), pq.Array(deltas)); err != nil {
+		return fmt.Errorf("cost resets: %w", err)
+	}
+	_, err = writeEntries(ctx, tx, []entry{e})
+	return err
 }
 
 func insertTrades(ctx context.Context, tx *sql.Tx, fills []Fill) error {
@@ -615,6 +734,8 @@ func (l *Ledger) Reconcile(ctx context.Context) (Report, error) {
 			LEFT JOIN (SELECT account_id, sum(amount_minor) AS s FROM postings GROUP BY account_id) p ON p.account_id = a.id
 			WHERE coalesce(b.amount_minor, 0) <> coalesce(p.s, 0) LIMIT 20`},
 		{"position does not net to zero", `SELECT symbol FROM positions GROUP BY symbol HAVING sum(net_qty) <> 0 LIMIT 20`},
+		{"cost resets of a settlement do not net to zero", `SELECT symbol || ' at ' || engine_seq FROM cost_resets
+			GROUP BY shard, engine_seq, symbol HAVING sum(delta_cost) <> 0 LIMIT 20`},
 		{"trade cursor behind posted trades", `SELECT t.shard::text FROM trades t LEFT JOIN ledger_cursor c ON c.shard = t.shard
 			GROUP BY t.shard, c.seq HAVING max(t.engine_seq) > coalesce(c.seq, 0)`},
 	}
@@ -694,12 +815,14 @@ type Holding struct {
 }
 
 // Holdings returns every account's holdings, including flat ones with a non-zero cost
-// (realised profit or loss not yet settled).
+// (realised profit or loss not yet settled). Cost includes variation-settlement resets.
 func (l *Ledger) Holdings(ctx context.Context) ([]Holding, error) {
-	rows, err := l.DB.QueryContext(ctx, `SELECT account, symbol, sum(q)::bigint, sum(q * price_cents)::bigint FROM (
-			SELECT buyer AS account, symbol, qty AS q, price_cents FROM trades
+	rows, err := l.DB.QueryContext(ctx, `SELECT account, symbol, sum(q)::bigint, sum(c)::bigint FROM (
+			SELECT buyer AS account, symbol, qty AS q, qty * price_cents AS c FROM trades
 			UNION ALL
-			SELECT seller, symbol, -qty, price_cents FROM trades) t
+			SELECT seller, symbol, -qty, -qty * price_cents FROM trades
+			UNION ALL
+			SELECT account, symbol, 0, delta_cost FROM cost_resets) t
 		GROUP BY account, symbol ORDER BY account, symbol`)
 	if err != nil {
 		return nil, err

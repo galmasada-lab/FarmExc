@@ -419,3 +419,69 @@ func TestRandomizedInvariants(t *testing.T) {
 		}
 	}
 }
+
+func TestVariationSettlement(t *testing.T) {
+	l, _ := open(t)
+	ctx := context.Background()
+	l.Fees = FeeSchedule{} // isolate variation from fees
+	const sym = "FX-WHT-H27"
+	// Wheat, 50 t: alice buys 2 at $200 from bob, then 1 more at $210 from carol.
+	f1 := fill(0, 1, 2, sym, 20000, 2, "alice", "bob", "buy", false)
+	f2 := fill(0, 2, 4, sym, 21000, 1, "carol", "alice", "sell", false)
+	st := Settle{Shard: 0, Seq: 5, TSNanos: 5e9, Symbol: sym, PriceCents: 20500, Size: 50}
+	// One batch: the settlement at seq 5 must not see the trade at seq 7.
+	f3 := fill(0, 3, 7, sym, 20600, 1, "bob", "carol", "buy", false)
+	if err := l.PostBatch(ctx, 0, 8, []Fill{f3, f1, f2}, []Settle{st}); err != nil {
+		t.Fatal(err)
+	}
+	// alice: long 3, cost 2×200+210 = $610/t-units → at $205: 3×205 − 610 = +5 → ×50 t = +$250.
+	// bob: short 2 at $200 → −2×205 + 400 = −10 → −$500. carol: short 1 at $210 → +5 → +$250.
+	mustBal(t, l, "alice", Cash, 25000)
+	mustBal(t, l, "bob", Cash, -50000)
+	mustBal(t, l, "carol", Cash, 25000)
+	hs, err := l.Holdings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Holding{}
+	for _, h := range hs {
+		got[h.Account] = h
+	}
+	// After settlement the basis is position × $205; bob then bought 1 at $206 from carol.
+	if got["alice"].CostTicks != 3*20500 || got["bob"].CostTicks != -2*20500+20600 || got["carol"].CostTicks != -1*20500-20600 {
+		t.Fatalf("holdings %+v", got)
+	}
+	// Re-posting the same batch (catch-up overlap) changes nothing.
+	if err := l.PostBatch(ctx, 0, 8, []Fill{f1, f2, f3}, []Settle{st}); err != nil {
+		t.Fatal(err)
+	}
+	mustBal(t, l, "alice", Cash, 25000)
+	// Second session at $203: alice 3×(203−205) = −6 → −$300; bob (−1 net, basis −41000+20600) …
+	st2 := Settle{Shard: 0, Seq: 9, TSNanos: 9e9, Symbol: sym, PriceCents: 20300, Size: 50}
+	if err := l.PostBatch(ctx, 0, 9, nil, []Settle{st2}); err != nil {
+		t.Fatal(err)
+	}
+	mustBal(t, l, "alice", Cash, 25000-30000)
+	mustBal(t, l, "bob", Cash, -50000+(-1*20300-(-2*20500+20600))*50)
+	mustBal(t, l, "carol", Cash, 25000+(-2*20300-(-1*20500-20600))*50)
+	r := mustReconcile(t, l)
+	if r.Entries != 2 {
+		t.Fatalf("entries %d, want one per settlement", r.Entries)
+	}
+	if err := l.PostBatch(ctx, 0, 9, nil, []Settle{{Shard: 0, Seq: 10, Symbol: sym, PriceCents: 1, Size: 50}}); err == nil {
+		t.Fatal("settlement beyond the cursor accepted")
+	}
+	if err := l.PostBatch(ctx, 1, 20, nil, []Settle{st2}); err == nil {
+		t.Fatal("settlement for another shard accepted")
+	}
+	// Tampering with a cost reset is caught by reconciliation.
+	if _, err := l.DB.Exec(`ALTER TABLE cost_resets DISABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.DB.Exec(`UPDATE cost_resets SET delta_cost = delta_cost + 1 WHERE account = 'alice'`); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := l.Reconcile(ctx); !strings.Contains(r.String(), "cost resets") {
+		t.Fatalf("tampered reset not detected: %s", r)
+	}
+}

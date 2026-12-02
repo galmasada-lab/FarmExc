@@ -24,20 +24,37 @@ import (
 
 // Fills converts the trades among applied commands into ledger fills.
 func Fills(shardID int, applied []shard.Applied) ([]ledger.Fill, error) {
-	var out []ledger.Fill
+	fs, _, err := Items(shardID, applied)
+	return fs, err
+}
+
+// Items converts applied commands into ledger fills and futures session-end settlements.
+func Items(shardID int, applied []shard.Applied) ([]ledger.Fill, []ledger.Settle, error) {
+	var fills []ledger.Fill
+	var settles []ledger.Settle
 	for _, a := range applied {
 		for _, ev := range a.Events {
-			if ev.Type != book.EvTrade {
-				continue
+			switch {
+			case ev.Type == book.EvTrade:
+				f, err := fill(shardID, a.Cmd, ev)
+				if err != nil {
+					return nil, nil, err
+				}
+				fills = append(fills, f)
+			case ev.Type == book.EvSessionEnded && ev.Price > 0:
+				k, err := contracts.ParseSymbol(ev.Symbol)
+				if err != nil {
+					return nil, nil, err
+				}
+				if k.IsSpot() {
+					continue // spot settles physically through escrow (ARCHITECTURE.md §6)
+				}
+				settles = append(settles, ledger.Settle{Shard: shardID, Seq: a.Cmd.Seq, TSNanos: a.Cmd.TS, Symbol: ev.Symbol,
+					PriceCents: k.Product.ToCents(ev.Price), Size: k.Product.Size})
 			}
-			f, err := fill(shardID, a.Cmd, ev)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, f)
 		}
 	}
-	return out, nil
+	return fills, settles, nil
 }
 
 func fill(shardID int, c book.Command, ev book.Event) (ledger.Fill, error) {
@@ -54,8 +71,9 @@ func fill(shardID int, c book.Command, ev book.Event) (ledger.Fill, error) {
 }
 
 type batch struct {
-	upTo  uint64
-	fills []ledger.Fill
+	upTo    uint64
+	fills   []ledger.Fill
+	settles []ledger.Settle
 }
 
 type queue struct {
@@ -95,7 +113,7 @@ func (p *Poster) OnCommit(shardID int, _ *book.Engine, applied []shard.Applied) 
 	if len(applied) == 0 {
 		return
 	}
-	fills, err := Fills(shardID, applied)
+	fills, settles, err := Items(shardID, applied)
 	if err != nil { // unknown symbol: cannot happen for listed instruments; keep the cursor honest
 		p.setErr(err)
 		return
@@ -103,7 +121,7 @@ func (p *Poster) OnCommit(shardID int, _ *book.Engine, applied []shard.Applied) 
 	q := p.qs[shardID]
 	up := applied[len(applied)-1].Cmd.Seq
 	q.mu.Lock()
-	q.pending = append(q.pending, batch{upTo: up, fills: fills})
+	q.pending = append(q.pending, batch{upTo: up, fills: fills, settles: settles})
 	q.queued = up
 	q.mu.Unlock()
 	select {
@@ -177,13 +195,15 @@ func (p *Poster) worker(id int) {
 			}
 		}
 		var fills []ledger.Fill
+		var settles []ledger.Settle
 		for _, b := range take {
 			fills = append(fills, b.fills...)
+			settles = append(settles, b.settles...)
 		}
 		upTo := take[len(take)-1].upTo
 		for {
 			ctx, cancel := context.WithTimeout(context.Background(), p.Timeout)
-			err := p.L.PostTrades(ctx, id, upTo, fills)
+			err := p.L.PostBatch(ctx, id, upTo, fills, settles)
 			cancel()
 			if err == nil {
 				p.setErr(nil)
@@ -268,7 +288,7 @@ func CatchUp(ctx context.Context, l *ledger.Ledger, r *shard.Router) (int, error
 		if head <= cursor {
 			continue
 		}
-		fills, err := replay(s.Dir(), s.ID, cursor, head)
+		fills, settles, err := replay(s.Dir(), s.ID, cursor, head)
 		if err != nil {
 			return total, fmt.Errorf("shard %d catch-up: %w", s.ID, err)
 		}
@@ -278,7 +298,12 @@ func CatchUp(ctx context.Context, l *ledger.Ledger, r *shard.Router) (int, error
 			if end < len(fills) {
 				upTo = fills[end-1].Seq
 			}
-			if err := l.PostTrades(ctx, s.ID, upTo, fills[i:end]); err != nil {
+			var chunk []ledger.Settle // settlements up to this chunk's cursor not yet posted
+			for len(settles) > 0 && settles[0].Seq <= upTo {
+				chunk = append(chunk, settles[0])
+				settles = settles[1:]
+			}
+			if err := l.PostBatch(ctx, s.ID, upTo, fills[i:end], chunk); err != nil {
 				return total, fmt.Errorf("shard %d catch-up: %w", s.ID, err)
 			}
 		}
@@ -287,21 +312,22 @@ func CatchUp(ctx context.Context, l *ledger.Ledger, r *shard.Router) (int, error
 	return total, nil
 }
 
-// replay returns the fills produced by journal commands with cursor < seq <= head.
-func replay(dir string, shardID int, cursor, head uint64) ([]ledger.Fill, error) {
+// replay returns the fills and settlements produced by journal commands with cursor < seq <= head.
+func replay(dir string, shardID int, cursor, head uint64) ([]ledger.Fill, []ledger.Settle, error) {
 	e := book.New(nil)
 	from := uint64(0)
 	snap, _, err := journal.LoadSnapshot(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if snap != nil && snap.Seq <= cursor {
 		if e, err = book.Restore(snap); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		from = snap.Seq
 	}
 	var fills []ledger.Fill
+	var settles []ledger.Settle
 	stopErr := errors.New("stop")
 	_, err = journal.Read(journal.Path(dir), from, func(c book.Command) error {
 		if c.Seq > head {
@@ -314,12 +340,13 @@ func replay(dir string, shardID int, cursor, head uint64) ([]ledger.Fill, error)
 		if c.Seq <= cursor {
 			return nil
 		}
-		fs, err := Fills(shardID, []shard.Applied{{Cmd: c, Events: ev}})
+		fs, ss, err := Items(shardID, []shard.Applied{{Cmd: c, Events: ev}})
 		fills = append(fills, fs...)
+		settles = append(settles, ss...)
 		return err
 	}, nil)
 	if err != nil && !errors.Is(err, stopErr) {
-		return nil, err
+		return nil, nil, err
 	}
-	return fills, nil
+	return fills, settles, nil
 }

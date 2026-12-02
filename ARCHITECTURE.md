@@ -129,8 +129,8 @@ Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustai
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
 
   Order replies list only the caller's events (taker or maker side of each trade); counterparties are never disclosed. A rejection answers 422. Order IDs are unique per shard; an order is addressed by symbol + ID.
-- **Config:** `FARMEXC_MODE` (anything but `simulation` refuses to start), `FARMEXC_LISTEN` (`:8080`), `FARMEXC_DATA` (`/var/lib/farmexc/journal`), `FARMEXC_SHARDS`, `FARMEXC_HORIZON`, `FARMEXC_JWT_SECRET`, `FARMEXC_DATABASE_URL` (or `POSTGRES_HOST` [`postgres`], `POSTGRES_PORT` [5432], `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` as in `/etc/farmexc/env`); the server refuses to start without a ledger database.
-- **Start-up order:** open the ledger (schema applied idempotently) → recover shards → post any journalled trades the ledger missed (catch-up) → start live posting → rebuild trade tape and candles from the ledger → reconcile (logged) → serve.
+- **Config:** `FARMEXC_MODE` (anything but `simulation` refuses to start), `FARMEXC_LISTEN` (`:8080`), `FARMEXC_DATA` (`/var/lib/farmexc/journal`), `FARMEXC_SHARDS`, `FARMEXC_HORIZON`, `FARMEXC_JWT_SECRET`, `FARMEXC_SESSION_CLOSE` (`21:00` UTC), `FARMEXC_DATABASE_URL` (or `POSTGRES_HOST` [`postgres`], `POSTGRES_PORT` [5432], `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` as in `/etc/farmexc/env`); the server refuses to start without a ledger database.
+- **Start-up order:** open the ledger (schema applied idempotently) → recover shards → post any journalled trades and settlements the ledger missed (catch-up) → load the risk engine → start live posting → rebuild trade tape and candles from the ledger → reconcile (logged) → run a missed daily close → serve.
 
 ## 4. Risk and margin
 
@@ -149,7 +149,11 @@ Implementation so far (`server/internal/risk`):
 - Equity = cash + spot settlement escrow + unrealised P&L (position × mark − cost; mark = last trade, else settlement). Spot buys also need cash: open spot buy orders reserve their notional (market orders at mark + daily limit) plus the fee of every open order.
 - Pre-trade check at the gateway: an order or amendment is refused (422, reason "insufficient collateral …") if afterwards initial margin > equity or spot reserve > cash; an order that raises neither initial margin nor the spot reserve is always accepted, so positions can always be reduced. One account's check-then-submit is serialised by a per-account lock; the engine's commit hook updates positions, open orders, fees and marks before the submission returns.
 - State is rebuilt on start from the ledger (cash, escrow, positions and cost after catch-up) and the shards' books (open orders, marks); a test rebuilds it after random trading and compares every figure with the live state.
-- Next: mark-to-market and daily variation settlement into the ledger (`margin_locked`), then the liquidation waterfall.
+- Daily close (`server/internal/session`): at `FARMEXC_SESSION_CLOSE` (HH:MM UTC, default 21:00) every instrument gets `EndSession` with settlement = last traded price, else the previous settlement; DAY orders expire. `<data>/session.json` records the last close; a close missed while stopped runs once on the next start.
+- Variation settlement (futures only; spot settles through escrow): at each session end every account's P&L since its cost basis, (position × settlement − cost) × size, moves into its cash in one balanced ledger entry per contract (`variation / s<shard>:q<seq>:<symbol>`), and the basis resets to position × settlement (`cost_resets` rows; `settlements` marks the session end so it is applied once, also on journal catch-up). The risk engine applies the same rule in memory, so equity is unchanged by the close; tests compare the two after random trading with closes.
+- Margin is not moved into a `margin_locked` account: it is computed live from positions and orders (available = equity − initial margin). The `margin_locked` kind stays reserved for real-money clearing.
+- Margin call: equity below the maintenance margin of positions alone (open orders can be cancelled). The account then cannot add risk but can always reduce it; `GET /api/v1/account` shows `marginCall`.
+- Next: the liquidation waterfall for accounts under a margin call.
 
 ## 5. Double-entry ledger (PostgreSQL)
 
@@ -167,6 +171,7 @@ Implementation (`server/internal/ledger`, `server/internal/posting`; driver `git
 - Schema `schema.sql` (embedded, applied on every start under an advisory lock; idempotent). Extra kind `sim_funding`: the system account paper money is issued from (its balance is minus all paper money issued). `ledger_meta.mode` is pinned to `simulation` by a CHECK constraint.
 - Enforced by the database: entries, postings, accounts and trades reject UPDATE/DELETE/TRUNCATE; every entry needs ≥ 2 postings netting to zero per currency (deferred constraint trigger, checked at commit); postings can only be added in the transaction that created their entry; `balances` is written only by the postings trigger (statement-level, one upsert per account in account order, so concurrent writers cannot deadlock).
 - Entries are unique by `(ref_type, ref_id)`; a trade is `trade / s<shard>:t<tradeId>`, so re-posting is a no-op. One entry per trade: taker fee and maker fee from the traders' cash to `farmexc/fees` (simulated schedule $1.50 taker / $0.50 maker per contract); for spot instruments the buyer's cash also moves to the buyer's `settlement` escrow (released by physical settlement, §6). Futures variation margin is posted by the risk engine (§4).
+- `settlements` and `cost_resets` record daily variation settlement (§4).
 - `trades` persists the tape (shard, trade id, engine seq, ns timestamp, price, qty, buyer, seller, aggressor, notional); `positions` is a view over it; candles are aggregated from it on start.
 - Posting path: each shard's commit hook (after fsync) queues its fills; one worker per shard posts everything queued in one transaction (≤ 5,000 fills) and advances `ledger_cursor(shard, seq)`. On database errors it retries every second and `/healthz` reports 503; queued fills stay in memory. On start, catch-up replays each shard's journal (from the snapshot if it is not newer than the cursor, else from the beginning) and posts every trade after the cursor before anything else is written.
 - `Reconcile` re-checks every invariant without relying on the triggers (overall and per-entry zero sum, ≥ 2 postings, balances = Σ postings, positions net to zero per instrument, every trade has its entry, cursor not behind posted trades); it runs on every start. Tests disable the triggers as the database owner would, tamper, and check reconciliation reports each kind of damage.
@@ -214,7 +219,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine); next: variation settlement, liquidation
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close); next: liquidation
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile

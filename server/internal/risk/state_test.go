@@ -15,6 +15,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
+	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -247,7 +248,15 @@ func TestLoadMatchesLive(t *testing.T) {
 	if testing.Short() {
 		n = 300
 	}
+	settled := 0
 	for i := 0; i < n; i++ {
+		if i > 0 && i%(n/4) == 0 { // daily close: settlement and variation margin mid-stream
+			k, err := (&session.Scheduler{Router: g.r}).EndAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			settled += k
+		}
 		sym := syms[rng.Intn(len(syms))]
 		c, _ := contracts.ParseSymbol(sym)
 		mid := refdata.Opening(c)
@@ -272,6 +281,13 @@ func TestLoadMatchesLive(t *testing.T) {
 	}
 	if err := g.post.Flush(ctx); err != nil {
 		t.Fatal(err)
+	}
+	var variation int
+	if err := l.DB.QueryRow(`SELECT count(*) FROM journal_entries WHERE kind = 'variation'`).Scan(&variation); err != nil {
+		t.Fatal(err)
+	}
+	if settled == 0 || variation == 0 {
+		t.Fatalf("no variation settlement happened (settled %d, entries %d)", settled, variation)
 	}
 	loaded := New(ledger.DefaultFees)
 	if err := loaded.Load(ctx, l, g.r); err != nil {
@@ -303,4 +319,64 @@ func TestLoadMatchesLive(t *testing.T) {
 		t.Fatal("no order was refused; the small accounts should hit their limits")
 	}
 	t.Logf("%d orders, %d refused by the pre-trade check", n, rejected)
+}
+
+func TestVariationAndMarginCall(t *testing.T) {
+	g := newRig(t, t.TempDir(), nil)
+	g.risk.Deposit("dan", 2_000_00)
+	g.risk.Deposit("mm-sim-1", 10_000_000_00)
+	g.risk.Deposit("mm-sim-2", 10_000_000_00)
+	const fut = "FX-WHT-H27"
+	// dan buys 1 wheat future at $230 (initial $1,375 of his $2,000).
+	if _, err := g.place(t, "mm-sim-1", fut, book.Sell, book.Limit, 23000, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.place(t, "dan", fut, book.Buy, book.Limit, 23000, 1); err != nil {
+		t.Fatal(err)
+	}
+	// Price falls $5 (the most one order may move it) and again $5, between the market makers.
+	for _, px := range []int64{22500, 22000} {
+		if _, err := g.place(t, "mm-sim-1", fut, book.Buy, book.Limit, px, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.place(t, "mm-sim-2", fut, book.Sell, book.Limit, px, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, _ := g.risk.Summary("dan")
+	// Equity $2,000 − $1.50 fee − $500 = $1,498.50 ≥ $1,250 maintenance: no call yet.
+	if f.Equity != 2_000_00-150-50_000 || f.MarginCall {
+		t.Fatalf("before close: %+v", f)
+	}
+	if _, err := (&session.Scheduler{Router: g.r}).EndAll(); err != nil {
+		t.Fatal(err)
+	}
+	f, _ = g.risk.Summary("dan")
+	// Variation settlement moved the $500 loss into cash; equity is unchanged.
+	if f.Cash != 2_000_00-150-50_000 || f.Unrealized != 0 || f.Equity != 2_000_00-150-50_000 {
+		t.Fatalf("after close: %+v", f)
+	}
+	ps := g.risk.Positions("dan")
+	if len(ps) != 1 || ps[0].MarkCents != 22000 || ps[0].UnrealizedCents != 0 {
+		t.Fatalf("positions after close: %+v", ps)
+	}
+	// Next session the price drops another $5: equity $1,248.50 < $1,250 → margin call.
+	if _, err := g.place(t, "mm-sim-1", fut, book.Buy, book.Limit, 21500, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.place(t, "mm-sim-2", fut, book.Sell, book.Limit, 21500, 1); err != nil {
+		t.Fatal(err)
+	}
+	f, _ = g.risk.Summary("dan")
+	if !f.MarginCall || f.PositionMaintenance != 125_000 {
+		t.Fatalf("no margin call: %+v", f)
+	}
+	calls, err := g.risk.MarginCalls()
+	if err != nil || len(calls) != 1 || calls[0] != "dan" {
+		t.Fatalf("margin calls %v %v", calls, err)
+	}
+	// Under a margin call dan can still close out.
+	if _, err := g.place(t, "dan", fut, book.Sell, book.Limit, 21500, 1); err != nil {
+		t.Fatalf("closing order refused: %v", err)
+	}
 }

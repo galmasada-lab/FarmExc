@@ -210,8 +210,25 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 			b.settle += n
 		}
 	case book.EvSessionEnded:
-		if c, ok := product(ev.Symbol); ok && ev.Price > 0 {
-			e.marks[ev.Symbol] = c.Product.ToCents(ev.Price)
+		c, ok := product(ev.Symbol)
+		if !ok || ev.Price <= 0 {
+			return
+		}
+		px := c.Product.ToCents(ev.Price)
+		e.marks[ev.Symbol] = px
+		if c.IsSpot() {
+			return
+		}
+		// Daily variation settlement (mirrors ledger.settle): profit or loss since the cost basis
+		// moves into cash and the basis becomes position × settlement.
+		for _, a := range e.accts {
+			cost, ok := a.cost[ev.Symbol]
+			if !ok {
+				continue
+			}
+			delta := a.pos[ev.Symbol]*px - cost
+			a.cash += delta * c.Product.Size
+			a.cost[ev.Symbol] = cost + delta
 		}
 	}
 }
@@ -232,6 +249,10 @@ type Figures struct {
 	Maintenance, Initial                 int64
 	SpotReserve                          int64 // cash held back for open spot buy orders and fees
 	Available                            int64 // equity − initial margin, capped by cash − spot reserve
+	// PositionMaintenance is maintenance margin on positions alone (open orders can be
+	// cancelled); equity below it is a margin call.
+	PositionMaintenance int64
+	MarginCall          bool
 }
 
 func (e *Engine) markOf(sym string, p contracts.Product, o *order) int64 {
@@ -318,12 +339,20 @@ func (e *Engine) figures(a *account, change map[orderKey]*order) (Figures, error
 		}
 	}
 	list := make([]Leg, 0, len(legs))
+	var held []Leg
 	for _, l := range legs {
 		list = append(list, *l)
+		if l.Pos != 0 {
+			held = append(held, Leg{Symbol: l.Symbol, Pos: l.Pos})
+		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Symbol < list[j].Symbol })
+	sort.Slice(held, func(i, j int) bool { return held[i].Symbol < held[j].Symbol })
 	var err error
 	if f.Maintenance, err = Maintenance(list); err != nil {
+		return f, err
+	}
+	if f.PositionMaintenance, err = Maintenance(held); err != nil {
 		return f, err
 	}
 	if f.Initial, err = Initial(f.Maintenance); err != nil {
@@ -331,7 +360,26 @@ func (e *Engine) figures(a *account, change map[orderKey]*order) (Figures, error
 	}
 	f.Equity = f.Cash + f.Settlement + f.Unrealized
 	f.Available = min(f.Equity-f.Initial, f.Cash-f.SpotReserve)
+	f.MarginCall = f.Equity < f.PositionMaintenance
 	return f, nil
+}
+
+// MarginCalls lists accounts whose equity is below the maintenance margin of their positions.
+func (e *Engine) MarginCalls() ([]string, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var out []string
+	for name, a := range e.accts {
+		f, err := e.figures(a, nil)
+		if err != nil {
+			return nil, err
+		}
+		if f.MarginCall {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // Summary returns an account's current figures.

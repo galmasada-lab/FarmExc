@@ -62,6 +62,27 @@ CREATE TABLE IF NOT EXISTS trades (
 );
 CREATE INDEX IF NOT EXISTS trades_symbol_ts ON trades (symbol, ts_ns);
 
+-- Daily variation settlement (futures). One marker per settled session end, and per account the
+-- cost-basis adjustment that moved its unrealised P&L into cash (cost := position × settlement).
+CREATE TABLE IF NOT EXISTS settlements (
+    shard            int    NOT NULL,
+    engine_seq       bigint NOT NULL,
+    symbol           text   NOT NULL,
+    ts               timestamptz NOT NULL,
+    settlement_cents bigint NOT NULL CHECK (settlement_cents > 0),
+    PRIMARY KEY (shard, engine_seq, symbol)
+);
+CREATE TABLE IF NOT EXISTS cost_resets (
+    shard      int    NOT NULL,
+    engine_seq bigint NOT NULL,
+    symbol     text   NOT NULL,
+    account    text   NOT NULL,
+    delta_cost bigint NOT NULL,
+    PRIMARY KEY (shard, engine_seq, symbol, account)
+);
+CREATE INDEX IF NOT EXISTS cost_resets_symbol ON cost_resets (symbol);
+CREATE INDEX IF NOT EXISTS trades_symbol_seq ON trades (symbol, engine_seq);
+
 -- How far each shard's journal has been posted (the only mutable bookkeeping row besides balances).
 CREATE TABLE IF NOT EXISTS ledger_cursor (
     shard int PRIMARY KEY,
@@ -86,7 +107,7 @@ END $$;
 DO $$
 DECLARE t text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['journal_entries', 'postings', 'trades', 'accounts'] LOOP
+    FOREACH t IN ARRAY ARRAY['journal_entries', 'postings', 'trades', 'accounts', 'settlements', 'cost_resets'] LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS %I_append_only ON %I', t, t);
         EXECUTE format('CREATE TRIGGER %I_append_only BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION farmexc_append_only()', t, t);
         EXECUTE format('DROP TRIGGER IF EXISTS %I_no_truncate ON %I', t, t);
