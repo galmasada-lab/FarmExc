@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -554,5 +555,63 @@ func TestStreamEndToEnd(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != 403 {
 		t.Fatalf("cross-origin upgrade: %d", resp.StatusCode)
+	}
+}
+
+type fakeAccounts struct {
+	mu     sync.Mutex
+	opened map[string]int
+	fail   bool
+}
+
+func (f *fakeAccounts) Open(_ context.Context, a string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail {
+		return fmt.Errorf("database down")
+	}
+	f.opened[a]++
+	return nil
+}
+
+func (f *fakeAccounts) Summary(_ context.Context, a string) (AccountSummary, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail {
+		return AccountSummary{}, fmt.Errorf("database down")
+	}
+	return AccountSummary{Account: a, Currency: "USD", CashCents: 42}, nil
+}
+
+func TestAccountEndpoint(t *testing.T) {
+	e := newEnv(t, t.TempDir())
+	tok := e.login("nobody") // the default env has no account service
+	if r := e.call("GET", "/api/v1/account", tok, nil); r.Status != 503 {
+		t.Fatalf("no account service: %d", r.Status)
+	}
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	fa := &fakeAccounts{opened: map[string]int{}}
+	e.ts.Close()
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub, Accounts: fa}).Handler())
+	tok = e.login("alice")
+	e.login("alice")
+	if fa.opened["alice"] != 2 {
+		t.Fatalf("session did not open the account: %v", fa.opened)
+	}
+	r := e.call("GET", "/api/v1/account", tok, nil)
+	var s AccountSummary
+	json.Unmarshal(r.Data, &s)
+	if r.Status != 200 || s.Account != "alice" || s.CashCents != 42 || s.Positions == nil {
+		t.Fatalf("account: %d %+v %s", r.Status, s, r.Data)
+	}
+	if r := e.call("GET", "/api/v1/account", "", nil); r.Status != 401 {
+		t.Fatalf("unauthenticated: %d", r.Status)
+	}
+	fa.fail = true
+	if r := e.call("POST", "/api/v1/session", "", map[string]string{"account": "bob"}); r.Status != 503 {
+		t.Fatalf("session while ledger down: %d", r.Status)
+	}
+	if r := e.call("GET", "/api/v1/account", tok, nil); r.Status != 503 || strings.Contains(r.Error, "database") {
+		t.Fatalf("account while ledger down: %d %q", r.Status, r.Error)
 	}
 }

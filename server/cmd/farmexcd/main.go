@@ -9,6 +9,9 @@
 //	FARMEXC_SHARDS      engine shards (default 2; fixed for a data directory)
 //	FARMEXC_JWT_SECRET  token signing secret, at least 32 bytes (required)
 //	FARMEXC_HORIZON     months of futures to list (default 12)
+//	FARMEXC_DATABASE_URL PostgreSQL DSN of the ledger; if unset it is built from POSTGRES_HOST
+//	                    (default "postgres"), POSTGRES_PORT (5432), POSTGRES_USER, POSTGRES_PASSWORD
+//	                    and POSTGRES_DB, as written to /etc/farmexc/env by deploy/bootstrap.sh
 package main
 
 import (
@@ -16,20 +19,28 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
+	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
+
+// InitialCashCents is the paper money each new account receives once ($1,000,000).
+const InitialCashCents = 1_000_000_00
 
 // Config is the server configuration.
 type Config struct {
@@ -38,6 +49,7 @@ type Config struct {
 	Shards  int
 	Secret  []byte
 	Horizon int
+	DB      string
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -65,35 +77,169 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if len(c.Secret) < 32 {
 		return c, errors.New("FARMEXC_JWT_SECRET must be set to at least 32 characters")
 	}
+	c.DB = getenv("FARMEXC_DATABASE_URL")
+	if c.DB == "" && getenv("POSTGRES_PASSWORD") != "" {
+		host, port := getenv("POSTGRES_HOST"), getenv("POSTGRES_PORT")
+		if host == "" {
+			host = "postgres"
+		}
+		if port == "" {
+			port = "5432"
+		}
+		user, db := getenv("POSTGRES_USER"), getenv("POSTGRES_DB")
+		if user == "" {
+			user = "farmexc"
+		}
+		if db == "" {
+			db = "farmexc"
+		}
+		u := url.URL{Scheme: "postgres", User: url.UserPassword(user, getenv("POSTGRES_PASSWORD")),
+			Host: net.JoinHostPort(host, port), Path: "/" + db, RawQuery: "sslmode=disable"}
+		c.DB = u.String()
+	}
+	if c.DB == "" {
+		return c, errors.New("FARMEXC_DATABASE_URL or POSTGRES_PASSWORD must be set (the ledger database)")
+	}
 	return c, nil
 }
 
-// Build opens the engine and returns the HTTP server and a close function.
-func Build(c Config, now func() time.Time) (*http.Server, func() error, error) {
+// accounts adapts the ledger to the gateway.
+type accounts struct{ l *ledger.Ledger }
+
+func (a accounts) Open(ctx context.Context, account string) error {
+	_, err := a.l.Fund(ctx, account, InitialCashCents, "initial:"+account)
+	return err
+}
+
+func (a accounts) Summary(ctx context.Context, account string) (api.AccountSummary, error) {
+	s := api.AccountSummary{Account: account, Currency: ledger.Currency}
+	b, err := a.l.Balances(ctx, account)
+	if err != nil {
+		return s, err
+	}
+	s.CashCents, s.SettlementCents, s.MarginLockedCents = b[ledger.Cash], b[ledger.Settlement], b[ledger.MarginLocked]
+	ps, err := a.l.Positions(ctx, account)
+	if err != nil {
+		return s, err
+	}
+	for _, p := range ps {
+		s.Positions = append(s.Positions, api.PositionEntry{Symbol: p.Symbol, NetQty: p.NetQty})
+	}
+	return s, nil
+}
+
+// preload rebuilds the in-memory trade tape and candles from the ledger's persisted trades.
+func preload(ctx context.Context, l *ledger.Ledger, hub *marketdata.Hub, r *shard.Router) error {
+	rows, err := l.RecentTrades(ctx, 0, marketdata.TapeLen)
+	if err != nil {
+		return err
+	}
+	tapes := map[string][]marketdata.Trade{}
+	for _, t := range rows {
+		tapes[t.Symbol] = append(tapes[t.Symbol], marketdata.Trade{ID: t.TradeID, TimeMs: t.TSNanos / 1e6, PriceCents: t.PriceCents, Qty: t.Qty, Aggressor: t.Aggressor})
+	}
+	bars := map[string]map[string][]marketdata.Candle{}
+	for iv, width := range marketdata.Intervals {
+		bs, err := l.Candles(ctx, width, marketdata.CandleLen+1)
+		if err != nil {
+			return err
+		}
+		for _, b := range bs {
+			if bars[b.Symbol] == nil {
+				bars[b.Symbol] = map[string][]marketdata.Candle{}
+			}
+			bars[b.Symbol][iv] = append(bars[b.Symbol][iv], marketdata.Candle{Time: b.Time, Open: b.Open, High: b.High, Low: b.Low, Close: b.Close, Volume: b.Volume, Trades: b.Trades})
+		}
+	}
+	for sym, tape := range tapes {
+		if _, err := r.For(sym); err != nil {
+			continue // delisted (expired) contract
+		}
+		if err := hub.Preload(sym, tape, bars[sym]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Build opens the ledger and the engine, posts any trades the ledger missed, restores the trade
+// tape and candles, and returns the HTTP server and a close function.
+func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func() error, error) {
 	if now == nil {
 		now = time.Now
 	}
-	hub := marketdata.NewHub(c.Shards)
-	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now, OnCommit: hub.OnCommit})
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	l, err := ledger.Open(ctx, c.DB, ledger.DefaultFees)
 	if err != nil {
+		return nil, nil, fmt.Errorf("ledger: %w", err)
+	}
+	hub := marketdata.NewHub(c.Shards)
+	poster := posting.New(l, c.Shards)
+	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
+		poster.OnCommit(id, e, applied)
+		hub.OnCommit(id, e, applied)
+	}
+	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now, OnCommit: onCommit})
+	if err != nil {
+		l.Close()
 		return nil, nil, err
 	}
 	hub.SetRouter(r)
+	fail := func(err error) (*http.Server, func() error, error) {
+		r.Close()
+		poster.Close(0)
+		l.Close()
+		return nil, nil, err
+	}
+	n, err := posting.CatchUp(ctx, l, r)
+	if err != nil {
+		return fail(err)
+	}
+	if n > 0 {
+		log.Info("ledger caught up from the engine journal", "trades", n)
+	}
+	poster.Start()
+	if err := preload(ctx, l, hub, r); err != nil {
+		return fail(fmt.Errorf("restoring trade history: %w", err))
+	}
+	if rep, err := l.Reconcile(ctx); err != nil {
+		return fail(err)
+	} else if !rep.OK() {
+		log.Error("ledger reconciliation", "report", rep.String())
+	} else {
+		log.Info("ledger reconciled", "entries", rep.Entries, "trades", rep.Trades)
+	}
 	signer, err := auth.NewSigner(c.Secret, 12*time.Hour, now)
 	if err != nil {
-		r.Close()
-		return nil, nil, err
+		return fail(err)
+	}
+	ready := func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := l.Ping(ctx); err != nil {
+			return err
+		}
+		return poster.Err()
 	}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub}).Handler(),
+		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l}}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
-	return srv, r.Close, nil
+	closeAll := func() error {
+		err := r.Close() // final commits are queued for posting before this returns
+		if perr := poster.Close(10 * time.Second); perr != nil {
+			log.Warn("ledger posting incomplete at shutdown; it is replayed from the journal on next start", "err", perr)
+		}
+		l.Close()
+		return err
+	}
+	return srv, closeAll, nil
 }
 
 func main() {
@@ -103,7 +249,7 @@ func main() {
 		log.Error("config", "err", err)
 		os.Exit(2)
 	}
-	srv, closeEngine, err := Build(cfg, nil)
+	srv, closeEngine, err := Build(cfg, nil, log)
 	if err != nil {
 		log.Error("engine start", "err", err)
 		os.Exit(1)

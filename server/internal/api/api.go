@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -34,6 +35,32 @@ type Server struct {
 	CheckOrigin func(*http.Request) bool
 	// Ready, if set, is consulted by /healthz in addition to the engine shards (e.g. database ping).
 	Ready func() error
+	// Accounts, if set, opens paper-money accounts on first session and serves /api/v1/account.
+	Accounts Accounts
+}
+
+// Accounts is the ledger as the gateway sees it.
+type Accounts interface {
+	// Open funds a new account with paper money once; later calls do nothing.
+	Open(ctx context.Context, account string) error
+	// Summary returns the account's balances and positions.
+	Summary(ctx context.Context, account string) (AccountSummary, error)
+}
+
+// AccountSummary is the body of GET /api/v1/account. Money is integer US cents (paper money).
+type AccountSummary struct {
+	Account           string          `json:"account"`
+	Currency          string          `json:"currency"`
+	CashCents         int64           `json:"cashCents"`
+	SettlementCents   int64           `json:"settlementCents"`
+	MarginLockedCents int64           `json:"marginLockedCents"`
+	Positions         []PositionEntry `json:"positions"`
+}
+
+// PositionEntry is a net position in contracts (positive = long).
+type PositionEntry struct {
+	Symbol string `json:"symbol"`
+	NetQty int64  `json:"netQty"`
 }
 
 type envelope struct {
@@ -66,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/orders", s.authed(s.newOrder))
 	m.HandleFunc("PATCH /api/v1/orders/{symbol}/{id}", s.authed(s.amend))
 	m.HandleFunc("DELETE /api/v1/orders/{symbol}/{id}", s.authed(s.cancel))
+	m.HandleFunc("GET /api/v1/account", s.authed(s.account))
 	return recoverer(jsonErrors(m))
 }
 
@@ -131,6 +159,22 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "instruments": len(s.Router.Symbols())}, "")
 }
 
+func (s *Server) account(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	if s.Accounts == nil {
+		fail(w, http.StatusServiceUnavailable, "account service not configured")
+		return
+	}
+	sum, err := s.Accounts.Summary(r.Context(), c.Sub)
+	if err != nil {
+		fail(w, http.StatusServiceUnavailable, "account service unavailable")
+		return
+	}
+	if sum.Positions == nil {
+		sum.Positions = []PositionEntry{}
+	}
+	writeJSON(w, http.StatusOK, sum, "")
+}
+
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if ct := r.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "application/json") {
 		fail(w, http.StatusUnsupportedMediaType, "content type must be application/json")
@@ -180,6 +224,12 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if s.Accounts != nil {
+		if err := s.Accounts.Open(r.Context(), c.Sub); err != nil {
+			fail(w, http.StatusServiceUnavailable, "account service unavailable")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, sessionResp{Token: tok, Account: c.Sub, Role: c.Role, Expires: time.Unix(c.Exp, 0).UTC().Format(time.RFC3339)}, "")
 }

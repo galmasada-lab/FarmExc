@@ -12,27 +12,36 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
 )
 
 const secret = "0123456789abcdef0123456789abcdef"
 
+const dbURL = "postgres://u@db/x"
+
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestLoadConfig(t *testing.T) {
-	c, err := LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret}))
-	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" {
+	c, err := LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL}))
+	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" || c.DB != dbURL {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
-	c, err = LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "simulation", "FARMEXC_SHARDS": "4", "FARMEXC_LISTEN": ":9000", "FARMEXC_DATA": "/tmp/x"}))
+	c, err = LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "POSTGRES_PASSWORD": "p@ss/w:rd", "POSTGRES_USER": "fx"}))
+	if err != nil || c.DB != "postgres://fx:p%40ss%2Fw%3Ard@postgres:5432/farmexc?sslmode=disable" {
+		t.Fatalf("DSN from POSTGRES_*: %q %v", c.DB, err)
+	}
+	c, err = LoadConfig(envOf(map[string]string{"FARMEXC_DATABASE_URL": dbURL, "FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "simulation", "FARMEXC_SHARDS": "4", "FARMEXC_LISTEN": ":9000", "FARMEXC_DATA": "/tmp/x"}))
 	if err != nil || c.Shards != 4 || c.Listen != ":9000" || c.Data != "/tmp/x" {
 		t.Fatalf("overrides: %+v %v", c, err)
 	}
 	for name, env := range map[string]map[string]string{
-		"live mode refused": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "live"},
-		"missing secret":    {},
-		"short secret":      {"FARMEXC_JWT_SECRET": "short"},
-		"bad shards":        {"FARMEXC_JWT_SECRET": secret, "FARMEXC_SHARDS": "0"},
-		"bad horizon":       {"FARMEXC_JWT_SECRET": secret, "FARMEXC_HORIZON": "x"},
+		"live mode refused": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "live", "FARMEXC_DATABASE_URL": dbURL},
+		"missing secret":    {"FARMEXC_DATABASE_URL": dbURL},
+		"short secret":      {"FARMEXC_JWT_SECRET": "short", "FARMEXC_DATABASE_URL": dbURL},
+		"bad shards":        {"FARMEXC_JWT_SECRET": secret, "FARMEXC_SHARDS": "0", "FARMEXC_DATABASE_URL": dbURL},
+		"bad horizon":       {"FARMEXC_JWT_SECRET": secret, "FARMEXC_HORIZON": "x", "FARMEXC_DATABASE_URL": dbURL},
+		"no database":       {"FARMEXC_JWT_SECRET": secret},
 	} {
 		if _, err := LoadConfig(envOf(env)); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -70,6 +79,7 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the binary")
 	}
+	dsn := pgtest.DSN(t)
 	tmp := t.TempDir()
 	bin := filepath.Join(tmp, "farmexcd")
 	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
@@ -79,7 +89,7 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	url := "http://" + addr
 	start := func() *exec.Cmd {
 		cmd := exec.Command(bin)
-		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"))
+		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn)
 		cmd.Stderr = os.Stderr
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -126,22 +136,57 @@ func TestBinaryStartStopRestart(t *testing.T) {
 		return fmt.Sprint(out.Data.Bids)
 	}
 
+	get := func(path, tok string) map[string]any {
+		req, _ := http.NewRequest("GET", url+path, nil)
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		json.NewDecoder(resp.Body).Decode(&out)
+		if out["mode"] != "simulation" || resp.StatusCode != 200 {
+			t.Fatalf("GET %s: %d %v", path, resp.StatusCode, out)
+		}
+		return out
+	}
 	cmd := start()
 	sess := post("/api/v1/session", "", `{"account":"smoke"}`)
 	tok := sess["data"].(map[string]any)["token"].(string)
+	other := post("/api/v1/session", "", `{"account":"smoke2"}`)["data"].(map[string]any)["token"].(string)
 	post("/api/v1/orders", tok, `{"symbol":"FX-WHT-SPOT","side":"buy","type":"limit","priceCents":22975,"qty":4}`)
+	post("/api/v1/orders", other, `{"symbol":"FX-WHT-SPOT","side":"sell","type":"limit","priceCents":22975,"qty":1}`)
 	before := book()
 	if !strings.Contains(before, "22975") {
 		t.Fatalf("order not on book: %s", before)
+	}
+	tape := func() string { return fmt.Sprint(get("/api/v1/instruments/FX-WHT-SPOT/trades", "")["data"]) }
+	tapeBefore := tape()
+	if !strings.Contains(tapeBefore, "22975") {
+		t.Fatalf("trade not on tape: %s", tapeBefore)
 	}
 	stop(cmd)
 	cmd = start()
 	if after := book(); after != before {
 		t.Fatalf("book changed across restart: %s vs %s", before, after)
 	}
+	if after := tape(); after != tapeBefore {
+		t.Fatalf("tape changed across restart: %s vs %s", tapeBefore, after)
+	}
+	// Spot buy of 1 × 50 t at $229.75: notional $11,487.50 into settlement escrow, maker fee $0.50.
+	acct := get("/api/v1/account", tok)["data"].(map[string]any)
+	if acct["cashCents"] != float64(1_000_000_00-1148750-50) || acct["settlementCents"] != float64(1148750) {
+		t.Fatalf("account after restart: %v", acct)
+	}
+	if fmt.Sprint(acct["positions"]) != "[map[netQty:1 symbol:FX-WHT-SPOT]]" {
+		t.Fatalf("positions: %v", acct["positions"])
+	}
 	second := func(extra ...string) string {
 		c := exec.Command(bin)
-		c.Env = append(append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+freePort(t), "FARMEXC_DATA="+filepath.Join(tmp, "data")), extra...)
+		c.Env = append(append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+freePort(t), "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn), extra...)
 		out, err := c.CombinedOutput()
 		if err == nil {
 			t.Fatalf("second instance started: %v", extra)

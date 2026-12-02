@@ -600,3 +600,36 @@ func (h *Hub) Candles(sym, interval string) ([]Candle, error) {
 	})
 	return out, err
 }
+
+// Preload seeds a symbol's tape and candles from persisted history (oldest first) before the
+// server takes orders, so a restart keeps the trade tape and charts. The most recent bar of each
+// interval becomes the current bar; it closes when the next trade falls in a later bucket.
+// Channel sequences are unaffected (subscribers always start from a snapshot).
+func (h *Hub) Preload(sym string, tape []Trade, candles map[string][]Candle) error {
+	sh, err := h.router.For(sym)
+	if err != nil {
+		return err
+	}
+	return sh.Read(func(e *book.Engine) {
+		st := h.state(sh.ID, e, sym)
+		if st == nil {
+			return
+		}
+		if len(tape) > TapeLen {
+			tape = tape[len(tape)-TapeLen:]
+		}
+		st.tape = append([]Trade{}, tape...)
+		for iv, bars := range candles {
+			sr := st.series[iv]
+			if sr == nil || len(bars) == 0 {
+				continue
+			}
+			if len(bars) > CandleLen+1 {
+				bars = bars[len(bars)-CandleLen-1:]
+			}
+			sr.hist = append([]Candle{}, bars[:len(bars)-1]...)
+			cur := bars[len(bars)-1]
+			sr.cur = &cur
+		}
+	})
+}

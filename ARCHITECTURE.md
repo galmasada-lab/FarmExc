@@ -116,8 +116,9 @@ Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustai
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/healthz` | — | 200 when every shard answers |
-| POST | `/api/v1/session` | — | open a paper-money session |
+| GET | `/healthz` | — | 200 when every shard answers, the ledger database answers and ledger posting is not failing |
+| POST | `/api/v1/session` | — | open a paper-money session (first session funds the account once with $1,000,000 paper money) |
+| GET | `/api/v1/account` | Bearer | paper balances (cash, settlement escrow, margin locked, cents) and net positions |
 | GET | `/api/v1/instruments` | — | contracts with status, last, settlement, best bid/ask |
 | GET | `/api/v1/instruments/{symbol}/book?depth=N` | — | aggregated depth (1–100 levels) |
 | GET | `/api/v1/instruments/{symbol}/trades?limit=N` | — | recent trades (§7) |
@@ -128,7 +129,8 @@ Targets: internal match < 1 ms p99 (expect < 10 µs), ≥ 10,000 orders/s sustai
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
 
   Order replies list only the caller's events (taker or maker side of each trade); counterparties are never disclosed. A rejection answers 422. Order IDs are unique per shard; an order is addressed by symbol + ID.
-- **Config:** `FARMEXC_MODE` (anything but `simulation` refuses to start), `FARMEXC_LISTEN` (`:8080`), `FARMEXC_DATA` (`/var/lib/farmexc/journal`), `FARMEXC_SHARDS`, `FARMEXC_HORIZON`, `FARMEXC_JWT_SECRET`.
+- **Config:** `FARMEXC_MODE` (anything but `simulation` refuses to start), `FARMEXC_LISTEN` (`:8080`), `FARMEXC_DATA` (`/var/lib/farmexc/journal`), `FARMEXC_SHARDS`, `FARMEXC_HORIZON`, `FARMEXC_JWT_SECRET`, `FARMEXC_DATABASE_URL` (or `POSTGRES_HOST` [`postgres`], `POSTGRES_PORT` [5432], `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` as in `/etc/farmexc/env`); the server refuses to start without a ledger database.
+- **Start-up order:** open the ledger (schema applied idempotently) → recover shards → post any journalled trades the ledger missed (catch-up) → start live posting → rebuild trade tape and candles from the ledger → reconcile (logged) → serve.
 
 ## 4. Risk and margin
 
@@ -152,6 +154,14 @@ balances(account_id, amount_minor, as_of_entry)  maintained by trigger, read-opt
 - Every engine trade produces fee and settlement entries keyed by `engine_seq`, so ledger writes are idempotent on replay.
 - Daily reconciliation job: sum of all postings = 0 per currency; engine positions = ledger positions.
 
+Implementation (`server/internal/ledger`, `server/internal/posting`; driver `github.com/lib/pq`, no other dependencies):
+- Schema `schema.sql` (embedded, applied on every start under an advisory lock; idempotent). Extra kind `sim_funding`: the system account paper money is issued from (its balance is minus all paper money issued). `ledger_meta.mode` is pinned to `simulation` by a CHECK constraint.
+- Enforced by the database: entries, postings, accounts and trades reject UPDATE/DELETE/TRUNCATE; every entry needs ≥ 2 postings netting to zero per currency (deferred constraint trigger, checked at commit); postings can only be added in the transaction that created their entry; `balances` is written only by the postings trigger (statement-level, one upsert per account in account order, so concurrent writers cannot deadlock).
+- Entries are unique by `(ref_type, ref_id)`; a trade is `trade / s<shard>:t<tradeId>`, so re-posting is a no-op. One entry per trade: taker fee and maker fee from the traders' cash to `farmexc/fees` (simulated schedule $1.50 taker / $0.50 maker per contract); for spot instruments the buyer's cash also moves to the buyer's `settlement` escrow (released by physical settlement, §6). Futures variation margin is posted by the risk engine (§4).
+- `trades` persists the tape (shard, trade id, engine seq, ns timestamp, price, qty, buyer, seller, aggressor, notional); `positions` is a view over it; candles are aggregated from it on start.
+- Posting path: each shard's commit hook (after fsync) queues its fills; one worker per shard posts everything queued in one transaction (≤ 5,000 fills) and advances `ledger_cursor(shard, seq)`. On database errors it retries every second and `/healthz` reports 503; queued fills stay in memory. On start, catch-up replays each shard's journal (from the snapshot if it is not newer than the cursor, else from the beginning) and posts every trade after the cursor before anything else is written.
+- `Reconcile` re-checks every invariant without relying on the triggers (overall and per-entry zero sum, ≥ 2 postings, balances = Σ postings, positions net to zero per instrument, every trade has its entry, cursor not behind posted trades); it runs on every start. Tests disable the triggers as the database owner would, tamper, and check reconciliation reports each kind of damage.
+
 ## 6. Physical settlement and escrow
 
 - Digital warehouse receipt: issued by an approved warehouse operator, unique ID, product, grade, quantity, location, encumbrance status. Delivery = transfer of receipt against payment.
@@ -170,7 +180,7 @@ Implementation (`server/internal/marketdata`, `server/internal/ws`):
 - Deltas: `l1` the new top of book; `l2` changed levels `{priceCents,qty,orders}` (qty 0 = level gone); `l3` changed orders `{id,side,priceCents,qty,priority}` (qty 0 = gone; queue order within a level is ascending `priority`; no accounts); `trades` new prints `{id,timeMs,priceCents,qty,aggressor}`; `ohlcv` the current bar `{time,open,high,low,close,volume,trades}` (UTC-aligned buckets).
 - Private channel `orders` (needs `auth`): the account's own accepted/amended/cancelled/rejected/triggered events and fills, as taker or maker.
 - Deltas are computed on the instrument's shard goroutine right after the batch is fsynced, and snapshots are taken on the same goroutine, so a subscription never misses or duplicates an update and never shows unacknowledged state. A subscriber whose 1,024-message buffer fills is disconnected (close 1008) rather than slowing the engine.
-- REST history: `GET /api/v1/instruments/{sym}/trades?limit=N` (last 500 kept) and `/candles?interval=1m|5m|1h|1d` (last 500 closed bars + the current one). Tape and candles are in memory for now; they are persisted with the Postgres history work.
+- REST history: `GET /api/v1/instruments/{sym}/trades?limit=N` (last 500 kept) and `/candles?interval=1m|5m|1h|1d` (last 500 closed bars + the current one). Served from memory; on start both are rebuilt from the ledger's `trades` table (tested equal to the live-built tape and candles).
 - Tests rebuild L2, L3 (including queue order) and candles from the streams under concurrent random trading, with a late subscriber, and compare them with the engine; Node's built-in WebSocket client was used to check interoperability.
 
 ## 8. Surveillance
@@ -195,7 +205,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket); next: ledger, risk
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting); next: risk
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile
