@@ -153,7 +153,7 @@ Implementation so far (`server/internal/risk`):
 - Variation settlement (futures only; spot settles through escrow): at each session end every account's P&L since its cost basis, (position × settlement − cost) × size, moves into its cash in one balanced ledger entry per contract (`variation / s<shard>:q<seq>:<symbol>`), and the basis resets to position × settlement (`cost_resets` rows; `settlements` marks the session end so it is applied once, also on journal catch-up). The risk engine applies the same rule in memory, so equity is unchanged by the close; tests compare the two after random trading with closes.
 - Margin is not moved into a `margin_locked` account: it is computed live from positions and orders (available = equity − initial margin). The `margin_locked` kind stays reserved for real-money clearing.
 - Margin call: equity below the maintenance margin of positions alone (open orders can be cancelled). The account then cannot add risk but can always reduce it; `GET /api/v1/account` shows `marginCall`.
-- Next: the liquidation waterfall for accounts under a margin call.
+- Liquidation (`risk.Liquidator`, every 2 s in farmexcd): for each account under a margin call, holding its order-entry lock: cancel every open order → close positions largest risk first with IOC limit orders at the edge of the dynamic band (clipped to the daily limits; never beyond the band, so liquidation cannot halt a market), stopping as soon as the account is healthy → once flat, cover negative equity from the member's own `default_fund` contribution, then FarmExc's `farmexc/default_fund` (issued once as $5,000,000 paper money). In simulation members hold no contribution and no mutualised fund exists, so FarmExc's fund absorbs deficits. Unfilled positions are retried on the next pass. Tested through two sessions to negative equity, with and without liquidity, ledger and rebuilt risk state agreeing.
 
 ## 5. Double-entry ledger (PostgreSQL)
 
@@ -219,7 +219,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close); next: liquidation
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation); next: physical settlement
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile

@@ -27,6 +27,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -145,6 +146,23 @@ func (a accounts) Summary(_ context.Context, account string) (api.AccountSummary
 	return s, nil
 }
 
+func runSched(s *session.Scheduler, stop <-chan struct{}, log *slog.Logger) {
+	s.Run(stop, func(err error) { log.Error("daily close failed; retrying in a minute", "err", err) })
+}
+
+// runLiquidator runs the default waterfall every 2 seconds (ARCHITECTURE.md §4).
+func runLiquidator(rk *risk.Engine, r *shard.Router, l *ledger.Ledger, now func() time.Time, stop <-chan struct{}, log *slog.Logger) {
+	q := &risk.Liquidator{Risk: rk, Router: r, Ledger: l, Now: now}
+	q.Run(stop, 2*time.Second, func(acts []risk.Action, err error) {
+		for _, a := range acts {
+			log.Warn("liquidation", "account", a.Account, "cancelled", a.Cancelled, "closed", a.Closed, "remaining", a.Remaining, "coveredCents", a.Covered)
+		}
+		if err != nil {
+			log.Error("liquidation pass failed", "err", err)
+		}
+	})
+}
+
 // preload rebuilds the in-memory trade tape and candles from the ledger's persisted trades.
 func preload(ctx context.Context, l *ledger.Ledger, hub *marketdata.Hub, r *shard.Router) error {
 	rows, err := l.RecentTrades(ctx, 0, marketdata.TapeLen)
@@ -221,6 +239,9 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	if err := rk.Load(ctx, l, r); err != nil {
 		return fail(fmt.Errorf("risk engine: %w", err))
 	}
+	if err := risk.EnsureFund(ctx, l); err != nil {
+		return fail(fmt.Errorf("default fund: %w", err))
+	}
 	poster.Start()
 	if err := preload(ctx, l, hub, r); err != nil {
 		return fail(fmt.Errorf("restoring trade history: %w", err))
@@ -243,7 +264,11 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		return fail(err)
 	}
 	stopSched := make(chan struct{})
-	go sched.Run(stopSched, func(err error) { log.Error("daily close failed; retrying in a minute", "err", err) })
+	var bg sync.WaitGroup
+	bg.Add(2)
+	go func() { defer bg.Done(); runSched(sched, stopSched, log) }()
+	go func() { defer bg.Done(); runLiquidator(rk, r, l, now, stopSched, log) }()
+
 	ready := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -263,6 +288,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	closeAll := func() error {
 		close(stopSched)
+		bg.Wait()        // no close or liquidation is half-way when the shards stop
 		err := r.Close() // final commits are queued for posting before this returns
 		if perr := poster.Close(10 * time.Second); perr != nil {
 			log.Warn("ledger posting incomplete at shutdown; it is replayed from the journal on next start", "err", perr)

@@ -356,6 +356,11 @@ func (l *Ledger) inTx(ctx context.Context, fn func(*sql.Tx) error) error {
 // Fund issues paper money to owner's cash account, once per ref (idempotent). It reports
 // whether money was issued now.
 func (l *Ledger) Fund(ctx context.Context, owner string, cents int64, ref string) (bool, error) {
+	return l.Issue(ctx, owner, Cash, cents, ref)
+}
+
+// Issue issues paper money into any account of owner (e.g. FarmExc's default fund), once per ref.
+func (l *Ledger) Issue(ctx context.Context, owner, kind string, cents int64, ref string) (bool, error) {
 	if cents <= 0 {
 		return false, errors.New("funding amount must be positive")
 	}
@@ -364,7 +369,7 @@ func (l *Ledger) Fund(ctx context.Context, owner string, cents int64, ref string
 		var err error
 		n, err = writeEntries(ctx, tx, []entry{{
 			kind: "sim_funding", refType: "sim_funding", refID: ref, ts: l.now(),
-			legs: []posting{{acctKey{owner, Cash}, cents}, {acctKey{System, SimFunding}, -cents}},
+			legs: []posting{{acctKey{owner, kind}, cents}, {acctKey{System, SimFunding}, -cents}},
 		}})
 		return err
 	})
