@@ -17,6 +17,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
@@ -39,6 +40,8 @@ type Server struct {
 	Accounts Accounts
 	// Risk, if set, runs the pre-trade margin check on new orders and amendments.
 	Risk Risk
+	// Delivery, if set, serves warehouse receipts and spot escrows.
+	Delivery *delivery.Service
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -117,6 +120,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PATCH /api/v1/orders/{symbol}/{id}", s.authed(s.amend))
 	m.HandleFunc("DELETE /api/v1/orders/{symbol}/{id}", s.authed(s.cancel))
 	m.HandleFunc("GET /api/v1/account", s.authed(s.account))
+	s.deliveryRoutes(m)
 	return recoverer(jsonErrors(m))
 }
 

@@ -89,11 +89,83 @@ CREATE TABLE IF NOT EXISTS ledger_cursor (
     seq   bigint NOT NULL
 );
 
+-- Physical settlement (ARCHITECTURE.md §6). A spot trade opens an escrow: the buyer's cash is
+-- already in their settlement account; the seller delivers a warehouse receipt; after
+-- inspection the money is released to the seller (or refunded to the buyer) and both spot
+-- positions are closed by a position adjustment, since the obligation is fulfilled.
+CREATE TABLE IF NOT EXISTS receipts (
+    id         bigserial PRIMARY KEY,
+    product    text   NOT NULL,
+    grade      text   NOT NULL,
+    units      bigint NOT NULL CHECK (units > 0),
+    location   text   NOT NULL,
+    warehouse  text   NOT NULL,
+    owner      text   NOT NULL CHECK (owner ~ '^[a-z0-9_-]{3,32}$'),
+    status     text   NOT NULL CHECK (status IN ('free', 'encumbered', 'split', 'cancelled')),
+    parent     bigint REFERENCES receipts (id),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS receipts_owner ON receipts (owner);
+
+CREATE TABLE IF NOT EXISTS escrows (
+    id             text   PRIMARY KEY, -- s<shard>:t<tradeId>
+    symbol         text   NOT NULL,
+    product        text   NOT NULL,
+    buyer          text   NOT NULL,
+    seller         text   NOT NULL,
+    qty            bigint NOT NULL CHECK (qty > 0),
+    units          bigint NOT NULL CHECK (units > 0),
+    price_cents    bigint NOT NULL CHECK (price_cents > 0),
+    notional_cents bigint NOT NULL CHECK (notional_cents > 0),
+    state          text   NOT NULL CHECK (state IN ('funded', 'goods_in_transit', 'inspected', 'disputed', 'released', 'refunded')),
+    receipt_id     bigint REFERENCES receipts (id),
+    deadline       timestamptz NOT NULL,
+    created_at     timestamptz NOT NULL,
+    updated_at     timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS escrows_buyer ON escrows (buyer);
+CREATE INDEX IF NOT EXISTS escrows_seller ON escrows (seller);
+CREATE INDEX IF NOT EXISTS escrows_open ON escrows (deadline) WHERE state IN ('funded', 'goods_in_transit', 'inspected', 'disputed');
+
+CREATE TABLE IF NOT EXISTS escrow_events (
+    id         bigserial PRIMARY KEY,
+    escrow_id  text NOT NULL REFERENCES escrows (id),
+    ts         timestamptz NOT NULL,
+    actor      text NOT NULL,
+    from_state text,
+    to_state   text NOT NULL,
+    detail     text NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS escrow_events_escrow ON escrow_events (escrow_id);
+
+CREATE TABLE IF NOT EXISTS inspections (
+    id            bigserial PRIMARY KEY,
+    escrow_id     text    NOT NULL REFERENCES escrows (id),
+    inspector     text    NOT NULL,
+    ts            timestamptz NOT NULL,
+    passed        boolean NOT NULL,
+    grade         text    NOT NULL,
+    notes         text    NOT NULL DEFAULT '',
+    report_sha256 text    NOT NULL CHECK (report_sha256 ~ '^[0-9a-f]{64}$')
+);
+
+-- Position changes that are not trades (delivery closes spot positions). Net zero per ref.
+CREATE TABLE IF NOT EXISTS position_adjustments (
+    ref        text   NOT NULL,
+    account    text   NOT NULL,
+    symbol     text   NOT NULL,
+    qty        bigint NOT NULL,
+    cost       bigint NOT NULL, -- Σ qty × price cents per unit, like trades
+    PRIMARY KEY (ref, account, symbol)
+);
+
 CREATE OR REPLACE VIEW positions AS
     SELECT account, symbol, sum(qty)::bigint AS net_qty
     FROM (SELECT buyer AS account, symbol, qty FROM trades
           UNION ALL
-          SELECT seller, symbol, -qty FROM trades) t
+          SELECT seller, symbol, -qty FROM trades
+          UNION ALL
+          SELECT account, symbol, qty FROM position_adjustments) t
     GROUP BY account, symbol
     HAVING sum(qty) <> 0;
 
@@ -107,7 +179,7 @@ END $$;
 DO $$
 DECLARE t text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['journal_entries', 'postings', 'trades', 'accounts', 'settlements', 'cost_resets'] LOOP
+    FOREACH t IN ARRAY ARRAY['journal_entries', 'postings', 'trades', 'accounts', 'settlements', 'cost_resets', 'escrow_events', 'inspections', 'position_adjustments'] LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS %I_append_only ON %I', t, t);
         EXECUTE format('CREATE TRIGGER %I_append_only BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION farmexc_append_only()', t, t);
         EXECUTE format('DROP TRIGGER IF EXISTS %I_no_truncate ON %I', t, t);

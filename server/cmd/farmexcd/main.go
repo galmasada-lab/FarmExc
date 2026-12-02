@@ -35,6 +35,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
@@ -163,6 +164,27 @@ func runLiquidator(rk *risk.Engine, r *shard.Router, l *ledger.Ledger, now func(
 	})
 }
 
+// runExpiry moves spot escrows the seller did not deliver by T+2 into dispute, every minute.
+func runExpiry(dv *delivery.Service, stop <-chan struct{}, log *slog.Logger) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			n, err := dv.ExpireOverdue(ctx)
+			cancel()
+			if err != nil {
+				log.Error("escrow expiry failed", "err", err)
+			} else if n > 0 {
+				log.Warn("escrows past the T+2 deadline moved to dispute", "count", n)
+			}
+		}
+	}
+}
+
 // preload rebuilds the in-memory trade tape and candles from the ledger's persisted trades.
 func preload(ctx context.Context, l *ledger.Ledger, hub *marketdata.Hub, r *shard.Router) error {
 	rows, err := l.RecentTrades(ctx, 0, marketdata.TapeLen)
@@ -263,11 +285,15 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	if err != nil {
 		return fail(err)
 	}
+	dv := &delivery.Service{L: l, Now: now, OnMoney: func(m delivery.Movement) {
+		rk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
+	}}
 	stopSched := make(chan struct{})
 	var bg sync.WaitGroup
-	bg.Add(2)
+	bg.Add(3)
 	go func() { defer bg.Done(); runSched(sched, stopSched, log) }()
 	go func() { defer bg.Done(); runLiquidator(rk, r, l, now, stopSched, log) }()
+	go func() { defer bg.Done(); runExpiry(dv, stopSched, log) }()
 
 	ready := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -279,7 +305,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk}).Handler(),
+		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -183,6 +183,13 @@ Implementation (`server/internal/ledger`, `server/internal/posting`; driver `git
 - Inspection record: inspector, grade results vs contract spec, photos, lab report hash.
 - Real escrow requires a licensed partner; in simulation mode the state machine runs on paper balances.
 
+Implementation (`server/internal/delivery`, tables in the ledger schema):
+- Every spot trade opens an escrow `s<shard>:t<tradeId>` in the same transaction that posts the trade (buyer's notional already in the buyer's `settlement` account), with deadline T+2 (trade time + 2 days).
+- `funded → goods_in_transit` (seller ships a free receipt of the same product covering the units; a larger receipt is split, the rest stays free with the seller) → `inspected` (inspection passed; failed → `disputed`) → `released` (buyer accepts). The buyer can dispute in transit or after inspection; funded escrows past the deadline move to `disputed` (checked every minute). The operator resolves a dispute: `released` (only if goods were delivered) or `refunded`.
+- Release pays buyer settlement → seller cash and hands the receipt to the buyer; refund returns the money to the buyer's cash and the receipt to the seller. Both close the two spot positions (`position_adjustments`, net zero per delivery, included in positions, holdings and reconciliation). Each escrow row is locked (`FOR UPDATE`) during a transition; `escrow_events` and `inspections` are append-only history. The risk engine applies the same money and position moves after commit.
+- API: `GET /api/v1/receipts`, `GET /api/v1/escrows`, `GET /api/v1/escrows/{id}` (own only; admin sees all), `POST /api/v1/escrows/{id}/ship {receiptId}`, `…/accept`, `…/dispute {reason}`; admin: `POST /api/v1/admin/receipts`, `POST /api/v1/admin/escrows/{id}/inspect {passed, grade, notes, reportSha256}`, `…/resolve {outcome: release|refund, note}`. Errors: 404 unknown or not yours, 403 wrong party, 409 wrong state, 422 invalid. Admin tokens exist only in tests until Phase 4 adds operator login.
+- Futures physical delivery at expiry (receipts against expiring long positions) is not built yet; futures are cash-settled by daily variation until then.
+
 ## 7. Market data
 
 - WebSocket channels: `l1:<sym>` (best bid/ask), `l2:<sym>` (aggregated depth deltas), `l3:<sym>` (order-by-order, authorised members only), `trades:<sym>`, `ohlcv:<sym>:<1m|5m|1h|1d>`.
@@ -219,7 +226,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation); next: physical settlement
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow)
 web/             (phase 3) Next.js terminal and public portal
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile

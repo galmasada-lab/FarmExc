@@ -17,8 +17,10 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
+	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/risk"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
@@ -642,4 +644,83 @@ func TestPreTradeRiskCheck(t *testing.T) {
 	if r.Status != 200 {
 		t.Fatalf("amend: %d %s", r.Status, r.Data)
 	}
+}
+
+func TestDeliveryEndpoints(t *testing.T) {
+	ctx := context.Background()
+	l, err := ledger.Open(ctx, pgtest.DSN(t), ledger.DefaultFees)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	e := newEnv(t, t.TempDir())
+	e.ts.Close()
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	dv := &delivery.Service{L: l, Now: time.Now}
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub, Delivery: dv}).Handler())
+	alice, _, _ := signer.Issue("alice", auth.RoleTrader)
+	bob, _, _ := signer.Issue("bob", auth.RoleTrader)
+	ops, _, _ := signer.Issue("ops", auth.RoleAdmin)
+	f := ledger.Fill{Shard: 0, TradeID: 7, Seq: 7, TSNanos: time.Now().UnixNano(), Symbol: "FX-WHT-SPOT", PriceCents: 23000, Qty: 1,
+		Taker: "alice", Maker: "bob", TakerSide: "buy", NotionalCents: 23000 * 50, Spot: true}
+	if err := l.PostTrades(ctx, 0, 7, []ledger.Fill{f}); err != nil {
+		t.Fatal(err)
+	}
+	r := e.call("GET", "/api/v1/escrows", alice, nil)
+	var es []delivery.Escrow
+	json.Unmarshal(r.Data, &es)
+	if r.Status != 200 || len(es) != 1 || es[0].ID != "s0:t7" || es[0].State != "funded" {
+		t.Fatalf("escrows: %d %s", r.Status, r.Data)
+	}
+	receipt := map[string]any{"product": "WHT", "grade": "No. 2", "units": 50, "location": "Ashdod", "warehouse": "Sim Terminal", "owner": "bob"}
+	if r := e.call("POST", "/api/v1/admin/receipts", bob, receipt); r.Status != 403 {
+		t.Fatalf("trader issued a receipt: %d", r.Status)
+	}
+	r = e.call("POST", "/api/v1/admin/receipts", ops, receipt)
+	var rc delivery.Receipt
+	json.Unmarshal(r.Data, &rc)
+	if r.Status != 200 || rc.ID == 0 || rc.Owner != "bob" {
+		t.Fatalf("issue receipt: %d %s", r.Status, r.Data)
+	}
+	for _, c := range []struct {
+		method, path, tok string
+		body              any
+		want              int
+	}{
+		{"POST", "/api/v1/escrows/s0:t7/ship", alice, map[string]any{"receiptId": rc.ID}, 403},
+		{"POST", "/api/v1/escrows/s0:t99/ship", bob, map[string]any{"receiptId": rc.ID}, 404},
+		{"POST", "/api/v1/escrows/s0:t7/accept", alice, nil, 409},
+		{"POST", "/api/v1/escrows/s0:t7/ship", bob, map[string]any{"receiptId": rc.ID, "extra": 1}, 400},
+		{"POST", "/api/v1/escrows/s0:t7/ship", bob, map[string]any{"receiptId": rc.ID}, 200},
+		{"POST", "/api/v1/admin/escrows/s0:t7/inspect", alice, map[string]any{"passed": true, "grade": "No. 2", "reportSha256": strings.Repeat("0", 64)}, 403},
+		{"POST", "/api/v1/admin/escrows/s0:t7/inspect", ops, map[string]any{"passed": true, "grade": "No. 2", "reportSha256": "x"}, 422},
+		{"POST", "/api/v1/admin/escrows/s0:t7/inspect", ops, map[string]any{"passed": true, "grade": "No. 2", "reportSha256": strings.Repeat("0", 64)}, 200},
+		{"GET", "/api/v1/escrows/s0:t7", signerTok(t, signer, "carol"), nil, 404},
+		{"POST", "/api/v1/escrows/s0:t7/accept", alice, nil, 200},
+		{"POST", "/api/v1/admin/escrows/s0:t7/resolve", ops, map[string]any{"outcome": "keep", "note": "x"}, 400},
+	} {
+		if r := e.call(c.method, c.path, c.tok, c.body); r.Status != c.want {
+			t.Fatalf("%s %s: %d (%s %s), want %d", c.method, c.path, r.Status, r.Error, r.Data, c.want)
+		}
+	}
+	r = e.call("GET", "/api/v1/escrows/s0:t7", ops, nil)
+	var got delivery.Escrow
+	json.Unmarshal(r.Data, &got)
+	if got.State != "released" || len(got.Events) != 3 || len(got.Inspections) != 1 {
+		t.Fatalf("final escrow: %s", r.Data)
+	}
+	r = e.call("GET", "/api/v1/receipts", alice, nil)
+	var rs []delivery.Receipt
+	json.Unmarshal(r.Data, &rs)
+	if len(rs) != 1 || rs[0].ID != rc.ID || rs[0].Status != "free" {
+		t.Fatalf("alice's receipts: %s", r.Data)
+	}
+}
+
+func signerTok(t *testing.T, s *auth.Signer, acct string) string {
+	tok, _, err := s.Issue(acct, auth.RoleTrader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
 }

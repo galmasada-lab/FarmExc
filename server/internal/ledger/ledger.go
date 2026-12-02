@@ -502,8 +502,42 @@ func (l *Ledger) postFills(ctx context.Context, tx *sql.Tx, fills []Fill) error 
 			es = append(es, e)
 		}
 	}
-	_, err := writeEntries(ctx, tx, es)
-	return err
+	if _, err := writeEntries(ctx, tx, es); err != nil {
+		return err
+	}
+	return openEscrows(ctx, tx, fills)
+}
+
+// SettlementDays is the spot delivery period (T+2).
+const SettlementDays = 2
+
+// openEscrows creates the delivery escrow of every spot fill (idempotent).
+func openEscrows(ctx context.Context, tx *sql.Tx, fills []Fill) error {
+	var ids, syms, prods, buyers, sellers []string
+	var qty, units, px, notional, ts []int64
+	for _, f := range fills {
+		if !f.Spot {
+			continue
+		}
+		code := strings.TrimSuffix(strings.TrimPrefix(f.Symbol, "FX-"), "-SPOT")
+		size := f.NotionalCents / (f.PriceCents * f.Qty)
+		ids = append(ids, fmt.Sprintf("s%d:t%d", f.Shard, f.TradeID))
+		syms, prods, buyers, sellers = append(syms, f.Symbol), append(prods, code), append(buyers, f.Buyer()), append(sellers, f.Seller())
+		qty, units, px, notional, ts = append(qty, f.Qty), append(units, size*f.Qty), append(px, f.PriceCents), append(notional, f.NotionalCents), append(ts, f.TSNanos)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO escrows (id, symbol, product, buyer, seller, qty, units, price_cents, notional_cents, state, deadline, created_at, updated_at)
+		SELECT i, s, p, b, se, q, un, x, n, 'funded', to_timestamp(t / 1e9) + make_interval(days => $11), to_timestamp(t / 1e9), to_timestamp(t / 1e9)
+		FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::bigint[], $7::bigint[], $8::bigint[], $9::bigint[], $10::bigint[])
+		     AS u(i, s, p, b, se, q, un, x, n, t)
+		ON CONFLICT (id) DO NOTHING`,
+		pq.Array(ids), pq.Array(syms), pq.Array(prods), pq.Array(buyers), pq.Array(sellers), pq.Array(qty), pq.Array(units), pq.Array(px), pq.Array(notional), pq.Array(ts), SettlementDays)
+	if err != nil {
+		return fmt.Errorf("escrows: %w", err)
+	}
+	return nil
 }
 
 // settle applies one session end (once: the settlements row is the marker).
@@ -523,7 +557,9 @@ func settle(ctx context.Context, tx *sql.Tx, st Settle) error {
 			UNION ALL
 			SELECT seller, -qty, -qty * price_cents FROM trades WHERE symbol = $1 AND engine_seq < $2
 			UNION ALL
-			SELECT account, 0, delta_cost FROM cost_resets WHERE symbol = $1 AND engine_seq < $2) t
+			SELECT account, 0, delta_cost FROM cost_resets WHERE symbol = $1 AND engine_seq < $2
+			UNION ALL -- futures are not delivered through escrow yet; kept so the basis stays complete
+			SELECT account, qty, cost FROM position_adjustments WHERE symbol = $1) t
 		GROUP BY account ORDER BY account`, st.Symbol, int64(st.Seq))
 	if err != nil {
 		return err
@@ -741,6 +777,8 @@ func (l *Ledger) Reconcile(ctx context.Context) (Report, error) {
 		{"position does not net to zero", `SELECT symbol FROM positions GROUP BY symbol HAVING sum(net_qty) <> 0 LIMIT 20`},
 		{"cost resets of a settlement do not net to zero", `SELECT symbol || ' at ' || engine_seq FROM cost_resets
 			GROUP BY shard, engine_seq, symbol HAVING sum(delta_cost) <> 0 LIMIT 20`},
+		{"position adjustments do not net to zero", `SELECT ref FROM position_adjustments GROUP BY ref, symbol
+			HAVING sum(qty) <> 0 OR sum(cost) <> 0 LIMIT 20`},
 		{"trade cursor behind posted trades", `SELECT t.shard::text FROM trades t LEFT JOIN ledger_cursor c ON c.shard = t.shard
 			GROUP BY t.shard, c.seq HAVING max(t.engine_seq) > coalesce(c.seq, 0)`},
 	}
@@ -827,7 +865,9 @@ func (l *Ledger) Holdings(ctx context.Context) ([]Holding, error) {
 			UNION ALL
 			SELECT seller, symbol, -qty, -qty * price_cents FROM trades
 			UNION ALL
-			SELECT account, symbol, 0, delta_cost FROM cost_resets) t
+			SELECT account, symbol, 0, delta_cost FROM cost_resets
+			UNION ALL
+			SELECT account, symbol, qty, cost FROM position_adjustments) t
 		GROUP BY account, symbol ORDER BY account, symbol`)
 	if err != nil {
 		return nil, err
@@ -865,4 +905,24 @@ func (l *Ledger) AllBalances(ctx context.Context) (map[string]map[string]int64, 
 		out[o][k] = v
 	}
 	return out, rows.Err()
+}
+
+// Leg is one posting of an entry written by another package (e.g. delivery).
+type Leg struct {
+	Owner, Kind string
+	Cents       int64
+}
+
+// InTx runs fn in a transaction, retrying on serialization failures and deadlocks.
+func (l *Ledger) InTx(ctx context.Context, fn func(*sql.Tx) error) error { return l.inTx(ctx, fn) }
+
+// PostEntry writes one balanced entry inside tx, once per (refType, refID); it reports whether
+// the entry was new.
+func PostEntry(ctx context.Context, tx *sql.Tx, refType, refID string, ts time.Time, legs []Leg) (bool, error) {
+	e := entry{kind: refType, refType: refType, refID: refID, ts: ts}
+	for _, g := range legs {
+		e.legs = append(e.legs, posting{acctKey{g.Owner, g.Kind}, g.Cents})
+	}
+	n, err := writeEntries(ctx, tx, []entry{e})
+	return n == 1, err
 }

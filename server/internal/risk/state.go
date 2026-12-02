@@ -501,3 +501,21 @@ func (e *Engine) CheckAmend(account, symbol string, id uint64, price, qty int64)
 	n.price, n.qty = price, qty
 	return e.check(account, map[orderKey]*order{{symbol, id}: &n})
 }
+
+// ApplyDelivery applies a finished spot escrow (mirrors the ledger): the buyer's escrowed cash
+// goes to the seller (release) or back to the buyer (refund), and both spot positions close.
+func (e *Engine) ApplyDelivery(buyer, seller, symbol string, qty, priceCents, notionalCents int64, released bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	b, s := e.acct(buyer), e.acct(seller)
+	b.settle -= notionalCents
+	if released {
+		s.cash += notionalCents
+	} else {
+		b.cash += notionalCents
+	}
+	b.pos[symbol] -= qty
+	b.cost[symbol] -= qty * priceCents
+	s.pos[symbol] += qty
+	s.cost[symbol] += qty * priceCents
+}

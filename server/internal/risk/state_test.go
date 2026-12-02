@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
+	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
@@ -288,6 +290,45 @@ func TestLoadMatchesLive(t *testing.T) {
 	}
 	if settled == 0 || variation == 0 {
 		t.Fatalf("no variation settlement happened (settled %d, entries %d)", settled, variation)
+	}
+	// Deliver some spot escrows (release and refund alternately); the risk engine follows.
+	dv := &delivery.Service{L: l, Now: time.Now, OnMoney: func(m delivery.Movement) {
+		g.risk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
+	}}
+	delivered := 0
+	for _, a := range accts {
+		es, err := dv.Escrows(ctx, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, es := range es {
+			if es.State != delivery.Funded || es.Seller != a || i > 3 {
+				continue
+			}
+			rc, err := dv.IssueReceipt(ctx, delivery.Receipt{Product: es.Product, Grade: "standard", Units: es.Units, Location: "sim", Warehouse: "sim", Owner: es.Seller})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := dv.Ship(ctx, es.Seller, es.ID, rc.ID); err != nil {
+				t.Fatal(err)
+			}
+			pass := delivered%2 == 0
+			if err := dv.Inspect(ctx, "inspector", es.ID, delivery.Inspection{Passed: pass, Grade: "standard", ReportSHA256: strings.Repeat("ab", 32)}); err != nil {
+				t.Fatal(err)
+			}
+			if pass {
+				err = dv.Accept(ctx, es.Buyer, es.ID)
+			} else {
+				err = dv.Resolve(ctx, "admin", es.ID, false, "refund")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			delivered++
+		}
+	}
+	if delivered < 2 {
+		t.Fatalf("only %d deliveries exercised", delivered)
 	}
 	loaded := New(ledger.DefaultFees)
 	if err := loaded.Load(ctx, l, g.r); err != nil {
