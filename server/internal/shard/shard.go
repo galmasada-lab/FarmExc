@@ -196,6 +196,9 @@ func (s *Shard) do(r *request) error {
 	}
 }
 
+// Dir is the shard's journal directory.
+func (s *Shard) Dir() string { return s.dir }
+
 // Submit journals and applies one command; it returns after the command is durable.
 func (s *Shard) Submit(c book.Command) ([]book.Event, error) {
 	r := &request{cmd: c}

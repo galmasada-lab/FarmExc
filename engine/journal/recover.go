@@ -17,6 +17,9 @@ const (
 	snapshotFile = "snapshot.json"
 )
 
+// Path returns the journal file inside a journal directory.
+func Path(dir string) string { return filepath.Join(dir, journalFile) }
+
 type snapshotFileFormat struct {
 	Snapshot    json.RawMessage `json:"snapshot"`
 	Sum         string          `json:"sum"`         // SHA-256 of Snapshot bytes
