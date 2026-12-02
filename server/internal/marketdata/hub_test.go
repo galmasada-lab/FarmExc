@@ -61,11 +61,17 @@ func (f *fakeSub) all(t *testing.T) []Msg {
 }
 
 type clock struct {
-	mu sync.Mutex
-	t  time.Time
+	mu   sync.Mutex
+	t    time.Time
+	step time.Duration // advance on every reading (each engine command), if set
 }
 
-func (c *clock) now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(c.step)
+	return c.t
+}
 func (c *clock) add(d time.Duration) {
 	c.mu.Lock()
 	c.t = c.t.Add(d)
@@ -147,6 +153,11 @@ func checkSeq(t *testing.T, ch string, msgs []Msg) (Msg, []Msg) {
 
 func TestStreamsReconstructTheBook(t *testing.T) {
 	h, r, clk := setup(t, "WHT", "KCA")
+	// Every command advances the clock, so both symbols' trades span many 1-minute candles
+	// however the goroutines are scheduled (a clock moved by one worker made this test flaky).
+	clk.mu.Lock()
+	clk.step = 2 * time.Second
+	clk.mu.Unlock()
 	syms := []string{"FX-WHT-SPOT", "FX-KCA-SPOT"}
 	early := &fakeSub{}
 	for _, sym := range syms {
@@ -184,9 +195,6 @@ func TestStreamsReconstructTheBook(t *testing.T) {
 			rng := rand.New(rand.NewSource(int64(w)))
 			var mine []book.Command
 			for i := 0; i < n; i++ {
-				if w == 0 && i%(n/15) == 0 {
-					clk.add(37 * time.Second) // roll 1-minute candles
-				}
 				if w == 1 && i == n/2 {
 					for _, sym := range syms { // a late subscriber sees a consistent snapshot
 						for _, ch := range []string{"l2:", "l3:"} {

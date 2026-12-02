@@ -124,10 +124,11 @@ type lvlVal struct {
 }
 
 type series struct {
-	hist  []Candle // closed, oldest first
-	cur   *Candle
-	seq   uint64
-	dirty bool
+	hist   []Candle // closed, oldest first
+	cur    *Candle
+	seq    uint64
+	dirty  bool
+	closed []Candle // bars closed in this batch with updates not yet published
 }
 
 type symState struct {
@@ -249,6 +250,9 @@ func (st *symState) addTrade(ts int64, e book.Event) {
 		s := st.series[iv]
 		start := sec - sec%width
 		if s.cur != nil && s.cur.Time != start {
+			if s.dirty { // its last update has not been streamed yet
+				s.closed = append(s.closed, *s.cur)
+			}
 			s.hist = append(s.hist, *s.cur)
 			if len(s.hist) > CandleLen {
 				s.hist = append(s.hist[:0:0], s.hist[len(s.hist)-CandleLen:]...)
@@ -381,6 +385,11 @@ func (h *Hub) publishSymbol(e *book.Engine, sym string, st *symState) {
 	}
 	for _, iv := range sortedIntervals() {
 		s := st.series[iv]
+		for _, c := range s.closed {
+			s.seq++
+			h.publish("ohlcv:"+sym+":"+iv, s.seq, c)
+		}
+		s.closed = nil
 		if s.dirty {
 			s.dirty = false
 			s.seq++
