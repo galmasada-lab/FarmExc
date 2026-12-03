@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"testing"
@@ -214,5 +215,28 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	}
 	if out := second("FARMEXC_MODE=live"); !strings.Contains(out, "simulation mode") {
 		t.Fatalf("live mode not refused: %s", out)
+	}
+}
+
+func TestTuneGC(t *testing.T) {
+	defer debug.SetGCPercent(debug.SetGCPercent(100))
+	defer debug.SetMemoryLimit(debug.SetMemoryLimit(-1))
+	g, m := tuneGC(envOf(nil))
+	if g != defaultGCPercent || m != defaultMemoryLimit {
+		t.Fatalf("defaults: %d %d", g, m)
+	}
+	if got := debug.SetGCPercent(100); got != defaultGCPercent {
+		t.Fatalf("GC percent in effect %d", got)
+	}
+	if got := debug.SetMemoryLimit(-1); got != defaultMemoryLimit {
+		t.Fatalf("memory limit in effect %d", got)
+	}
+	// Explicit environment settings win (the runtime has already applied them).
+	g, m = tuneGC(envOf(map[string]string{"GOGC": "50", "GOMEMLIMIT": "1GiB"}))
+	if g != -2 || m != -1 {
+		t.Fatalf("overrode explicit settings: %d %d", g, m)
+	}
+	if got := debug.SetGCPercent(100); got != 100 {
+		t.Fatalf("GC percent changed to %d", got)
 	}
 }
