@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Theme tokens as "R G B" so Tailwind can apply opacity. Contrast checked by axe in e2e/. */
+:root {
+  --bg: 248 250 247;
+  --surface: 255 255 255;
+  --raised: 240 244 238;
+  --line: 214 222 210;
+  --fg: 20 28 22;
+  --muted: 82 96 86;
+  --brand: 21 128 61;
+  --brand-fg: 255 255 255;
+  --up: 21 128 61;
+  --down: 190 18 60;
+  --sim: 253 224 71;
+  --sim-fg: 66 32 6;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 11 15 13;
+  --surface: 18 24 21;
+  --raised: 26 34 30;
+  --line: 44 56 50;
+  --fg: 232 240 234;
+  --muted: 156 172 162;
+  --brand: 74 222 128;
+  --brand-fg: 6 24 14;
+  --up: 74 222 128;
+  --down: 251 113 133;
+  --sim: 250 204 21;
+  --sim-fg: 41 22 3;
+  color-scheme: dark;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-bg font-sans text-fg antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Figures line up in tables and tickers. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--brand));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

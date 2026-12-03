@@ -1,0 +1,24 @@
+# FarmExc web
+
+Next.js static export + TypeScript + Tailwind (ARCHITECTURE.md D6). Caddy serves `out/`; there is no
+Node server in production. Simulation mode only: the "Simulated market" banner is in the sticky
+header of every page.
+
+```bash
+npm ci
+npm run typecheck && npm test          # types, unit tests (money, theme, product list vs ARCHITECTURE.md)
+npm run build                          # writes out/
+npx playwright test                    # screens, layout, accessibility, flows, visual baselines
+npx playwright test --update-snapshots # only when a visual change is intended (say so in the commit)
+```
+
+Every screen is listed in `e2e/checks.ts` (`PAGES`) and checked at 375, 768, 1280 and 1920 px in
+dark and light themes: banner on screen (also after scrolling), no horizontal scroll, nothing
+sticking out, no clipped text, no overlapping controls, axe WCAG 2.1 AA with no violations, and a
+full-page visual baseline (`e2e/__screenshots__`). `e2e/checks.spec.ts` proves the checks catch
+each kind of defect. Fonts are bundled (`@fontsource-variable`), so baselines do not depend on
+system fonts. CI runs everything except the pixel comparison (`--ignore-snapshots`), because its
+renderer can differ slightly from the build sandbox where baselines are made and reviewed.
+
+`scripts/serve.mjs` serves `out/` like Caddy (404 page, trailing-slash redirects, `X-FarmExc-Mode`)
+and proxies `/api/*` and `/healthz` to `FARMEXC_API` for end-to-end tests against farmexcd.

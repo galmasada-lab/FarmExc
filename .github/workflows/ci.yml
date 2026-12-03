@@ -75,3 +75,31 @@ jobs:
           sudo cmp /etc/farmexc/env /tmp/env1
           test "$(sudo iptables -S INPUT | grep -cE 'dport (80|443)')" = 3
           test -x /usr/local/sbin/farmexc-golive
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # Visual baselines are made in the build sandbox; GitHub's renderer can differ by a few
+      # pixels, so CI runs every layout, accessibility and flow check but not the pixel comparison.
+      - run: npx playwright test --ignore-snapshots
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/playwright-report
