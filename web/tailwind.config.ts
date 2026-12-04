@@ -21,6 +21,12 @@ const config: Config = {
         down: v("down"),
         sim: v("sim"),
         "sim-fg": v("sim-fg"),
+        "heat-up-1": v("heat-up-1"),
+        "heat-up-2": v("heat-up-2"),
+        "heat-up-3": v("heat-up-3"),
+        "heat-down-1": v("heat-down-1"),
+        "heat-down-2": v("heat-down-2"),
+        "heat-down-3": v("heat-down-3"),
       },
       fontFamily: {
         sans: ['"Inter Variable"', "system-ui", "sans-serif"],

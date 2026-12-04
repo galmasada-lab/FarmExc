@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectBannerOnScreen, open } from "./checks";
 
 test("every page is marked as simulation", async ({ page }) => {
-  for (const path of ["/", "/simulation/", "/missing/"]) {
+  for (const path of ["/", "/markets/", "/start/", "/simulation/", "/missing/"]) {
     const res = await page.goto(path);
     expect(res?.headers()["x-farmexc-mode"]).toBe("simulation");
     await expect(page.locator('meta[name="farmexc-mode"]')).toHaveAttribute("content", "simulation");
@@ -72,7 +72,7 @@ test("no console errors on any page", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && !/404 \(Not Found\)/.test(m.text()) && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
-  for (const path of ["/", "/simulation/"]) {
+  for (const path of ["/", "/markets/", "/start/", "/simulation/"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }

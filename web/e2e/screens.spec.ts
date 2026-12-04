@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { mockApi } from "./fixtures";
 import { PAGES, WIDTHS, axeViolations, expectBannerOnScreen, layoutProblems, open, setTheme } from "./checks";
 
 // Every screen × every width × both themes: banner on screen, clean layout, accessibility, and a
-// visual baseline (dark at every width, light at phone and desktop width).
+// visual baseline (dark at every width, light at phone and desktop width). The API answers with
+// fixed simulated data (e2e/fixtures.ts) so the baselines are stable.
 for (const p of PAGES) {
   for (const theme of ["dark", "light"] as const) {
     for (const width of WIDTHS) {
       test(`${p.name} ${theme} ${width}px`, async ({ page }) => {
         await setTheme(page, theme);
+        await mockApi(page);
         await open(page, p.path, width);
         await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
         await expectBannerOnScreen(page);

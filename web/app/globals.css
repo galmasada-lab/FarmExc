@@ -16,6 +16,13 @@
   --down: 190 18 60;
   --sim: 253 224 71;
   --sim-fg: 66 32 6;
+  /* Heatmap tints: text stays --fg on every tint (contrast checked by axe). */
+  --heat-up-1: 220 252 231;
+  --heat-up-2: 187 247 208;
+  --heat-up-3: 134 239 172;
+  --heat-down-1: 255 228 230;
+  --heat-down-2: 254 205 211;
+  --heat-down-3: 253 164 175;
   color-scheme: light;
 }
 
@@ -32,6 +39,12 @@
   --down: 251 113 133;
   --sim: 250 204 21;
   --sim-fg: 41 22 3;
+  --heat-up-1: 20 46 32;
+  --heat-up-2: 21 70 42;
+  --heat-up-3: 22 101 52;
+  --heat-down-1: 60 20 30;
+  --heat-down-2: 95 22 40;
+  --heat-down-3: 136 19 55;
   color-scheme: dark;
 }
 
@@ -55,7 +68,36 @@ body {
   outline-offset: 2px;
 }
 
+/* Price ticker: two copies of the list slide left by one copy's width, then repeat. It pauses on
+   hover and keyboard focus, has a pause button, and does not move with reduced motion (the
+   component then renders a single, scrollable copy). */
+@keyframes ticker-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.ticker-run {
+  animation: ticker-slide var(--ticker-duration, 80s) linear infinite;
+}
+.ticker-scroll:hover .ticker-run,
+.ticker-scroll:focus-within .ticker-run {
+  animation-play-state: paused;
+}
+.ticker-scroll {
+  scrollbar-width: none;
+}
+.ticker-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ticker-run {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

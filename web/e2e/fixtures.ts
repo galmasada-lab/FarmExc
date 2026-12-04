@@ -1,0 +1,185 @@
+import type { Page, Route } from "@playwright/test";
+import type { Instrument } from "../lib/api";
+import { PRODUCTS } from "../lib/products";
+
+/** Browser clock for screens that depend on the date (contract expiry), so baselines never drift. */
+export const FIXED_NOW = new Date("2026-12-04T12:00:00Z");
+
+// Simulated opening prices from server/internal/refdata (cents per unit).
+const OPENING: Record<string, number> = {
+  WHT: 23_000,
+  CRN: 19_000,
+  SOY: 40_000,
+  RCE: 32_000,
+  BRL: 20_000,
+  CNL: 48_000,
+  KCA: 850_000,
+  CCO: 700_000,
+  SGR: 42_000,
+  CTN: 150_000,
+  OLV: 600_000,
+  DTE: 500_000,
+  OJC: 450_000,
+  LCT: 480_000,
+  FCT: 650_000,
+  LHG: 210_000,
+  MLK: 45_000,
+  URE: 40_000,
+  POT: 35_000,
+  H2O: 150_000,
+  RFR: 350_000,
+};
+
+const MONTH_CODES = "FGHJKMNQUVXZ";
+const SPOT_ONLY = new Set(["DTE", "H2O"]);
+const GRAIN_SOFT_MONTHS = [3, 5, 7, 9, 12];
+const LIVESTOCK_MONTHS = [2, 4, 6, 8, 10, 12];
+
+// Change of the front month versus settlement, in basis points, per product: covers every heat level.
+const MOVES = [120, -40, 310, 0, -150, 60, -420, 18, 95, -260, 33, null, -10, 210, -75, 140, -330, 45, 0, -120, 500];
+
+function months(group: string): number[] {
+  if (group === "inputs") return [12, 1, 2, 3, 4, 5];
+  if (group === "livestock") return LIVESTOCK_MONTHS;
+  return GRAIN_SOFT_MONTHS;
+}
+
+function onGrid(cents: number, tick: number) {
+  return Math.round(cents / tick) * tick;
+}
+
+/** A deterministic instrument list in the shape farmexcd returns (spot + up to 4 futures months per product). */
+export function fixtureInstruments(): Instrument[] {
+  const out: Instrument[] = [];
+  PRODUCTS.forEach((p, idx) => {
+    const base = OPENING[p.code]!;
+    const common = {
+      product: p.code,
+      name: p.name,
+      group: p.group,
+      size: Number.parseInt(p.size, 10),
+      unit: p.unit,
+      tickCents: p.tickCents,
+      limitCents: p.dailyLimitCents,
+      match: p.match === "FIFO" ? "fifo" : "pro-rata",
+      settlement: p.settlement,
+      status: "open",
+    };
+    const spread = onGrid(Math.trunc(base / 2000), p.tickCents) || p.tickCents;
+    out.push({
+      ...common,
+      symbol: `FX-${p.code}-SPOT`,
+      settlementCents: base,
+      bidCents: base - spread,
+      askCents: base + spread,
+    });
+    if (SPOT_ONLY.has(p.code)) {
+      const move = MOVES[idx];
+      if (move !== null && move !== undefined)
+        out[out.length - 1]!.lastCents = onGrid(base + Math.trunc((base * move) / 10_000), p.tickCents);
+      return;
+    }
+    // Futures from Dec 2026 on, the product's listed months, four contracts.
+    const list: { y: number; m: number }[] = [];
+    for (let y = 2026, m = 12; list.length < 4; m++) {
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+      if (months(p.group).includes(m)) list.push({ y, m });
+    }
+    list.forEach(({ y, m }, k) => {
+      const settle = onGrid(base + Math.trunc((base * (k * 40)) / 10_000), p.tickCents);
+      const move = k === 0 ? MOVES[idx] : k === 1 ? 50 : null;
+      const inst: Instrument = {
+        ...common,
+        symbol: `FX-${p.code}-${MONTH_CODES[m - 1]}${String(y).slice(2)}`,
+        month: `${y}-${String(m).padStart(2, "0")}`,
+        lastTradingDay: `${y}-${String(m).padStart(2, "0")}-14`,
+        settlementCents: settle,
+      };
+      if (move !== null && move !== undefined) {
+        const last = onGrid(settle + Math.trunc((settle * move) / 10_000), p.tickCents);
+        inst.lastCents = last;
+        inst.bidCents = last - p.tickCents;
+        inst.askCents = last + p.tickCents;
+      }
+      if (p.code === "CCO" && k === 0) inst.status = "halted";
+      out.push(inst);
+    });
+  });
+  return out.sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+const json = (route: Route, status: number, body: unknown) =>
+  route.fulfill({
+    status,
+    contentType: "application/json",
+    headers: { "X-FarmExc-Mode": "simulation" },
+    body: JSON.stringify(body),
+  });
+
+export interface MockOptions {
+  instruments?: Instrument[] | "down" | "not-simulation";
+  sessionStatus?: number;
+}
+
+/**
+ * Answers /api/v1/* in the browser with fixed data (the static test server has no farmexcd), and
+ * freezes the clock. The live suite (e2e/live/) runs the same screens against a real farmexcd.
+ */
+export async function mockApi(page: Page, opts: MockOptions = {}) {
+  await page.clock.setFixedTime(FIXED_NOW);
+  const instruments = opts.instruments ?? fixtureInstruments();
+  const accounts = new Set<string>();
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (url.pathname === "/api/v1/instruments" && method === "GET") {
+      if (instruments === "down") return route.fulfill({ status: 502, body: "Bad gateway" });
+      if (instruments === "not-simulation") return json(route, 200, { mode: "live", data: [] });
+      return json(route, 200, { mode: "simulation", data: instruments });
+    }
+    if (url.pathname === "/api/v1/session" && method === "POST") {
+      if (opts.sessionStatus && opts.sessionStatus >= 500)
+        return route.fulfill({ status: opts.sessionStatus, body: "down" });
+      const { account } = JSON.parse(route.request().postData() ?? "{}") as {
+        account: string;
+      };
+      accounts.add(account);
+      return json(route, 200, {
+        mode: "simulation",
+        data: {
+          token: `tok-${account}`,
+          account,
+          role: "trader",
+          expires: "2026-12-05T00:00:00Z",
+        },
+      });
+    }
+    if (url.pathname === "/api/v1/account" && method === "GET") {
+      const tok = route.request().headers()["authorization"]?.replace("Bearer tok-", "") ?? "";
+      if (!accounts.has(tok)) return json(route, 401, { mode: "simulation", error: "invalid token" });
+      return json(route, 200, {
+        mode: "simulation",
+        data: {
+          account: tok,
+          currency: "USD",
+          cashCents: 100_000_000,
+          settlementCents: 0,
+          marginLockedCents: 0,
+          unrealizedCents: 0,
+          equityCents: 100_000_000,
+          maintenanceMarginCents: 0,
+          initialMarginCents: 0,
+          spotReserveCents: 0,
+          availableCents: 100_000_000,
+          positionMaintenanceMarginCents: 0,
+          marginCall: false,
+          positions: [],
+        },
+      });
+    }
+    return json(route, 404, { mode: "simulation", error: "not found" });
+  });
+}
