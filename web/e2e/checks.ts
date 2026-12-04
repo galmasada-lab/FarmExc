@@ -7,6 +7,8 @@ export const WIDTHS = [375, 768, 1280, 1920] as const;
 /** Screens of the site. Every new page is added here so the shared checks cover it. */
 export const PAGES = [
   { name: "home", path: "/" },
+  { name: "markets", path: "/markets/" },
+  { name: "start", path: "/start/" },
   { name: "simulation", path: "/simulation/" },
   { name: "not-found", path: "/no-such-page/" },
 ] as const;
@@ -23,6 +25,7 @@ export async function open(page: Page, path: string, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
 /** The simulation banner is on screen (not just in the DOM). */
@@ -60,10 +63,19 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0 && !el.closest(".sr-only");
     };
 
+    // Content inside a horizontal scroller (a table or ticker that scrolls on its own) does not
+    // stick out of the page as long as the scroller itself fits; the scroller is checked as usual.
+    const inScroller = (el: Element) => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (["auto", "scroll"].includes(getComputedStyle(a).overflowX)) return true;
+      }
+      return false;
+    };
+
     for (const el of Array.from(document.body.querySelectorAll("*"))) {
       if (!visible(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.right > vw + 1 || r.left < -1) {
+      if ((r.right > vw + 1 || r.left < -1) && !inScroller(el)) {
         // Only report the outermost offender.
         const p = el.parentElement?.getBoundingClientRect();
         if (!p || p.right <= vw + 1) problems.push(`sticks out of the viewport (${Math.round(r.left)}..${Math.round(r.right)} of ${vw}): ${describe(el)}`);
@@ -77,12 +89,21 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
     }
 
+    const pinned = (el: Element): Element | null => {
+      for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+        if (["sticky", "fixed"].includes(getComputedStyle(a).position)) return a;
+      }
+      return null;
+    };
     const items = Array.from(document.body.querySelectorAll("a, button, input, select, textarea, summary, h1, h2, h3, [role=note]")).filter(visible);
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
         const a = items[i]!;
         const b = items[j]!;
         if (a.contains(b) || b.contains(a)) continue;
+        // A sticky or fixed header legitimately covers content scrolled beneath it; overlaps inside
+        // the header itself, or between page elements, are still reported.
+        if (pinned(a) !== pinned(b)) continue;
         const ra = a.getBoundingClientRect();
         const rb = b.getBoundingClientRect();
         const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);

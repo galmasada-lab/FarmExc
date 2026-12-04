@@ -17,6 +17,24 @@ test.describe("checker self-test", () => {
     expect(p.some((x) => x.startsWith("sticks out of the viewport"))).toBe(true);
   });
 
+  test("content may scroll inside a scroller that fits, but the scroller may not stick out", async ({ page }) => {
+    await page.setContent(`<body style="margin:0"><div style="overflow-x:auto;width:300px"><div style="width:900px">wide table</div></div></body>`);
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.setContent(`<body style="margin:0"><div style="overflow-x:auto;width:500px"><div style="width:900px">wide table</div></div></body>`);
+    expect((await layoutProblems(page)).some((x) => x.startsWith("sticks out of the viewport"))).toBe(true);
+  });
+
+  test("a sticky header may cover scrolled content, but not overlap itself", async ({ page }) => {
+    const html = (inner: string) =>
+      `<body style="margin:0"><header style="position:sticky;top:0;height:40px;background:#fff"><a href="#">Logo</a>${inner}</header><div style="height:2000px"><button style="margin-top:10px">Under</button></div></body>`;
+    await page.setContent(html(""));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollBy(0, 30));
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.setContent(html(`<button style="position:absolute;left:5px;top:2px">Clash</button>`));
+    expect((await layoutProblems(page)).some((x) => x.startsWith("overlap"))).toBe(true);
+  });
+
   test("clipped text", async ({ page }) => {
     await page.setContent(`<body><p style="width:60px;white-space:nowrap;overflow:hidden">A long label that is cut off</p></body>`);
     expect((await layoutProblems(page)).some((x) => x.startsWith("text clipped"))).toBe(true);
