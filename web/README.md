@@ -20,5 +20,15 @@ each kind of defect. Fonts are bundled (`@fontsource-variable`), so baselines do
 system fonts. CI runs everything except the pixel comparison (`--ignore-snapshots`), because its
 renderer can differ slightly from the build sandbox where baselines are made and reviewed.
 
+Pages: home (price ticker, heatmap of every product's front month), `/markets/` (contract
+directory: specifications, filters, every listed contract), `/start/` (onboarding: opens a
+paper-money session with `POST /api/v1/session` and shows the funded account), `/simulation/`.
+Market data is polled from `/api/v1/instruments` every 15 s; every reply must say
+`"mode":"simulation"` and carry integer cents, or it is not shown (`lib/api.ts`).
+
+In the Playwright suite the API is answered in the browser with fixed data and a frozen clock
+(`e2e/fixtures.ts`), so baselines are stable. `scripts/live-e2e.sh` runs `e2e/live.spec.ts`
+against a real farmexcd and PostgreSQL instead (needs `FARMEXC_TEST_DATABASE_URL`; CI runs it).
+
 `scripts/serve.mjs` serves `out/` like Caddy (404 page, trailing-slash redirects, `X-FarmExc-Mode`)
 and proxies `/api/*` and `/healthz` to `FARMEXC_API` for end-to-end tests against farmexcd.

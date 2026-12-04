@@ -20,6 +20,7 @@ export default defineConfig({
     command: `node scripts/serve.mjs out`,
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
-    env: { PORT: String(port) },
+    // FARMEXC_API (set by scripts/live-e2e.sh) makes the test server proxy /api/* to a real farmexcd.
+    env: { PORT: String(port), ...(process.env.FARMEXC_API ? { FARMEXC_API: process.env.FARMEXC_API } : {}) },
   },
 });

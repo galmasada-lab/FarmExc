@@ -81,10 +81,25 @@ jobs:
     defaults:
       run:
         working-directory: web
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -98,6 +113,12 @@ jobs:
       # Visual baselines are made in the build sandbox; GitHub's renderer can differ by a few
       # pixels, so CI runs every layout, accessibility and flow check but not the pixel comparison.
       - run: npx playwright test --ignore-snapshots
+      # The same screens against a real farmexcd + PostgreSQL (no mocks): prices, a simulated trade,
+      # the contract list and onboarding.
+      - run: shellcheck -S warning scripts/live-e2e.sh
+      - run: scripts/live-e2e.sh --ignore-snapshots
+        env:
+          FARMEXC_TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres?sslmode=disable
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
