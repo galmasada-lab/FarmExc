@@ -3,6 +3,7 @@
 // FARMEXC_API is set (e.g. http://127.0.0.1:8080). Used by the Playwright tests.
 import { createReadStream, statSync } from "node:fs";
 import { createServer, request } from "node:http";
+import { connect } from "node:net";
 import { extname, join, normalize, resolve } from "node:path";
 
 const root = resolve(process.argv[2] ?? "out");
@@ -39,7 +40,7 @@ function send(res, status, path) {
   createReadStream(path).pipe(res);
 }
 
-createServer((req, res) => {
+const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (api && (url.pathname.startsWith("/api/") || url.pathname === "/healthz")) {
     const up = request(
@@ -71,4 +72,29 @@ createServer((req, res) => {
   const found = file(target);
   if (found) return send(res, 200, found);
   send(res, 404, join(root, "404.html"));
-}).listen(port, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
+});
+
+// WebSocket upgrades (/api/v1/stream) are passed through to farmexcd byte for byte, as Caddy does.
+server.on("upgrade", (req, sock, head) => {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  if (!api || !url.pathname.startsWith("/api/")) {
+    sock.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    return;
+  }
+  const up = connect(Number(api.port || 80), api.hostname, () => {
+    const lines = [`${req.method} ${req.url} HTTP/1.1`];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+    up.write(lines.join("\r\n") + "\r\n\r\n");
+    if (head?.length) up.write(head);
+    up.pipe(sock);
+    sock.pipe(up);
+  });
+  const done = () => {
+    up.destroy();
+    sock.destroy();
+  };
+  up.on("error", done);
+  sock.on("error", done);
+});
+
+server.listen(port, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${port}`));

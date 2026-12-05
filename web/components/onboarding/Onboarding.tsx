@@ -116,9 +116,12 @@ export function Onboarding() {
         )}
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
-            href="/markets/"
+            href="/trade/"
             className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-fg hover:opacity-90"
           >
+            Start trading
+          </Link>
+          <Link href="/markets/" className="rounded-md border border-line px-4 py-2 text-sm font-medium hover:bg-raised">
             Browse contracts
           </Link>
           <button
@@ -136,8 +139,7 @@ export function Onboarding() {
           </button>
         </div>
         <p className="mt-4 text-xs text-muted">
-          The session lasts 12 hours on this device. The trading screen (charts, order book and order entry) is the next
-          part being built.
+          The session lasts 12 hours on this device.
         </p>
       </section>
     );

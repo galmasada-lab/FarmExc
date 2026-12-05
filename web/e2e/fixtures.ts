@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { Instrument } from "../lib/api";
 import { PRODUCTS } from "../lib/products";
+import { MockExchange, routeStream } from "./exchange";
 
 /** Browser clock for screens that depend on the date (contract expiry), so baselines never drift. */
 export const FIXED_NOW = new Date("2026-12-04T12:00:00Z");
@@ -122,16 +123,35 @@ const json = (route: Route, status: number, body: unknown) =>
 export interface MockOptions {
   instruments?: Instrument[] | "down" | "not-simulation";
   sessionStatus?: number;
+  /** Start signed in as this paper account (session in localStorage, known to the mock). */
+  signedIn?: string;
 }
+
+export const sessionFor = (account: string) => ({
+  token: `tok-${account}`,
+  account,
+  role: "trader",
+  expires: "2026-12-05T00:00:00Z",
+});
 
 /**
  * Answers /api/v1/* in the browser with fixed data (the static test server has no farmexcd), and
  * freezes the clock. The live suite (e2e/live/) runs the same screens against a real farmexcd.
  */
-export async function mockApi(page: Page, opts: MockOptions = {}) {
+export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockExchange> {
   await page.clock.setFixedTime(FIXED_NOW);
   const instruments = opts.instruments ?? fixtureInstruments();
   const accounts = new Set<string>();
+  const exchange = new MockExchange(Array.isArray(instruments) ? instruments : fixtureInstruments());
+  await routeStream(page, exchange);
+  if (opts.signedIn) {
+    accounts.add(opts.signedIn);
+    await page.addInitScript((s) => {
+      try {
+        localStorage.setItem("farmexc-session", s);
+      } catch {}
+    }, JSON.stringify(sessionFor(opts.signedIn)));
+  }
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -157,29 +177,9 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
         },
       });
     }
-    if (url.pathname === "/api/v1/account" && method === "GET") {
-      const tok = route.request().headers()["authorization"]?.replace("Bearer tok-", "") ?? "";
-      if (!accounts.has(tok)) return json(route, 401, { mode: "simulation", error: "invalid token" });
-      return json(route, 200, {
-        mode: "simulation",
-        data: {
-          account: tok,
-          currency: "USD",
-          cashCents: 100_000_000,
-          settlementCents: 0,
-          marginLockedCents: 0,
-          unrealizedCents: 0,
-          equityCents: 100_000_000,
-          maintenanceMarginCents: 0,
-          initialMarginCents: 0,
-          spotReserveCents: 0,
-          availableCents: 100_000_000,
-          positionMaintenanceMarginCents: 0,
-          marginCall: false,
-          positions: [],
-        },
-      });
-    }
+    const tok = route.request().headers()["authorization"]?.replace("Bearer tok-", "") ?? "";
+    if (await exchange.handle(route, accounts.has(tok) ? tok : null)) return;
     return json(route, 404, { mode: "simulation", error: "not found" });
   });
+  return exchange;
 }

@@ -94,3 +94,60 @@ test("onboarding opens a funded paper account on the server", async ({ page }) =
   const r = await page.request.post("/api/v1/session", { data: { account: "mm-sim-x1" } });
   expect(r.status()).toBe(400);
 });
+
+test("trading screen: place, amend, cancel, fill, position and margin on the real exchange", async ({ page, request }) => {
+  const me = `e2e-t-${run}`;
+  const r = await request.post("/api/v1/session", { data: { account: me } });
+  const s = (await r.json()).data;
+  await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(s));
+  const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; product: string; month?: string; lastTradingDay?: string }[];
+  const today = new Date().toISOString().slice(0, 10);
+  const front = all.filter((i) => i.product === "SOY" && i.month && i.lastTradingDay! >= today).sort((a, b) => a.month!.localeCompare(b.month!))[0]!.symbol;
+
+  await open(page, `/trade/?s=${front}`, 1280);
+  await expect(page.getByTestId("stream-status")).toHaveText("Live");
+  await expect(page.getByTestId("quote")).toContainText(front);
+  await expect(page.getByTestId("no-orders")).toBeVisible();
+  const t = page.getByTestId("ticket");
+  const price = t.getByRole("textbox", { name: /Limit price/ });
+  const qty = t.getByRole("textbox", { name: /Quantity/ });
+
+  // Resting buy 2 @ 399.00 (soybeans settle at 400.00): margin preview comes from the real risk engine.
+  await price.fill("399.00");
+  await qty.fill("2");
+  await expect(page.getByTestId("preview-margin")).toContainText("→ $4,400.00"); // 2 × 110% × $40 × 50 t
+  await t.getByRole("button", { name: `Buy 2 ${front} @ 399.00` }).click();
+  await expect(page.getByTestId("ticket-result")).toHaveText(/Order \d+ is working\./);
+  const row = page.getByTestId("open-order");
+  await expect(row).toContainText(`Buy 2 ${front} @ 399.00`);
+  await expect(page.getByTestId("ladder").getByRole("button", { name: /^399\.00: 2 contracts bid/ })).toBeVisible();
+
+  await row.getByRole("button", { name: /Amend order/ }).click();
+  await row.getByLabel("New price").fill("398.50");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText(`Buy 2 ${front} @ 398.50`);
+  await expect(page.getByTestId("ladder").getByRole("button", { name: /^398\.50: 2 contracts bid/ })).toBeVisible();
+  await row.getByRole("button", { name: /Cancel order/ }).click();
+  await expect(page.getByTestId("no-orders")).toBeVisible();
+  await expect(page.getByTestId("ladder-empty")).toBeVisible();
+
+  // Another paper account offers 3 @ 401.00; buying 3 there fills, the tape prints, a position appears.
+  const other = await session(request, `e2e-o-${run}`);
+  const offer = await request.post("/api/v1/orders", {
+    headers: { Authorization: `Bearer ${other}` },
+    data: { symbol: front, side: "sell", type: "limit", tif: "gtc", priceCents: 40_100, qty: 3 },
+  });
+  expect(offer.status()).toBe(200);
+  const ask = page.getByTestId("ladder").getByRole("button", { name: /^401\.00: 3 contracts offered/ });
+  await expect(ask).toBeVisible();
+  await ask.click();
+  await qty.fill("3");
+  await t.getByRole("button", { name: `Buy 3 ${front} @ 401.00` }).click();
+  await expect(page.getByTestId("ticket-result")).toHaveText("Filled 3 at 401.00.");
+  await expect(page.getByTestId("ticket-position")).toHaveText("Position: +3");
+  await expect(page.getByTestId("tape-row").first()).toContainText("401.00");
+  await expect(page.getByTestId("last-price")).toHaveText("401.00");
+  await expect(page.getByTestId("account-strip")).toContainText("Initial margin$6,600.00");
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});

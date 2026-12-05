@@ -57,6 +57,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Order events sent with a refusal (422), e.g. the rejection with its reason. */
+    readonly events?: OrderEvent[],
   ) {
     super(message);
     this.name = "ApiError";
@@ -68,7 +70,7 @@ type Fetch = typeof fetch;
 const CENT_FIELDS = /Cents$/;
 
 /** Rejects any non-integer amount, so a float can never reach the money formatting (D3). */
-function checkIntegers(v: unknown, path = "data"): void {
+export function checkIntegers(v: unknown, path = "data"): void {
   if (Array.isArray(v)) {
     v.forEach((x, i) => checkIntegers(x, `${path}[${i}]`));
   } else if (v && typeof v === "object") {
@@ -115,9 +117,21 @@ export async function call<T>(
     throw new ApiError(502, "The server did not mark its reply as simulated; it is not shown.");
   }
   if (!res.ok) {
+    const events = (b.data as { events?: unknown } | undefined)?.events;
+    let evs: OrderEvent[] | undefined;
+    if (Array.isArray(events)) {
+      checkIntegers(events, "data.events");
+      evs = events as OrderEvent[];
+    }
+    const reason = evs?.find((e) => e.reason)?.reason;
     throw new ApiError(
       res.status,
-      typeof b.error === "string" && b.error ? b.error : `The exchange server answered ${res.status}.`,
+      typeof b.error === "string" && b.error
+        ? b.error
+        : reason
+          ? reason
+          : `The exchange server answered ${res.status}.`,
+      evs,
     );
   }
   checkIntegers(b.data);
@@ -134,4 +148,140 @@ export function openSession(account: string, fetchImpl?: Fetch): Promise<Session
 
 export function getAccount(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<Account> {
   return call<Account>("/api/v1/account", { token, signal }, fetchImpl);
+}
+
+// --- trading (terminal) ---
+
+export type Side = "buy" | "sell";
+export type OrderType = "limit" | "market" | "stop" | "stop_limit";
+export type TIF = "gtc" | "day" | "ioc" | "fok";
+
+/** Body of POST /api/v1/orders and /api/v1/orders/preview. Prices are integer cents per unit. */
+export interface OrderRequest {
+  symbol: string;
+  side: Side;
+  type: OrderType;
+  tif: TIF;
+  priceCents?: number;
+  stopPriceCents?: number;
+  qty: number;
+}
+
+/** One of the caller's own order events (accepted, trade, cancelled, amended, rejected, …). */
+export interface OrderEvent {
+  type: string;
+  seq: number;
+  symbol: string;
+  orderId?: number;
+  role?: "taker" | "maker";
+  side?: Side;
+  qty?: number;
+  priceCents?: number;
+  tradeId?: number;
+  reason?: string;
+}
+
+export interface MarginFigures {
+  equityCents: number;
+  initialMarginCents: number;
+  maintenanceMarginCents: number;
+  spotReserveCents: number;
+  availableCents: number;
+}
+
+/** POST /api/v1/orders/preview: the account before and after the order, and the pre-trade decision. */
+export interface OrderPreview {
+  symbol: string;
+  accepted: boolean;
+  reason?: string;
+  notionalCents: number;
+  maxFeeCents: number;
+  before: MarginFigures;
+  after: MarginFigures;
+}
+
+export interface OpenOrder {
+  symbol: string;
+  orderId: number;
+  side: Side;
+  type: OrderType;
+  priceCents?: number;
+  qty: number;
+  filledQty: number;
+}
+
+export interface Level {
+  priceCents: number;
+  qty: number;
+  orders: number;
+}
+
+export interface Trade {
+  id: number;
+  timeMs: number;
+  priceCents: number;
+  qty: number;
+  aggressor: Side;
+}
+
+/**
+ * Sends an order-changing request. A 422 is the exchange refusing the order (risk check or engine
+ * rejection); it still carries the events, so it is returned rather than thrown.
+ */
+async function orderCall(
+  path: string,
+  method: string,
+  token: string,
+  body: unknown,
+  fetchImpl: Fetch = fetch,
+): Promise<OrderEvent[]> {
+  try {
+    const d = await call<{ events: OrderEvent[] }>(
+      path,
+      { method, token, body: body === undefined ? undefined : JSON.stringify(body) },
+      fetchImpl,
+    );
+    return d?.events ?? [];
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 422 && e.events) return e.events;
+    throw e;
+  }
+}
+
+export function placeOrder(token: string, req: OrderRequest, fetchImpl?: Fetch): Promise<OrderEvent[]> {
+  return orderCall("/api/v1/orders", "POST", token, req, fetchImpl);
+}
+
+export function amendOrder(
+  token: string,
+  symbol: string,
+  orderId: number,
+  priceCents: number,
+  qty: number,
+  fetchImpl?: Fetch,
+): Promise<OrderEvent[]> {
+  return orderCall(
+    `/api/v1/orders/${encodeURIComponent(symbol)}/${orderId}`,
+    "PATCH",
+    token,
+    { priceCents, qty },
+    fetchImpl,
+  );
+}
+
+export function cancelOrder(token: string, symbol: string, orderId: number, fetchImpl?: Fetch): Promise<OrderEvent[]> {
+  return orderCall(`/api/v1/orders/${encodeURIComponent(symbol)}/${orderId}`, "DELETE", token, undefined, fetchImpl);
+}
+
+export function previewOrder(
+  token: string,
+  req: OrderRequest,
+  signal?: AbortSignal,
+  fetchImpl?: Fetch,
+): Promise<OrderPreview> {
+  return call<OrderPreview>("/api/v1/orders/preview", { method: "POST", token, signal, body: JSON.stringify(req) }, fetchImpl);
+}
+
+export function getOpenOrders(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<OpenOrder[]> {
+  return call<OpenOrder[] | null>("/api/v1/orders", { token, signal }, fetchImpl).then((d) => d ?? []);
 }

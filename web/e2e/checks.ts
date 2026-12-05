@@ -9,6 +9,7 @@ export const PAGES = [
   { name: "home", path: "/" },
   { name: "markets", path: "/markets/" },
   { name: "start", path: "/start/" },
+  { name: "trade", path: "/trade/" },
   { name: "simulation", path: "/simulation/" },
   { name: "not-found", path: "/no-such-page/" },
 ] as const;
