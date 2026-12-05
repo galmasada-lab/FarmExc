@@ -21,6 +21,7 @@ export class MockExchange {
   private pos = new Map<string, Map<string, { qty: number; cost: number }>>();
   private sockets = new Set<{ ws: WebSocketRoute; channels: Set<string>; account: string | null }>();
   private l1seq = new Map<string, number>();
+  private bars = new Map<string, { list: { time: number; open: number; high: number; low: number; close: number; volume: number; trades: number }[]; seq: number }>();
   private lastBy = new Map<string, number>();
   private nextId = 1000;
   private seq = 1;
@@ -206,6 +207,20 @@ export class MockExchange {
       this.l1seq.set(r.symbol, l1seq);
       this.lastBy.set(r.symbol, prints.at(-1)!.priceCents);
       this.publish(`l1:${r.symbol}`, "delta", l1seq, this.l1(r.symbol));
+      for (const iv of ["1m", "5m", "1h", "1d"]) {
+        const c = this.candles(r.symbol, iv);
+        const cur = c.list.at(-1);
+        if (!cur) continue;
+        for (const p of prints) {
+          cur.high = Math.max(cur.high, p.priceCents);
+          cur.low = Math.min(cur.low, p.priceCents);
+          cur.close = p.priceCents;
+          cur.volume += p.qty;
+          cur.trades++;
+        }
+        c.seq++;
+        this.publish(`ohlcv:${r.symbol}:${iv}`, "delta", c.seq, { ...cur });
+      }
     }
     for (const e of events) this.privateEvent(account, e);
     return { status: 200, events };
@@ -262,6 +277,34 @@ export class MockExchange {
     return { status: 200, events: [ev] };
   }
 
+  /** 1-minute bars (other intervals reuse them, scaled in time) from a fixed walk ending at the last price. */
+  private candles(sym: string, iv: string) {
+    const k = `${sym}:${iv}`;
+    let b = this.bars.get(k);
+    if (!b) {
+      const i = this.bySymbol.get(sym);
+      const width = { "1m": 60, "5m": 300, "1h": 3600, "1d": 86400 }[iv] ?? 60;
+      b = { list: [], seq: 1 };
+      if (i?.lastCents) {
+        const now = Math.floor(FIXED_NOW.getTime() / 1000);
+        const end = now - (now % width);
+        const steps = [0, 1, -1, 2, 1, -2, 0, 3, -1, -1, 2, 0, -3, 1, 1, 2, -1, 0, 1, -2];
+        let px = i.lastCents - 6 * i.tickCents;
+        for (let n = 39; n >= 0; n--) {
+          const s = steps[n % steps.length]! * i.tickCents;
+          const open = px;
+          const close = n === 0 ? i.lastCents : Math.max(i.tickCents, px + s);
+          const high = Math.max(open, close) + ((n % 3) + 1) * i.tickCents;
+          const low = Math.max(i.tickCents, Math.min(open, close) - ((n % 2) + 1) * i.tickCents);
+          b.list.push({ time: end - n * width, open, high, low, close, volume: ((n * 7) % 13) + 1, trades: (n % 4) + 1 });
+          px = close;
+        }
+      }
+      this.bars.set(k, b);
+    }
+    return b;
+  }
+
   private l1(sym: string) {
     const i = this.bySymbol.get(sym);
     const b = this.book(sym);
@@ -315,6 +358,9 @@ export class MockExchange {
           } else if (kind === "trades") {
             const t = this.tape(sym!);
             send({ type: "snapshot", channel: ch, seq: t.seq, data: t.trades });
+          } else if (kind === "ohlcv") {
+            const c = this.candles(sym!, ch.split(":")[2]!);
+            send({ type: "snapshot", channel: ch, seq: c.seq, data: c.list });
           } else if (kind === "l1") {
             send({ type: "snapshot", channel: ch, seq: this.l1seq.get(sym!) ?? 1, data: this.l1(sym!) });
           }

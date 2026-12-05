@@ -147,7 +147,17 @@ test("trading screen: place, amend, cancel, fill, position and margin on the rea
   await expect(page.getByTestId("ticket-position")).toHaveText("Position: +3");
   await expect(page.getByTestId("tape-row").first()).toContainText("401.00");
   await expect(page.getByTestId("last-price")).toHaveText("401.00");
+  await expect(page.getByTestId("chart-canvas")).toHaveAttribute("aria-label", /bars: 1 bar, last close 401\.00/);
   await expect(page.getByTestId("account-strip")).toContainText("Initial margin$6,600.00");
   expect(await layoutProblems(page)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
+});
+
+test("trading screen chart draws the real exchange's bars", async ({ page }) => {
+  await open(page, "/trade/?s=FX-WHT-SPOT", 768);
+  await expect(page.getByTestId("stream-status")).toHaveText("Live");
+  const canvas = page.getByTestId("chart-canvas");
+  await expect(canvas).toHaveAttribute("aria-label", /^Price chart, 1 min bars: (no trades yet|\d+ bars)/);
+  await page.getByTestId("chart").getByRole("button", { name: "1 day bars" }).click();
+  await expect(canvas).toHaveAttribute("aria-label", /^Price chart, 1 day bars/);
 });

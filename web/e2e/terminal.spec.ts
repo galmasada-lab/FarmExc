@@ -200,3 +200,29 @@ test("onboarding leads straight to the trading screen, signed in", async ({ page
   await expect(page.getByTestId("account-strip")).toContainText("$1,000,000.00");
   await expect(page.getByTestId("ticket-submit")).toBeVisible();
 });
+
+test("the price chart streams bars, switches interval and updates on a fill", async ({ page }) => {
+  await signedIn(page);
+  const chart = page.getByTestId("chart");
+  const canvas = page.getByTestId("chart-canvas");
+  await expect(canvas).toHaveAttribute("data-bars", "40");
+  await expect(canvas).toHaveAttribute("aria-label", /^Price chart, 1 min bars: 40 bars, last close 232\.75/);
+  await expect(page.getByTestId("chart-ohlc")).toContainText("C 232.75");
+  await chart.getByRole("button", { name: "1 hour bars" }).click();
+  await expect(chart.getByRole("button", { name: "1 hour bars" })).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas).toHaveAttribute("aria-label", /^Price chart, 1 hour bars: 40 bars/);
+
+  // Hovering a bar shows its values.
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 30, box.y + box.height / 2);
+  await expect(page.getByTestId("chart-ohlc")).not.toContainText("C 232.75");
+  await page.mouse.move(box.x + box.width - 80, box.y + 5);
+
+  // Buying through the offer at 233.25 prints into the current bar.
+  await page.getByTestId("ladder").getByRole("button", { name: /^233\.25: 16 contracts offered/ }).click();
+  await ticket(page).getByRole("textbox", { name: /Quantity/ }).fill("12");
+  await ticket(page).getByRole("button", { name: `Buy 12 ${FRONT} @ 233.25` }).click();
+  await expect(page.getByTestId("ticket-result")).toHaveText("Filled 12 at 233.00–233.25.");
+  await expect(canvas).toHaveAttribute("aria-label", /last close 233\.25/);
+  expect(await layoutProblems(page)).toEqual([]);
+});
