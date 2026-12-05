@@ -53,14 +53,17 @@ func price(p contracts.Product, cents int64, field string) (int64, error) {
 	return t, nil
 }
 
-func (s *Server) newOrder(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
+// command validates a new-order request and turns it into an engine command. On failure it has
+// already answered.
+func (s *Server) command(w http.ResponseWriter, r *http.Request, cl auth.Claims) (OrderReq, *shard.Shard, contracts.Contract, book.Command, bool) {
 	var req OrderReq
+	var cmd book.Command
 	if !decode(w, r, &req) {
-		return
+		return req, nil, contracts.Contract{}, cmd, false
 	}
 	sh, c, ok := s.lookup(w, req.Symbol)
 	if !ok {
-		return
+		return req, nil, c, cmd, false
 	}
 	side, ok1 := sides[req.Side]
 	typ, ok2 := types[req.Type]
@@ -68,26 +71,34 @@ func (s *Server) newOrder(w http.ResponseWriter, r *http.Request, cl auth.Claims
 	switch {
 	case !ok1:
 		fail(w, http.StatusBadRequest, "side must be buy or sell")
-		return
+		return req, nil, c, cmd, false
 	case !ok2:
 		fail(w, http.StatusBadRequest, "type must be limit, market, stop or stop_limit")
-		return
+		return req, nil, c, cmd, false
 	case !ok3:
 		fail(w, http.StatusBadRequest, "tif must be gtc, day, ioc or fok")
-		return
+		return req, nil, c, cmd, false
 	}
 	px, err := price(c.Product, req.PriceCents, "priceCents")
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
-		return
+		return req, nil, c, cmd, false
 	}
 	stop, err := price(c.Product, req.StopPriceCents, "stopPriceCents")
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
+		return req, nil, c, cmd, false
+	}
+	cmd = book.Command{Kind: book.CmdNewOrder, Symbol: req.Symbol, Account: cl.Sub,
+		Side: side, Type: typ, TIF: tif, Price: px, StopPrice: stop, Qty: req.Qty, Display: req.Display}
+	return req, sh, c, cmd, true
+}
+
+func (s *Server) newOrder(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
+	req, sh, c, cmd, ok := s.command(w, r, cl)
+	if !ok {
 		return
 	}
-	cmd := book.Command{Kind: book.CmdNewOrder, Symbol: req.Symbol, Account: cl.Sub,
-		Side: side, Type: typ, TIF: tif, Price: px, StopPrice: stop, Qty: req.Qty, Display: req.Display}
 	if s.Risk != nil {
 		defer s.Risk.Lock(cl.Sub)()
 		if err := s.Risk.CheckNew(cl.Sub, cmd); err != nil {

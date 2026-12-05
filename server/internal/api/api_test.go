@@ -724,3 +724,122 @@ func signerTok(t *testing.T, s *auth.Signer, acct string) string {
 	}
 	return tok
 }
+
+// An env whose shards feed a real risk engine, so previews and open orders reflect the book.
+func newRiskEnv(t *testing.T) (*env, *risk.Engine) {
+	t.Helper()
+	hub := marketdata.NewHub(2)
+	rk := risk.New(ledger.DefaultFees)
+	r, err := shard.Open(t.TempDir(), 2, contracts.All(day, 12), refdata.Opening, shard.Options{Now: clock.now,
+		OnCommit: func(id int, e *book.Engine, a []shard.Applied) {
+			hub.OnCommit(id, e, a)
+			rk.OnCommit(id, e, a)
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub.SetRouter(r)
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	e := &env{t: t, r: r, hub: hub, ts: httptest.NewServer((&Server{Router: r, Signer: signer, Hub: hub, Risk: rk}).Handler())}
+	t.Cleanup(e.close)
+	return e, rk
+}
+
+func TestPreviewAndOpenOrders(t *testing.T) {
+	e, rk := newRiskEnv(t)
+	tok := e.login("alice")
+	rk.Deposit("alice", 10_000_00)
+	const fut = "FX-WHT-H27"
+
+	pv := func(req OrderReq) (int, PreviewResp, string) {
+		r := e.call("POST", "/api/v1/orders/preview", tok, req)
+		var p PreviewResp
+		json.Unmarshal(r.Data, &p)
+		return r.Status, p, r.Error
+	}
+	st, p, _ := pv(OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 7})
+	if st != 200 || !p.Accepted || p.Reason != "" || p.NotionalCents != 7*50*23000 || p.MaxFeeCents != 7*150 ||
+		p.Before.InitialCents != 0 || p.After.InitialCents != 7*137_500 || p.After.AvailableCents != 10_000_00-7*137_500 || p.Before.EquityCents != 10_000_00 {
+		t.Fatalf("preview: %d %+v", st, p)
+	}
+	st, p, _ = pv(OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 8})
+	if st != 200 || p.Accepted || !strings.Contains(p.Reason, "insufficient collateral") {
+		t.Fatalf("unaffordable preview: %d %+v", st, p)
+	}
+	// Validation is the order endpoint's.
+	for _, c := range []struct {
+		req  OrderReq
+		want int
+	}{
+		{OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23001, Qty: 1}, 400},
+		{OrderReq{Symbol: fut, Side: "hold", Type: "limit", PriceCents: 23000, Qty: 1}, 400},
+		{OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 0}, 400},
+		{OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 1 << 62}, 400},
+		{OrderReq{Symbol: "FX-NOPE-H27", Side: "buy", Type: "limit", PriceCents: 23000, Qty: 1}, 404},
+	} {
+		if st, _, msg := pv(c.req); st != c.want {
+			t.Fatalf("%+v: %d %q, want %d", c.req, st, msg, c.want)
+		}
+	}
+	if r := e.call("POST", "/api/v1/orders/preview", "", OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 1}); r.Status != 401 {
+		t.Fatalf("unauthenticated preview: %d", r.Status)
+	}
+
+	// Nothing was submitted by the previews.
+	list := func(tok string) []OpenOrder {
+		r := e.call("GET", "/api/v1/orders", tok, nil)
+		if r.Status != 200 {
+			t.Fatalf("open orders: %d %s", r.Status, r.Error)
+		}
+		var oo []OpenOrder
+		json.Unmarshal(r.Data, &oo)
+		if oo == nil {
+			t.Fatalf("open orders not a list: %s", r.Data)
+		}
+		return oo
+	}
+	if oo := list(tok); len(oo) != 0 {
+		t.Fatalf("previews left orders: %+v", oo)
+	}
+	st, ev := e.order(tok, OrderReq{Symbol: fut, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 5})
+	if st != 200 {
+		t.Fatalf("order: %d %+v", st, ev)
+	}
+	id := ev[0].OrderID
+	mm := e.login("bob")
+	rk.Deposit("bob", 10_000_00)
+	if st, ev := e.order(mm, OrderReq{Symbol: fut, Side: "sell", Type: "limit", PriceCents: 23000, Qty: 2}); st != 200 {
+		t.Fatalf("bob: %d %+v", st, ev)
+	}
+	oo := list(tok)
+	if len(oo) != 1 || oo[0] != (OpenOrder{Symbol: fut, OrderID: id, Side: "buy", Type: "limit", PriceCents: 23000, Qty: 5, FilledQty: 2}) {
+		t.Fatalf("open orders after partial fill: %+v", oo)
+	}
+	if oo := list(mm); len(oo) != 0 {
+		t.Fatalf("bob's filled order listed: %+v", oo)
+	}
+	// Amend down keeps the order; cancel removes it.
+	if r := e.call("PATCH", fmt.Sprintf("/api/v1/orders/%s/%d", fut, id), tok, AmendReq{PriceCents: 22975, Qty: 4}); r.Status != 200 {
+		t.Fatalf("amend: %d %s", r.Status, r.Error)
+	}
+	if oo := list(tok); len(oo) != 1 || oo[0].PriceCents != 22975 || oo[0].Qty-oo[0].FilledQty != 2 {
+		t.Fatalf("after amend: %+v", oo)
+	}
+	if r := e.call("DELETE", fmt.Sprintf("/api/v1/orders/%s/%d", fut, oo[0].OrderID), tok, nil); r.Status != 200 {
+		t.Fatalf("cancel: %d %s", r.Status, r.Error)
+	}
+	if oo := list(tok); len(oo) != 0 {
+		t.Fatalf("after cancel: %+v", oo)
+	}
+}
+
+func TestPreviewWithoutRiskView(t *testing.T) {
+	e := newEnv(t, t.TempDir())
+	tok := e.login("alice")
+	if r := e.call("GET", "/api/v1/orders", tok, nil); r.Status != 503 {
+		t.Fatalf("open orders without risk: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/orders/preview", tok, OrderReq{Symbol: "FX-WHT-H27", Side: "buy", Type: "limit", PriceCents: 23000, Qty: 1}); r.Status != 503 {
+		t.Fatalf("preview without risk: %d", r.Status)
+	}
+}

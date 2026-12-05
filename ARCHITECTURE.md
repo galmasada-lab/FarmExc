@@ -129,6 +129,8 @@ Re-measured 3 Dec 2026 with the server as its own process (the real binary) so i
 | GET | `/api/v1/instruments/{symbol}/candles?interval=1m` | — | OHLCV bars (§7) |
 | GET | `/api/v1/stream` | token via `auth` op | WebSocket market data and private order events (§7) |
 | POST | `/api/v1/orders` | Bearer | `{symbol, side, type, tif, priceCents, stopPriceCents, qty, display}` |
+| POST | `/api/v1/orders/preview` | Bearer | same body; nothing is submitted: account figures before and after the order (`initialMarginCents`, `availableCents`, …), `notionalCents`, `maxFeeCents`, and whether the pre-trade check would accept it now (`accepted`, `reason`); advisory, the check runs again on submit |
+| GET | `/api/v1/orders` | Bearer | the caller's open orders `{symbol, orderId, side, type, priceCents, qty, filledQty}` from the risk engine's state |
 | PATCH | `/api/v1/orders/{symbol}/{id}` | Bearer | amend `{priceCents, qty}` |
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
 
