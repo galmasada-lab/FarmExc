@@ -7,7 +7,7 @@ Goal: **go-live in under 15 minutes**. That is possible because the slow, one-ti
 | A. Oracle account and server | Any day before go-live | Gal | 25–40 min, once (account verification can add waiting time) |
 | B. Go-live | When `PROGRESS.md` says "deployment-ready" | Gal, with the helper script | 10–15 min |
 
-Everything stays free: Oracle Always Free (Ampere A1, 2 OCPU / 12 GB of the free allowance), Docker, Caddy, Let's Encrypt certificates. The domain stays at GoDaddy, where it is today (nameservers `ns31/ns32.domaincontrol.com`).
+Everything stays free: Oracle Always Free (Ampere A1, 2 OCPU / 12 GB, which is the whole Always Free Ampere allowance since Oracle halved it in 2026), Docker, Caddy, Let's Encrypt certificates. The domain stays at GoDaddy, where it is today (nameservers `ns31/ns32.domaincontrol.com`).
 
 The site always runs in **simulation mode** (paper money) — see ARCHITECTURE.md D1.
 
@@ -113,7 +113,8 @@ The first time, it prints a **deploy key** and the exact GitHub page to add it o
 - **Updates:** `sudo farmexc-update` (pulls the latest code from GitHub and restarts). Automatic deploys from GitHub can be added later.
 - **Data:** everything lives in `/var/lib/farmexc` (order journal, snapshots, database, certificates). Secrets are in `/etc/farmexc/env` (created on the server, never in GitHub).
 - **Security updates:** installed automatically (unattended-upgrades).
-- **Costs:** stay within Always Free: 1 Ampere instance up to 4 OCPU / 24 GB in total, 200 GB of block storage in total. Do not add load balancers or other paid services.
+- **Costs:** stay within Always Free: Ampere A1 up to 2 OCPU / 12 GB in total (one instance, or two of 1 OCPU), 200 GB of boot and block storage in total, 10 TB outbound data a month. Do not add load balancers or other paid services.
+- **Idle reclamation:** Oracle may reclaim an Always Free instance that is idle for 7 days (95th-percentile CPU, network and memory all below 20%). A quiet simulated exchange can look idle. Data lives on the boot volume, but a reclaimed instance has to be recreated (Part A2) and FarmExc reinstalled. Oracle says Always Free resources stay free after an upgrade to a paid (pay-as-you-go) account, which avoids reclamation, but the account could then be charged for anything beyond the free limits; that choice is the owner's.
 
 ---
 
