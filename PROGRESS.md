@@ -44,7 +44,7 @@ Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessi
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
-- [ ] Oracle Cloud account and server: DEPLOYMENT.md Part A (any time before go-live, ~30 min once)
+- [ ] Create the Hetzner server: DEPLOYMENT.md Part A (about a week before go-live, 10 min; Oracle sign-up was refused 3× on 5 Dec, Gal already has a Hetzner account)
 - [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min) once Phase 4 is deployment-ready
 
 ## Phase 1 — Research, domain model, blueprint
