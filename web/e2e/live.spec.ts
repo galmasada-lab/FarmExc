@@ -161,3 +161,54 @@ test("trading screen chart draws the real exchange's bars", async ({ page }) => 
   await page.getByTestId("chart").getByRole("button", { name: "1 day bars" }).click();
   await expect(canvas).toHaveAttribute("aria-label", /^Price chart, 1 day bars/);
 });
+
+test("portfolio: position, margin, open order and spot delivery from the real exchange", async ({ page, request }) => {
+  const me = `e2e-p-${run}`;
+  const r = await request.post("/api/v1/session", { data: { account: me } });
+  const s = (await r.json()).data;
+  const token = s.token as string;
+  const other = await session(request, `e2e-q-${run}`);
+  const sym = "FX-CRN-SPOT";
+  const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; settlementCents: number; tickCents: number }[];
+  const crn = all.find((i) => i.symbol === sym)!;
+  const px = crn.settlementCents;
+
+  // The other account offers 2 spot lots; this account buys them: a spot trade opens an escrow.
+  const offer = await request.post("/api/v1/orders", {
+    headers: { Authorization: `Bearer ${other}` },
+    data: { symbol: sym, side: "sell", type: "limit", tif: "gtc", priceCents: px, qty: 2 },
+  });
+  expect(offer.status()).toBe(200);
+  const buy = await request.post("/api/v1/orders", {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { symbol: sym, side: "buy", type: "limit", tif: "ioc", priceCents: px, qty: 2 },
+  });
+  expect(buy.status()).toBe(200);
+  // And a resting order to manage from the portfolio.
+  const rest = await request.post("/api/v1/orders", {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { symbol: sym, side: "buy", type: "limit", tif: "gtc", priceCents: px - 10 * crn.tickCents, qty: 1 },
+  });
+  expect(rest.status()).toBe(200);
+
+  await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(s));
+  await open(page, "/portfolio/", 1280);
+  await expect(page.getByTestId("position-row").filter({ hasText: sym })).toContainText("Long 2");
+  const notional = 2 * 50 * px;
+  const usd = `$${(notional / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+  const d = page.getByTestId("delivery");
+  await expect(d).toHaveCount(1);
+  await expect(d).toContainText(`Bought 2 ${sym}`);
+  await expect(d.getByTestId("delivery-state")).toHaveText("Paid into escrow");
+  await expect(d.getByTestId("delivery-next")).toHaveText(/^Waiting for the seller to ship \(due in (1 day 23 h|2 days)\)/);
+  await expect(page.getByTestId("escrow-held")).toContainText(usd);
+  await expect(page.getByTestId("margin-health")).toContainText(usd); // paid into escrow, from the ledger
+  await expect(page.getByTestId("health-level")).toHaveText(/Healthy|No margin in use/);
+
+  const order = page.getByTestId("open-order");
+  await expect(order).toHaveCount(1);
+  await order.getByRole("button", { name: /Cancel order/ }).click();
+  await expect(page.getByTestId("no-orders")).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});

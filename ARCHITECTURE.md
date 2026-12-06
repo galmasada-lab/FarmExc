@@ -234,7 +234,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
 server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow)
-web/             Next.js static site: public portal and (in progress) terminal; Playwright checks in web/e2e
+web/             Next.js static site: public portal, trading screen, portfolio (admin in progress); Playwright checks in web/e2e
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile
 .github/         CI and the daily 10:00 progress report (Israel time)

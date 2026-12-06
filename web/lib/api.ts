@@ -285,3 +285,42 @@ export function previewOrder(
 export function getOpenOrders(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<OpenOrder[]> {
   return call<OpenOrder[] | null>("/api/v1/orders", { token, signal }, fetchImpl).then((d) => d ?? []);
 }
+
+/** A digital warehouse receipt held by the account (ARCHITECTURE.md §6). `units` are tonnes etc. */
+export interface Receipt {
+  id: number;
+  product: string;
+  grade: string;
+  units: number;
+  location: string;
+  warehouse: string;
+  owner: string;
+  status: "free" | "encumbered" | "split" | "cancelled" | string;
+  parent?: number;
+}
+
+export type EscrowState = "funded" | "goods_in_transit" | "inspected" | "released" | "disputed" | "refunded";
+
+/** Physical settlement of one spot trade: paper money held until the goods are delivered and accepted. */
+export interface Escrow {
+  id: string;
+  symbol: string;
+  product: string;
+  buyer: string;
+  seller: string;
+  qty: number;
+  units: number;
+  priceCents: number;
+  notionalCents: number;
+  state: EscrowState | string;
+  receiptId?: number;
+  deadline: string; // RFC 3339
+}
+
+export function getEscrows(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<Escrow[]> {
+  return call<Escrow[] | null>("/api/v1/escrows", { token, signal }, fetchImpl).then((d) => d ?? []);
+}
+
+export function getReceipts(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<Receipt[]> {
+  return call<Receipt[] | null>("/api/v1/receipts", { token, signal }, fetchImpl).then((d) => d ?? []);
+}

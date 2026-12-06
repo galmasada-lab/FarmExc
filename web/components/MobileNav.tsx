@@ -13,7 +13,7 @@ export function MobileNav() {
     if (ref.current) ref.current.open = false;
   }, [path]);
   return (
-    <details ref={ref} className="group relative md:hidden">
+    <details ref={ref} className="group relative lg:hidden">
       <summary
         aria-label="Menu"
         className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md border border-line text-muted hover:bg-raised hover:text-fg [&::-webkit-details-marker]:hidden"

@@ -7,7 +7,7 @@ import { NAV } from "@/lib/nav";
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="hidden md:block">
+    <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex items-center gap-1">
         {NAV.map((n) => {
           const active = path === n.href || (n.href !== "/" && path.startsWith(n.href));

@@ -22,7 +22,15 @@ renderer can differ slightly from the build sandbox where baselines are made and
 
 Pages: home (price ticker, heatmap of every product's front month), `/markets/` (contract
 directory: specifications, filters, every listed contract), `/start/` (onboarding: opens a
-paper-money session with `POST /api/v1/session` and shows the funded account), `/simulation/`.
+paper-money session with `POST /api/v1/session` and shows the funded account), `/trade/` (order
+book, tape, price chart, order ticket with margin preview, open orders, seasonal pattern),
+`/portfolio/` (margin health, positions, open orders, spot deliveries and warehouse receipts),
+`/simulation/`.
+
+Seasonal pattern: `data/prices/*.txt` are free public monthly prices (IMF Primary Commodity Prices,
+copied from FRED's table pages, 2015–2024). `node scripts/gen-seasonality.mjs` turns them into
+`lib/seasonalityData.ts` (integer hundredths); a unit test fails if the two disagree. The page
+labels them "Real-world reference · not FarmExc prices" and links each series.
 Market data is polled from `/api/v1/instruments` every 15 s; every reply must say
 `"mode":"simulation"` and carry integer cents, or it is not shown (`lib/api.ts`).
 

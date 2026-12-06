@@ -1,5 +1,5 @@
 import type { Page, Route, WebSocketRoute } from "@playwright/test";
-import type { Instrument, Level, OpenOrder, OrderEvent, OrderRequest, Trade } from "../lib/api";
+import type { Escrow, Instrument, Level, OpenOrder, OrderEvent, OrderRequest, Receipt, Trade } from "../lib/api";
 import { FIXED_NOW } from "./fixtures";
 
 // A small in-browser stand-in for farmexcd used by the mocked Playwright suite: deterministic
@@ -27,6 +27,10 @@ export class MockExchange {
   private seq = 1;
   private tradeId = 5000;
   readonly bySymbol: Map<string, Instrument>;
+  /** Spot deliveries; spot fills add one (the resting side is a simulated seller/buyer "mm-sim-1"). */
+  readonly escrows: Escrow[] = [];
+  /** Warehouse receipts by owner. */
+  readonly receipts: Receipt[] = [];
 
   constructor(private instruments: Instrument[]) {
     this.bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
@@ -102,13 +106,27 @@ export class MockExchange {
     return { cash, unreal, equity, initial, positions };
   }
 
+  /** Figures a test forces onto an account (e.g. a margin call). */
+  readonly accountOverrides = new Map<string, Record<string, unknown>>();
+
   account(account: string) {
     const f = this.figures(account);
+    // A spot buyer's money moves from cash into its settlement escrow (equity unchanged).
+    const held = this.escrows
+      .filter((e) => e.buyer === account && e.state !== "released" && e.state !== "refunded")
+      .reduce((s, e) => s + e.notionalCents, 0);
+    return {
+      ...this.base(account, f, held),
+      ...this.accountOverrides.get(account),
+    };
+  }
+
+  private base(account: string, f: ReturnType<MockExchange["figures"]>, held: number) {
     return {
       account,
       currency: "USD",
-      cashCents: f.cash,
-      settlementCents: 0,
+      cashCents: f.cash - held,
+      settlementCents: held,
       marginLockedCents: 0,
       unrealizedCents: f.unreal,
       equityCents: f.equity,
@@ -187,6 +205,22 @@ export class MockExchange {
       m.set(r.symbol, p);
       this.pos.set(account, m);
       this.cash.set(account, this.cash.get(account)! - 150 * q);
+      if (r.symbol.endsWith("-SPOT")) {
+        const buy = r.side === "buy";
+        this.escrows.push({
+          id: `s0:t${t.id}`,
+          symbol: r.symbol,
+          product: i.product,
+          buyer: buy ? account : "mm-sim-1",
+          seller: buy ? "mm-sim-1" : account,
+          qty: q,
+          units: q * i.size,
+          priceCents: best.priceCents,
+          notionalCents: q * i.size * best.priceCents,
+          state: "funded",
+          deadline: new Date(FIXED_NOW.getTime() + 2 * 86_400_000).toISOString().replace(".000Z", "Z"),
+        });
+      }
     }
     if (left > 0) {
       if (r.type === "market" || r.tif === "ioc" || r.tif === "fok") {
@@ -403,6 +437,16 @@ export class MockExchange {
       const body = method === "PATCH" ? (JSON.parse(req.postData() ?? "{}") as { priceCents: number; qty: number }) : null;
       const r = body ? this.amend(account, sym, id, body.priceCents, body.qty) : this.cancel(account, sym, id);
       await json(r.status, { mode: "simulation", data: { events: r.events } });
+      return true;
+    }
+    if (url.pathname === "/api/v1/escrows" && method === "GET") {
+      if (!account) return unauthorized().then(() => true);
+      await json(200, { mode: "simulation", data: this.escrows.filter((e) => e.buyer === account || e.seller === account) });
+      return true;
+    }
+    if (url.pathname === "/api/v1/receipts" && method === "GET") {
+      if (!account) return unauthorized().then(() => true);
+      await json(200, { mode: "simulation", data: this.receipts.filter((r) => r.owner === account) });
       return true;
     }
     if (url.pathname === "/api/v1/account" && method === "GET") {
