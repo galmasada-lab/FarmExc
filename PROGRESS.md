@@ -91,9 +91,20 @@ Verified autonomously, no manual review gate (Gal, 2026-11-30): every screen get
 - [ ] Security audit: rate limits, WebSocket auth, injection, CSRF/XSS, audit log
 - [x] DEPLOYMENT.md: server steps (Oracle at first, Hetzner since 5 Dec), exact GoDaddy DNS records, `deploy/bootstrap.sh` (cloud-init capable), `farmexc-golive` and `farmexc-update` helpers, systemd unit; tested on Ubuntu 24.04 and in CI
 - [ ] Dockerfiles, `deploy/docker-compose.yml`, Caddyfile meeting the contract at the end of DEPLOYMENT.md (arm64 + amd64)
-- [ ] Rehearse the full go-live locally (compose up, Caddy with a local certificate, /healthz, redirects), then `BUILD_COMPLETE.flag`
+- [ ] Rehearse the full go-live locally (compose up, Caddy with a local certificate, /healthz, redirects), then continue with Phase 5; `BUILD_COMPLETE.flag` only after Phase 5
 
-## Post-launch — revenue activation (NOT part of Phases 1–4; do not start before BUILD_COMPLETE.flag and the owner's go-ahead)
+## Phase 5 — No Harvest Wasted (surplus rescue engine v0–v1, simulation mode; required before BUILD_COMPLETE.flag)
+Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build after Phase 4 tasks, in this order:
+- [ ] Data model: lots (product, variety, grade, qty, location, storage temp, harvest date, photos), shelf-life clock per product × temperature, use-pathway map (start with potato, tomato, onion, citrus, dates, wheat, maize, rice), buyer/processor/food-bank/humanitarian profiles with specs and capacity
+- [ ] Lot intake screen and API (web form now; WhatsApp/voice intake is a later stage)
+- [ ] Net-value ranking per lot × qualifying pathway × destination (integer money; freight entered or from a simple distance-based estimate until partner quotes exist)
+- [ ] Optimiser v1 (open-source solver) with consolidation and guaranteed fallback destinations
+- [ ] Offers: instant offer with timer, clock auction with farmer floor, split lots, standing rescue orders; all marked simulated
+- [ ] Logistics module v0: route/cost calculator, mode by shelf-life clock, corridor rules table; links to existing escrow (goods_in_transit → inspected)
+- [ ] Rescue feed for buyers, farmer "I have surplus" flow, impact counter; Playwright coverage like other screens
+- [ ] Automatic order-book opening rule per product (participant/volume threshold), with tests
+
+## Post-launch — revenue activation (NOT part of Phases 1–5; do not start before BUILD_COMPLETE.flag and the owner's go-ahead)
 Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTURE.md D10 only.
 - [ ] Free farmer onboarding with "founding member, first year free" status
 - [ ] Pro / Enterprise market-intelligence tiers (prices, supply outlook from farmer reports, buyer discovery)
