@@ -96,6 +96,14 @@ The first time, it prints a **deploy key** and the exact GitHub page to add it o
 - **Security updates:** installed automatically (unattended-upgrades).
 - **Costs:** one Hetzner Cloud server (roughly €5–8 a month, billed from creation; the plan's included traffic is far more than the site needs). Do not add Hetzner load balancers, volumes, backups or other paid extras; Docker, Caddy and Let's Encrypt certificates are free.
 
+## Part C — Logistics partner accounts (after go-live, about 20 minutes; Claude reminds Gal, Gal never has to remind Claude)
+Free accounts in FarmExc's name so the logistics connectors (PROGRESS.md Phase 5) can use real schedules, rates, tracking and reefer temperatures. All connectors stay off until their key is added.
+- **C1. Maersk customer account** (free; gives the customer code the Maersk APIs need) — steps to be written by the build when the Maersk connector is done.
+- **C2. Terminal49 developer key** (free tier, ~100 containers) — steps to be written by the build.
+- **C3. WebCargo (Freightos) account** for air rates/booking — steps to be written by the build.
+- **C4. Add the keys:** `sudo farmexc-set-keys` asks for each key, stores it in `/etc/farmexc/env`, switches that connector on and runs a live check — to be built with the connectors.
+- Booking freight for other people for a fee is freight forwarding and needs a licence in some countries; until a licensed forwarder partner is chosen, live booking stays off and only schedules, rates, tracking and temperatures are live.
+
 ---
 
 ## What the build must provide (contract for Phase 4)

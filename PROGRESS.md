@@ -46,6 +46,7 @@ Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessi
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
 - [ ] Create the Hetzner server: DEPLOYMENT.md Part A (about a week before go-live, 10 min; Oracle sign-up was refused 3× on 5 Dec, Gal already has a Hetzner account). **Due now: Gal notified 6 Dec** (deployment-ready estimated 11–14 Dec); also A3, lower the DNS TTL
 - [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min) once Phase 4 is deployment-ready
+- [ ] Logistics partner accounts: DEPLOYMENT.md Part C (Maersk, Terminal49, WebCargo, then `sudo farmexc-set-keys`). The daily build must notify Gal with the finished step-by-step guide as soon as the Phase 5 connectors are done and the site is live — Gal must never have to ask
 
 ## Phase 1 — Research, domain model, blueprint
 - [x] Asset taxonomy and contract specifications (ARCHITECTURE.md §1)
@@ -114,6 +115,7 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
     - [ ] Air rates/booking connector interface (WebCargo/cargo.one style) with a mock implementation
     - [ ] Container tracking connector (Terminal49-style register-once + webhooks) with a mock implementation
     - [ ] Reefer telemetry ingest (temperature/humidity/O2/CO2 datalog push, Captain Peter-style) → shelf-life clock adjustment and arrival-quality flag
+    - [ ] Finish DEPLOYMENT.md Part C: exact sign-up steps for each account (verified against the live sign-up pages) and `farmexc-set-keys` with tests
     - [ ] Consolidated-load reverse auction (carriers bid per lane and date; simulated carriers in v0) and partner scoring (on-time, temperature breaches, claims)
 - [ ] Rescue feed for buyers, farmer "I have surplus" flow, impact counter; Playwright coverage like other screens
 - [ ] Automatic order-book opening rule per product (participant/volume threshold), with tests
