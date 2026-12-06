@@ -94,7 +94,7 @@ The first time, it prints a **deploy key** and the exact GitHub page to add it o
 - **Updates:** `sudo farmexc-update` (pulls the latest code from GitHub and restarts). Automatic deploys from GitHub can be added later.
 - **Data:** everything lives in `/var/lib/farmexc` (order journal, snapshots, database, certificates). Secrets are in `/etc/farmexc/env` (created on the server, never in GitHub).
 - **Security updates:** installed automatically (unattended-upgrades).
-- **Costs:** stay within Always Free: Ampere A1 up to 2 OCPU / 12 GB in total (one instance, or two of 1 OCPU), 200 GB of boot and block storage in total, 10 TB outbound data a month. Do not add load balancers or other paid services.
+- **Costs:** one Hetzner Cloud server (roughly €5–8 a month, billed from creation; the plan's included traffic is far more than the site needs). Do not add Hetzner load balancers, volumes, backups or other paid extras; Docker, Caddy and Let's Encrypt certificates are free.
 
 ---
 
