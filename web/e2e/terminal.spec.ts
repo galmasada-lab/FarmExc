@@ -226,3 +226,35 @@ test("the price chart streams bars, switches interval and updates on a fill", as
   await expect(canvas).toHaveAttribute("aria-label", /last close 233\.25/);
   expect(await layoutProblems(page)).toEqual([]);
 });
+
+test("seasonal pattern: cited public reference per product, separate from simulated prices", async ({ page }) => {
+  await signedIn(page);
+  const s = page.getByTestId("seasonality");
+  await expect(s.getByTestId("season-label")).toHaveText("Real-world reference · not FarmExc prices");
+  // The frozen clock is in December, so December is described and highlighted.
+  await expect(s.getByTestId("season-sentence")).toHaveText(
+    /^In December, this reference price was typically .* \(median of 10 years, 2015–2024\)/,
+  );
+  const source = s.getByRole("link", { name: "Global price of Wheat" });
+  await expect(source).toHaveAttribute("href", "https://fred.stlouisfed.org/series/PWHEAMTUSDM");
+  await expect(s.getByTestId("season-source")).toContainText("IMF Primary Commodity Prices via FRED");
+  // Screen readers get every month as a table.
+  await expect(s.getByRole("table")).toContainText("June");
+  await expect(s.getByRole("row")).toHaveCount(13);
+
+  // Hovering a month describes it; leaving returns to this month.
+  await s.locator('[data-month="5"]').hover();
+  await expect(s.getByTestId("season-sentence")).toHaveText(/^In June,/);
+  await page.getByRole("heading", { name: "Trade", exact: true }).hover();
+  await expect(s.getByTestId("season-sentence")).toHaveText(/^In December,/);
+
+  // Lean hogs use a proxy series, said so on the page.
+  await page.getByLabel("Product").selectOption("LHG");
+  await expect(s.getByRole("link", { name: "Global price of Swine" })).toBeVisible();
+  await expect(s.getByTestId("season-source")).toContainText("used as a reference for lean hogs");
+
+  // A product without a public series says so instead of inventing a pattern.
+  await page.getByLabel("Product").selectOption("DTE");
+  await expect(s.getByTestId("season-none")).toHaveText(/No free public monthly price series is linked to medjool dates yet/);
+  await expect(s.getByTestId("season-plot")).toHaveCount(0);
+});

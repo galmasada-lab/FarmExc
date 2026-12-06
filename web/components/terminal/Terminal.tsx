@@ -13,6 +13,7 @@ import { DepthLadder } from "./DepthLadder";
 import { OpenOrders } from "./OpenOrders";
 import { OrderTicket } from "./OrderTicket";
 import { PriceChart } from "./PriceChart";
+import { Seasonality } from "./Seasonality";
 import { Tape } from "./Tape";
 import { useAccountData, useMarketData, useStream } from "./useTerminalData";
 
@@ -105,10 +106,14 @@ export function Terminal() {
       <ContractBar list={listed} instrument={live} l1={l1} streamStatus={streamStatus} onSelect={select} />
       <AccountStrip session={session} account={account} />
       <div
-        className="grid gap-4 [grid-template-areas:'chart'_'ticket'_'ladder'_'orders'_'tape'] md:grid-cols-2 md:[grid-template-areas:'chart_chart'_'ladder_ticket'_'orders_orders'_'tape_tape'] xl:grid-cols-[18rem_minmax(0,1fr)_22rem] xl:grid-rows-[auto_auto_1fr] xl:[grid-template-areas:'ladder_chart_ticket'_'ladder_orders_ticket'_'ladder_tape_ticket']"
+        className="grid gap-4 [grid-template-areas:'chart'_'ticket'_'ladder'_'orders'_'tape'_'season'] md:grid-cols-2 md:[grid-template-areas:'chart_chart'_'ladder_ticket'_'orders_orders'_'tape_tape'_'season_season'] xl:grid-cols-[18rem_minmax(0,1fr)_22rem] xl:grid-rows-[auto_auto_auto_1fr] xl:[grid-template-areas:'ladder_chart_ticket'_'ladder_season_ticket'_'ladder_orders_ticket'_'ladder_tape_ticket']"
       >
         <div className="min-w-0 [grid-area:chart]">
           <PriceChart stream={stream} symbol={symbol} tickCents={instrument?.tickCents ?? 1} settlementCents={instrument?.settlementCents} />
+        </div>
+        {/* Real-world reference, after the trading panels on narrow screens. */}
+        <div className="min-w-0 [grid-area:season]">
+          <Seasonality symbol={symbol} month={new Date().getUTCMonth()} />
         </div>
         <div className="[grid-area:ladder] xl:self-start">
           <DepthLadder
