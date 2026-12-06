@@ -61,6 +61,18 @@ US digital truck broker; raised >US$1.1B, valued US$3.8B, shut down Oct 2023 —
 7. Execution & visibility — shipment states linked to escrow; tracking and temperature logs later.
 8. Risk (post-launch) — partner scoring, freight hedging.
 
+## 4. Partner connections — what access really needs (checked 2026-12-06)
+| Connection | Technical | Access |
+|---|---|---|
+| Sailing schedules | DCSA Commercial Schedules open standard (OpenAPI), live with 9 carriers | carrier developer accounts |
+| Ocean rates/booking (Maersk) | REST + OAuth2 client credentials; no per-call fee | needs a Maersk customer code (free customer account in FarmExc's name) |
+| Air rates/booking | WebCargo / cargo.one APIs; Emirates direct API negotiated by email | WebCargo Book free, no airline account or IATA licence needed (vendor claim) |
+| Container tracking | Terminal49 / Shipsgo / SeaRates APIs | self-serve; Terminal49 free developer key (~100 containers) |
+| Reefer temperature | Maersk Captain Peter push API | Basic free; Integrated (API) ~US$75 per container |
+| Auctions, scoring | FarmExc code | none |
+
+The real gates are company accounts (owner opens them) and licensing: booking freight for others for a fee is freight forwarding, licensed in some countries (e.g. US OTI) — start through a licensed forwarder partner. Build all connectors now against specs and mocks; switch on with keys at launch.
+
 All of it runs in simulation mode (ARCHITECTURE.md D1) until licensed partners are in place.
 
 Sources: Alphaliner (via Logistics Management, SupplyChain247, Global Maritime Hub, India Seatrade News); JOC Cold Chain 2026; Drewry (via Seatrade Maritime); Cool Carriers releases; Cargill and ADM ocean transportation pages; IATA; Aevean (via Cargo Newswire); Emirates SkyCargo; Air Cargo Week; Armstrong & Associates; GCCA 2026 Top 25; USDA AMS Grain Transportation Reports; FreightWaves, Sacra, GoFreight (Convoy).
