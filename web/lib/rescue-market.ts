@@ -248,3 +248,100 @@ export function checkStanding(tonnes: string, discountPct: string): { problem?: 
   if (!Number.isFinite(d) || d < 0 || d >= 100) return { problem: "The discount must be between 0 and 99.99%." };
   return { kg: Math.round(t * 1000), discountBps: Math.round(d * 100) };
 }
+
+// Buyer tenders (R3) and in-app alerts (R4).
+
+export type TenderState = "open" | "filled" | "closed";
+export type BidState = "open" | "awarded" | "replaced" | "lost";
+
+export interface Bid {
+  id: string;
+  tenderId: string;
+  lotId: string;
+  lot: FeedItem;
+  kg: number;
+  centsPerT: number;
+  arrivalDays: number;
+  quote: Quote;
+  sellerGrade: string;
+  state: BidState;
+  createdMs: number;
+}
+
+export interface Tender {
+  id: string;
+  destId: string;
+  destName: string;
+  kind: Kind;
+  country: string;
+  product: string;
+  grade?: string;
+  kg: number;
+  remainingKg: number;
+  deliverBy: string;
+  maxCentsPerT: number;
+  state: TenderState;
+  closesMs: number;
+  createdMs: number;
+  bids?: Bid[];
+  simulated: boolean;
+}
+
+export interface TenderInput {
+  destinationId: string;
+  grade?: string;
+  kg: number;
+  deliverBy: string;
+  maxCentsPerT: number;
+  openHours: number;
+}
+
+export interface Alert {
+  id: number;
+  kind: "lot" | "tender" | "bid" | "awarded";
+  ref: string;
+  text: string;
+  createdMs: number;
+  read: boolean;
+}
+
+export const getOpenTenders = (token: string, f?: Fetch) => call<Tender[]>("/api/v1/rescue/tenders", { token }, f);
+export const getMyTenders = (token: string, f?: Fetch) => call<Tender[]>("/api/v1/rescue/my-tenders", { token }, f);
+export const postTender = (token: string, in_: TenderInput, f?: Fetch) =>
+  call<Tender>("/api/v1/rescue/tenders", { token, method: "POST", body: JSON.stringify(in_) }, f);
+export const placeBid = (token: string, tenderId: string, in_: { lotId: string; kg: number; centsPerT: number }, f?: Fetch) =>
+  call<Bid>(`/api/v1/rescue/tenders/${encodeURIComponent(tenderId)}/bids`, { token, method: "POST", body: JSON.stringify(in_) }, f);
+export const awardBid = (token: string, tenderId: string, bidId: string, f?: Fetch) =>
+  call<Deal>(`/api/v1/rescue/tenders/${encodeURIComponent(tenderId)}/bids/${encodeURIComponent(bidId)}/award`, { token, method: "POST" }, f);
+export const closeTender = (token: string, id: string, f?: Fetch) =>
+  call<Tender>(`/api/v1/rescue/tenders/${encodeURIComponent(id)}/close`, { token, method: "POST" }, f);
+export const getAlerts = (token: string, f?: Fetch) => call<Alert[]>("/api/v1/rescue/alerts", { token }, f);
+export const readAlerts = (token: string, upTo = 0, f?: Fetch) =>
+  call<{ read: number }>("/api/v1/rescue/alerts/read", { token, method: "POST", body: JSON.stringify({ upTo }) }, f);
+
+export const TENDER_LABEL: Record<TenderState, string> = { open: "Open", filled: "Filled", closed: "Closed" };
+
+/** US$/kg as typed → cents per tonne, or undefined when it is not a positive price up to $1,000/kg. */
+export function perKgToCentsPerT(s: string): number | undefined {
+  const v = Number(s);
+  if (!s.trim() || !Number.isFinite(v) || v <= 0 || v > 1000) return undefined;
+  return Math.round(v * 100_000);
+}
+
+/** Checks the tender form; today is YYYY-MM-DD. */
+export function checkTender(
+  f: { destinationId: string; grade: string; tonnes: string; deliverBy: string; maxPerKg: string; hours: string },
+  today: string,
+): { problem?: string; input?: TenderInput } {
+  if (!f.destinationId) return { problem: "Choose where the produce goes." };
+  if (f.grade.trim().length > 8) return { problem: "Grade: at most 8 characters." };
+  const t = Number(f.tonnes);
+  const kg = Math.round(t * 1000);
+  if (!f.tonnes.trim() || !Number.isFinite(t) || kg < 100 || kg > 100_000_000) return { problem: "Enter 0.1 to 100,000 tonnes." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.deliverBy) || f.deliverBy <= today) return { problem: "The delivery date must be after today." };
+  const max = perKgToCentsPerT(f.maxPerKg);
+  if (max === undefined) return { problem: "Enter the most you pay per kg, delivered." };
+  const h = Number(f.hours);
+  if (!Number.isInteger(h) || h < 1 || h > 168) return { problem: "Keep the tender open 1 to 168 hours." };
+  return { input: { destinationId: f.destinationId, ...(f.grade.trim() ? { grade: f.grade.trim() } : {}), kg, deliverBy: f.deliverBy, maxCentsPerT: max, openHours: h } };
+}

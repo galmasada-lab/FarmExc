@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 import type { FeedItem, Lot, LotInput, Option, PublicImpact, Valuation } from "../lib/rescue";
-import type { BuyerDestination, Deal, Escrow, InspectionInput, Member, Offer, OfferInput, Score, Shipment, ShipmentState, StandingOrder } from "../lib/rescue-market";
+import type { Alert, Bid, BuyerDestination, Deal, Escrow, InspectionInput, Member, Offer, Tender, TenderInput, OfferInput, Score, Shipment, ShipmentState, StandingOrder } from "../lib/rescue-market";
 
 // Fixed simulated answers for /api/v1/rescue/* (shapes of server/internal/api/rescue.go), built
 // from the Bangladesh potato example so the screens show realistic figures.
@@ -85,6 +85,9 @@ export class RescueMock {
   offers: (Offer & { lotId: string; owner: string })[];
   standing: StandingOrder[];
   shipments: Shipment[];
+  tenders: (Tender & { buyer: string })[] = [];
+  bidsList: (Bid & { seller: string })[] = [];
+  alerts: (Alert & { account: string })[] = [];
   members: Member[] = [{ id: "m-1", name: "Rahim Uddin", village: "Shibganj", active: true, createdMs: 1 }];
   /** When set, a lot's options include the buyer's standing order (sell it at once). */
   standingOption = false;
@@ -119,6 +122,32 @@ export class RescueMock {
       },
     ];
     this.standing = [];
+    this.tenders = [
+      {
+        id: "tender-1",
+        buyer: BUYER,
+        destId: BUYER_DEST.id,
+        destName: BUYER_DEST.name,
+        kind: "commercial",
+        country: "MY",
+        product: "potato",
+        grade: "A",
+        kg: 30_000,
+        remainingKg: 30_000,
+        deliverBy: "2026-12-31",
+        maxCentsPerT: 30_000,
+        state: "open",
+        closesMs: nowMs + 20 * 3_600_000,
+        createdMs: nowMs - 3_600_000,
+        simulated: true,
+      },
+    ];
+    this.bidsList = [
+      { id: "bid-1", tenderId: "tender-1", seller: "farmer-z", lotId: "lot-3", lot: FEED[1]!, kg: 26_000, centsPerT: 28_500, arrivalDays: 15, quote: QUOTE, sellerGrade: "new", state: "open", createdMs: nowMs },
+    ];
+    this.alerts = [
+      { id: 1, account: BUYER, kind: "lot", ref: "lot-3", text: "New surplus for Simulated importer, Port Klang (Malaysia): 52 t of potato grade A in BD, traceable to the farm.", createdMs: nowMs, read: false },
+    ];
     this.shipments = [
       { ...shipment("shp-arrived", "farmer-z", BUYER, 18_000, 26_000, "arrived", nowMs), tempBreaches: 1 },
       { ...shipment("shp-sea", "farmer-y", BUYER, 40_000, 27_500, "goods_in_transit", nowMs), trace: { farmId: "BD-BOG-0042", plot: [{ latE6: 24_850_000, lonE6: 89_370_000 }], memberId: "m-1" } },
@@ -216,6 +245,112 @@ export class RescueMock {
       };
       this.lots = [lot, ...this.lots];
       return done(ok(route, 201, lot));
+    }
+    if (p === "/api/v1/rescue/alerts") return done(ok(route, 200, this.alerts.filter((a) => a.account === account).map(({ account: _a, ...a }) => a)));
+    if (p === "/api/v1/rescue/alerts/read") {
+      let n = 0;
+      for (const a of this.alerts) {
+        if (a.account === account && !a.read) {
+          a.read = true;
+          n++;
+        }
+      }
+      return done(ok(route, 200, { read: n }));
+    }
+    const view = (t: Tender & { buyer: string }, bids: (Bid & { seller: string })[]) => {
+      const { buyer: _b, ...rest } = t;
+      return { ...rest, bids: bids.map(({ seller: _s, ...b }) => b) };
+    };
+    if (p === "/api/v1/rescue/tenders" && method === "GET")
+      return done(
+        ok(
+          route,
+          200,
+          this.tenders
+            .filter((t) => t.state === "open" && t.buyer !== account)
+            .map((t) => view(t, this.bidsList.filter((b) => b.tenderId === t.id && b.seller === account && b.state !== "replaced"))),
+        ),
+      );
+    if (p === "/api/v1/rescue/my-tenders")
+      return done(
+        ok(
+          route,
+          200,
+          this.tenders
+            .filter((t) => t.buyer === account)
+            .map((t) => view(t, this.bidsList.filter((b) => b.tenderId === t.id && (b.state === "open" || b.state === "awarded")).sort((a, b) => a.centsPerT - b.centsPerT))),
+        ),
+      );
+    if (p === "/api/v1/rescue/tenders" && method === "POST") {
+      const in_ = this.body<TenderInput>(route);
+      if (in_.destinationId !== BUYER_DEST.id || account !== BUYER) return done(err(route, 422, `you do not act for destination "${in_.destinationId}"`));
+      const t = {
+        id: `tender-${this.tenders.length + 1}`,
+        buyer: account,
+        destId: BUYER_DEST.id,
+        destName: BUYER_DEST.name,
+        kind: BUYER_DEST.kind,
+        country: "MY",
+        product: BUYER_DEST.product,
+        grade: in_.grade,
+        kg: in_.kg,
+        remainingKg: in_.kg,
+        deliverBy: in_.deliverBy,
+        maxCentsPerT: in_.maxCentsPerT,
+        state: "open" as const,
+        closesMs: this.nowMs + in_.openHours * 3_600_000,
+        createdMs: this.nowMs,
+        simulated: true,
+      };
+      this.tenders = [t, ...this.tenders];
+      return done(ok(route, 201, view(t, [])));
+    }
+    let tm = p.match(/^\/api\/v1\/rescue\/tenders\/([^/]+)\/(bids|close)$/);
+    if (tm) {
+      const tid = tm[1];
+      const t = this.tenders.find((x) => x.id === tid);
+      if (!t) return done(err(route, 404, "not found"));
+      if (tm[2] === "close") {
+        if (t.buyer !== account) return done(err(route, 404, "not found"));
+        t.state = "closed";
+        return done(ok(route, 200, view(t, [])));
+      }
+      const in_ = this.body<{ lotId: string; kg: number; centsPerT: number }>(route);
+      const lot = this.lots.find((l) => l.id === in_.lotId && l.owner === account);
+      if (!lot) return done(err(route, 404, "not found"));
+      if (in_.centsPerT > t.maxCentsPerT) return done(err(route, 422, "the buyer pays at most"));
+      const prev = this.bidsList.find((b) => b.tenderId === t.id && b.seller === account && b.state === "open");
+      if (prev && in_.centsPerT >= prev.centsPerT) return done(err(route, 422, `a new bid must be lower than your open bid of $${(prev.centsPerT / 100).toFixed(2)}/t`));
+      if (prev) prev.state = "replaced";
+      const b = {
+        id: `bid-${this.bidsList.length + 1}`,
+        tenderId: t.id,
+        seller: account,
+        lotId: lot.id,
+        lot: { ...FEED[1]!, id: lot.id },
+        kg: in_.kg || Math.min(lot.kg, t.remainingKg),
+        centsPerT: in_.centsPerT,
+        arrivalDays: 15,
+        quote: QUOTE,
+        sellerGrade: "new",
+        state: "open" as const,
+        createdMs: this.nowMs,
+      };
+      this.bidsList.push(b);
+      const { seller: _s, ...bv } = b;
+      return done(ok(route, 201, bv));
+    }
+    tm = p.match(/^\/api\/v1\/rescue\/tenders\/([^/]+)\/bids\/([^/]+)\/award$/);
+    if (tm) {
+      const [, tid, bid] = tm;
+      const t = this.tenders.find((x) => x.id === tid && x.buyer === account);
+      const b = this.bidsList.find((x) => x.id === bid && x.tenderId === tid);
+      if (!t || !b) return done(err(route, 404, "not found"));
+      if (b.state !== "open" || t.state !== "open") return done(err(route, 409, "the bid is " + b.state));
+      b.state = "awarded";
+      t.remainingKg -= b.kg;
+      if (t.remainingKg < 100) t.state = "filled";
+      return done(ok(route, 201, this.book(t.id, b.lotId, b.seller, account, b.kg, b.centsPerT, "Simulated carrier")));
     }
     if (p === "/api/v1/rescue/members" || p.startsWith("/api/v1/rescue/members/")) {
       if (account !== COOP) return done(err(route, 403, "only cooperative accounts keep a member list; choose Cooperative in your participant profile"));

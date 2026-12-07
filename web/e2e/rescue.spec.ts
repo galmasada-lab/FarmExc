@@ -252,3 +252,67 @@ test("cooperative reports a traceable lot for a member", async ({ page }) => {
   await card.getByTestId("standing-option").getByRole("button", { name: "Sell now" }).click();
   await expect(page.getByTestId("shipment-trace")).toHaveText("Traceability: farm BD-BOG-0042 · plot polygon of 3 points · co-op member m-1");
 });
+
+// R3 + R4: the buyer is alerted, posts a tender and awards the lowest bid.
+test("buyer reads alerts, posts a tender and awards a bid", async ({ page }) => {
+  await mockApi(page, { signedIn: "buyer-b" });
+  await open(page, "/rescue/", 1280);
+  const alerts = page.getByTestId("rescue-alerts");
+  await expect(alerts).toContainText("1 new");
+  await expect(alerts.getByTestId("alert")).toContainText("traceable to the farm");
+  await alerts.getByRole("button", { name: "Mark all read" }).click();
+  await expect(alerts).not.toContainText("new");
+
+  const tenders = page.getByTestId("buyer-tenders");
+  const mine = tenders.getByTestId("my-tender");
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("tender-1 · 30 t of 30 t potato, grade A+");
+  await expect(mine.getByTestId("tender-bid")).toContainText("$0.285/kg · 26 t Diamant grade A");
+  await expect(mine.getByTestId("tender-bid")).toContainText("seller new seller · traceable");
+
+  await tenders.getByRole("button", { name: "Post tender" }).click();
+  await expect(tenders.getByRole("alert")).toContainText("tonnes");
+  await tenders.getByLabel("Tonnes").fill("10");
+  await tenders.getByLabel("Max US$/kg").fill("0.25");
+  await tenders.getByLabel("Deliver by").fill("2026-12-30");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/v1/rescue/tenders") && r.method() === "POST");
+  await tenders.getByRole("button", { name: "Post tender" }).click();
+  expect((await sent).postDataJSON()).toEqual({ destinationId: "my", kg: 10000, deliverBy: "2026-12-30", maxCentsPerT: 25000, openHours: 24 });
+  await expect(tenders.getByRole("status")).toContainText("Tender tender-2 is open");
+  await expect(mine).toHaveCount(2);
+
+  const first = mine.filter({ hasText: "tender-1" });
+  await first.getByRole("button", { name: "Award" }).click();
+  await expect(tenders.getByRole("status")).toContainText("Awarded: 26 t at $0.285/kg");
+  await expect(first).toContainText("4,000 kg of 30 t");
+  await expect(first.getByTestId("tender-bid")).toContainText("Awarded");
+  await expect(page.getByTestId("shipment")).toHaveCount(3);
+  await mine.filter({ hasText: "tender-2" }).getByRole("button", { name: "Close" }).click();
+  await expect(mine.filter({ hasText: "tender-2" })).toContainText("Closed");
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test("farmer bids a lot into a buyer's tender", async ({ page }) => {
+  const ex = await mockApi(page, { signedIn: "farmer-a" });
+  rescueOf.get(ex)!.seedLot("farmer-a");
+  await open(page, "/rescue/", 1280);
+  const t = page.getByTestId("open-tender");
+  await expect(t).toHaveCount(1);
+  await expect(t).toContainText("potato · grade A or better · 30 t");
+  await expect(t).toContainText("Simulated importer, Port Klang (Malaysia) · by 2026-12-31 · up to $0.300/kg · closes in 20 h");
+  await t.getByLabel("US$/kg delivered").fill("0.31");
+  await t.getByRole("button", { name: "Bid" }).click();
+  await expect(t.getByRole("alert")).toContainText("at most $0.300/kg");
+  await t.getByLabel("Tonnes").fill("20");
+  await t.getByLabel("US$/kg delivered").fill("0.28");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/tenders/tender-1/bids"));
+  await t.getByRole("button", { name: "Bid" }).click();
+  expect((await sent).postDataJSON()).toEqual({ lotId: "lot-50", kg: 20000, centsPerT: 28000 });
+  await expect(page.getByTestId("open-tenders").getByRole("status")).toContainText("Bid bid-2: 20 t at $0.280/kg");
+  await expect(t).toContainText("Your bid: $0.280/kg");
+  await t.getByLabel("US$/kg delivered").fill("0.29");
+  await t.getByRole("button", { name: "Bid" }).click();
+  await expect(t.getByRole("alert")).toContainText("must be lower");
+  expect(await axeViolations(page)).toEqual([]);
+});

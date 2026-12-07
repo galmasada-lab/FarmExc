@@ -251,6 +251,38 @@ func TestRescueMarketEndpoints(t *testing.T) {
 	if r := e.call("GET", "/api/v1/rescue/my-destinations", farmer, nil); r.Status != 200 || string(r.Data) != "[]" {
 		t.Fatalf("farmer destinations: %d %s", r.Status, r.Data)
 	}
+	// Tenders, bids and alerts through the API (R3, R4).
+	if r := e.call("GET", "/api/v1/rescue/alerts", buyer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"kind":"lot"`) {
+		t.Fatalf("buyer alerts: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/alerts/read", buyer, map[string]any{"upTo": 0}); r.Status != 200 || !strings.Contains(string(r.Data), `"read":`) {
+		t.Fatalf("read alerts: %d %s", r.Status, r.Data)
+	}
+	tender := map[string]any{"destinationId": imp.ID, "kg": 5000, "deliverBy": "2026-12-31", "maxCentsPerT": 40000, "openHours": 24}
+	if r := e.call("POST", "/api/v1/rescue/tenders", farmer, tender); r.Status != 422 {
+		t.Fatalf("tender for someone else's destination: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/tenders", ops, tender); r.Status != 403 {
+		t.Fatalf("operator tender: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/tenders", buyer, tender); r.Status != 201 || !strings.Contains(string(r.Data), `"tender-1"`) {
+		t.Fatalf("tender: %d %s", r.Status, r.Error)
+	}
+	if r := e.call("GET", "/api/v1/rescue/tenders", other, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"tender-1"`) || strings.Contains(string(r.Data), "buyer-my") {
+		t.Fatalf("open tenders: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/tenders/tender-1/bids", other, map[string]any{"lotId": "lot-1", "centsPerT": 30000}); r.Status != 404 {
+		t.Fatalf("bid with another's lot: %d", r.Status)
+	}
+	if r := e.call("GET", "/api/v1/rescue/my-tenders", buyer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"tender-1"`) {
+		t.Fatalf("my tenders: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/tenders/tender-1/bids/bid-9/award", buyer, nil); r.Status != 404 {
+		t.Fatalf("award unknown bid: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/tenders/tender-1/close", buyer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"closed"`) {
+		t.Fatalf("close: %d %s", r.Status, r.Data)
+	}
 	// Standing orders through the API.
 	if r := e.call("POST", "/api/v1/rescue/standing-orders", buyer, map[string]any{"destinationId": imp.ID, "kg": 5000, "discountBps": 300}); r.Status != 201 {
 		t.Fatalf("standing: %d %s", r.Status, r.Error)

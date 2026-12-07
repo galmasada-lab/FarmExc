@@ -10,7 +10,9 @@ import { loadSession } from "@/lib/session";
 import { ApiError } from "@/lib/api";
 import { getMembers, type Member } from "@/lib/rescue-market";
 import { BuyerDesk, Shipments } from "./BuyerDesk";
+import { Alerts } from "./Alerts";
 import { CoopMembers } from "./CoopMembers";
+import { OpenTenders } from "./Tenders";
 import { LotCard } from "./LotCard";
 import { SurplusForm } from "./SurplusForm";
 
@@ -186,6 +188,7 @@ export function Rescue() {
         </p>
       </header>
       <Impact />
+      {session && <Alerts session={session} reloadKey={dealKey + reloadKey} />}
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="surplus-h" className="space-y-5 rounded-xl border border-line bg-surface p-4">
           <h2 id="surplus-h" className="text-lg font-semibold">
@@ -211,6 +214,7 @@ export function Rescue() {
           )}
         </section>
         <div className="space-y-6">
+          {session && <OpenTenders session={session} reloadKey={reloadKey + dealKey} />}
           <Feed />
           <section aria-labelledby="ladder-h" className="rounded-xl border border-line bg-surface p-4">
             <h2 id="ladder-h" className="text-sm font-semibold">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
+import { BuyerTenders } from "./Tenders";
 import { KIND_LABEL, formatDollars, formatKg, formatPerKg } from "@/lib/rescue";
 import {
   ESCROW_LABEL,
@@ -258,6 +259,7 @@ export function BuyerDesk({ session, onDeal }: { session: Session; onDeal: () =>
           </p>
           <OffersForYou session={session} onDeal={onDeal} />
           <Standing session={session} dests={dests} />
+          <BuyerTenders session={session} dests={dests} onDeal={onDeal} />
         </>
       )}
     </section>

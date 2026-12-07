@@ -41,6 +41,14 @@ type Rescue interface {
 	Members(ctx context.Context, coop string) ([]rescue.Member, error)
 	PutMember(ctx context.Context, coop string, in rescue.MemberInput) (rescue.Member, error)
 	RemoveMember(ctx context.Context, coop, id string) (rescue.Member, error)
+	PostTender(ctx context.Context, buyer string, in rescue.TenderInput) (rescue.Tender, error)
+	MyTenders(ctx context.Context, buyer string) ([]rescue.Tender, error)
+	OpenTenders(ctx context.Context, seller string) ([]rescue.Tender, error)
+	PlaceBid(ctx context.Context, seller, tenderID string, in rescue.BidInput) (rescue.Bid, error)
+	Award(ctx context.Context, buyer, tenderID, bidID string) (rescue.Deal, error)
+	CloseTender(ctx context.Context, buyer, id string) (rescue.Tender, error)
+	Alerts(ctx context.Context, account string) ([]rescue.Alert, error)
+	ReadAlerts(ctx context.Context, account string, upTo int64) (int64, error)
 	MyDestinations(ctx context.Context, account string) ([]rescue.Destination, error)
 }
 
@@ -76,6 +84,14 @@ func (s *Server) rescueRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/rescue/standing-orders/{id}/cancel", s.authed(s.rescueCancelStanding))
 	m.HandleFunc("GET /api/v1/rescue/shipments", s.authed(s.rescueShipments))
 	m.HandleFunc("GET /api/v1/rescue/my-score", s.authed(s.rescueMyScore))
+	m.HandleFunc("GET /api/v1/rescue/tenders", s.authed(s.rescueOpenTenders))
+	m.HandleFunc("GET /api/v1/rescue/my-tenders", s.authed(s.rescueMyTenders))
+	m.HandleFunc("POST /api/v1/rescue/tenders", s.authed(s.trader(s.rescuePostTender)))
+	m.HandleFunc("POST /api/v1/rescue/tenders/{id}/bids", s.authed(s.trader(s.rescueBid)))
+	m.HandleFunc("POST /api/v1/rescue/tenders/{id}/bids/{bid}/award", s.authed(s.trader(s.rescueAward)))
+	m.HandleFunc("POST /api/v1/rescue/tenders/{id}/close", s.authed(s.rescueCloseTender))
+	m.HandleFunc("GET /api/v1/rescue/alerts", s.authed(s.rescueAlerts))
+	m.HandleFunc("POST /api/v1/rescue/alerts/read", s.authed(s.rescueReadAlerts))
 	m.HandleFunc("GET /api/v1/rescue/members", s.authed(s.coop(s.rescueMembers)))
 	m.HandleFunc("POST /api/v1/rescue/members", s.authed(s.coop(s.rescuePutMember)))
 	m.HandleFunc("POST /api/v1/rescue/members/{id}/remove", s.authed(s.coop(s.rescueRemoveMember)))
@@ -224,6 +240,57 @@ func (s *Server) rescuePutMember(w http.ResponseWriter, r *http.Request, c auth.
 
 func (s *Server) rescueRemoveMember(w http.ResponseWriter, r *http.Request, c auth.Claims) {
 	rescueDo(s, w, http.StatusOK, func() (rescue.Member, error) { return s.Rescue.RemoveMember(r.Context(), c.Sub, r.PathValue("id")) })
+}
+
+func (s *Server) rescueOpenTenders(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Tender, error) { return s.Rescue.OpenTenders(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueMyTenders(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Tender, error) { return s.Rescue.MyTenders(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescuePostTender(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.TenderInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Tender, error) { return s.Rescue.PostTender(r.Context(), c.Sub, in) })
+}
+
+func (s *Server) rescueBid(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.BidInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Bid, error) { return s.Rescue.PlaceBid(r.Context(), c.Sub, r.PathValue("id"), in) })
+}
+
+func (s *Server) rescueAward(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Deal, error) {
+		return s.Rescue.Award(r.Context(), c.Sub, r.PathValue("id"), r.PathValue("bid"))
+	})
+}
+
+func (s *Server) rescueCloseTender(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Tender, error) { return s.Rescue.CloseTender(r.Context(), c.Sub, r.PathValue("id")) })
+}
+
+func (s *Server) rescueAlerts(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Alert, error) { return s.Rescue.Alerts(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueReadAlerts(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in struct {
+		UpTo int64 `json:"upTo"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusOK, func() (map[string]int64, error) {
+		n, err := s.Rescue.ReadAlerts(r.Context(), c.Sub, in.UpTo)
+		return map[string]int64{"read": n}, err
+	})
 }
 
 func (s *Server) rescueMyScore(w http.ResponseWriter, r *http.Request, c auth.Claims) {

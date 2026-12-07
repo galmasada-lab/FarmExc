@@ -111,3 +111,37 @@ CREATE TABLE IF NOT EXISTS rescue_coop_members (
     created_ms bigint  NOT NULL,
     PRIMARY KEY (coop, id)
 );
+
+-- R3: buyer tenders (reverse auction) and sellers' bids. R4: in-app alerts.
+CREATE TABLE IF NOT EXISTS rescue_tenders (
+    seq        bigserial PRIMARY KEY,
+    id         text   NOT NULL UNIQUE,
+    buyer      text   NOT NULL,
+    product    text   NOT NULL,
+    state      text   NOT NULL CHECK (state IN ('open', 'filled', 'closed')),
+    closes_ms  bigint NOT NULL,
+    data       jsonb  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_tenders_buyer ON rescue_tenders (buyer, seq);
+CREATE INDEX IF NOT EXISTS rescue_tenders_open ON rescue_tenders (closes_ms) WHERE state = 'open';
+CREATE TABLE IF NOT EXISTS rescue_tender_bids (
+    seq        bigserial PRIMARY KEY,
+    id         text   NOT NULL UNIQUE,
+    tender_id  text   NOT NULL REFERENCES rescue_tenders (id),
+    seller     text   NOT NULL,
+    lot_id     text   NOT NULL REFERENCES rescue_lots (id),
+    cents_t    bigint NOT NULL CHECK (cents_t > 0),
+    state      text   NOT NULL CHECK (state IN ('open', 'awarded', 'replaced', 'lost')),
+    data       jsonb  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_tender_bids_tender ON rescue_tender_bids (tender_id, seq);
+CREATE TABLE IF NOT EXISTS rescue_alerts (
+    id         bigserial PRIMARY KEY,
+    account    text    NOT NULL,
+    kind       text    NOT NULL,
+    ref        text    NOT NULL,
+    text       text    NOT NULL,
+    created_ms bigint  NOT NULL,
+    read       boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS rescue_alerts_account ON rescue_alerts (account, id);

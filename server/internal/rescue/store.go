@@ -46,6 +46,8 @@ type Service struct {
 	Rates     logistics.RateSource
 	Corridors *logistics.Corridors
 	Now       func() time.Time
+	// Notifier, if set, also sends alerts over an outside channel (R4). Off by default.
+	Notifier Notifier
 }
 
 // NewService returns a service with the default catalogue and v0 rate tables.
@@ -234,6 +236,10 @@ func (s *Service) Submit(ctx context.Context, owner string, in LotInput) (LotVie
 		return LotView{}, err
 	}
 	if err := s.event(ctx, tx, owner, "lot_submitted", id, in); err != nil {
+		return LotView{}, err
+	}
+	l.ID, l.Owner = id, owner
+	if err := s.alertBuyers(ctx, tx, LotView{Lot: l}); err != nil {
 		return LotView{}, err
 	}
 	if err := tx.Commit(); err != nil {
