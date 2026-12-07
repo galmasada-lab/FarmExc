@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ContractDirectory } from "@/components/market/ContractDirectory";
 import { InstrumentsProvider } from "@/components/market/InstrumentsContext";
 import { MarketNotice } from "@/components/market/MarketNotice";
@@ -17,6 +18,15 @@ export default function MarketsPage() {
           <p className="mt-3 text-muted">
             Every product with its contract specification, and each listed spot and futures contract. All contracts are
             in US dollars; prices are simulated.
+          </p>
+          <p className="mt-2 text-sm">
+            <Link href="/markets/settlement/" className="underline">
+              Daily settlement prices
+            </Link>{" "}
+            ·{" "}
+            <Link href="/markets/stocks/" className="underline">
+              Warehouse stock report
+            </Link>
           </p>
         </div>
         <MarketNotice />

@@ -6,6 +6,7 @@ import { formatCents, formatPrice } from "@/lib/money";
 import { DELIVERY_STEPS, STATE_LABEL, heldInEscrow, isActive, nextStep, roleOf, sortEscrows, stepIndex } from "@/lib/portfolio";
 import type { Loadable } from "@/components/terminal/useTerminalData";
 import { DeliveryActions } from "./DeliveryActions";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 
 function utc(ts: string): string {
   const d = new Date(ts);
@@ -41,6 +42,7 @@ export function Deliveries({
   receipts,
   nowMs,
   token,
+  verified = {},
   onChanged,
 }: {
   account: string;
@@ -48,6 +50,7 @@ export function Deliveries({
   receipts: Loadable<Receipt[]>;
   nowMs: number;
   token: string;
+  verified?: Record<string, string>;
   onChanged: () => void;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
@@ -131,6 +134,11 @@ export function Deliveries({
                       onChanged();
                     }}
                   />
+                  <p className="mt-2 text-xs text-muted" data-testid="delivery-counterparty">
+                    {role === "buyer" ? "Seller" : "Buyer"}{" "}
+                    <span className="font-mono text-fg">{role === "buyer" ? e.seller : e.buyer}</span>
+                    <VerifiedBadge type={verified[role === "buyer" ? e.seller : e.buyer]} />
+                  </p>
                   <p className="mt-1 text-xs text-muted">
                     Delivery {e.id} · deadline {utc(e.deadline)}
                     {e.receiptId ? ` · receipt #${e.receiptId}` : ""}

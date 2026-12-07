@@ -563,3 +563,21 @@ test("fees and data choices on the real server: the fee page shows what the ledg
   await page.reload();
   await expect(page.getByTestId("data-choices").getByRole("checkbox", { name: /Show buyers who is selling/ })).toBeChecked();
 });
+
+test("settlement prices and the stock report on the real server (G4, G5): no error, no account names", async ({ page, request }) => {
+  const st = await request.get("/api/v1/settlements");
+  expect(st.status()).toBe(200);
+  expect((await st.json()).data.methodology).toMatch(/simulated/i);
+  expect((await request.get("/api/v1/settlements?date=yesterday")).status()).toBe(422);
+  const rep = await request.get("/api/v1/reports/stocks");
+  expect(rep.status()).toBe(200);
+  expect(JSON.stringify(await rep.json())).not.toContain(`e2e-`);
+
+  await open(page, "/markets/settlement/", 1280);
+  await expect(page.getByTestId("settlement-unavailable")).toHaveCount(0);
+  await expect(page.getByTestId("settlement-methodology")).toBeVisible();
+  await open(page, "/markets/stocks/", 1280);
+  await expect(page.getByTestId("stocks-unavailable")).toHaveCount(0);
+  await expect(page.getByTestId("stocks-week")).toContainText(/^Week \d{4}-W\d{2}/);
+  expect(await axeViolations(page)).toEqual([]);
+});

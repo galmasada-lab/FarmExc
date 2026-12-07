@@ -3,19 +3,18 @@
 Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first unchecked task.
 
 <!-- brief:start -->
-**Overall completion:** about 83% — Phases 1–4 done (70%); Phase 5 (No Harvest Wasted) roughly half built
+**Overall completion:** about 98% — Phases 1–5 built and verified (7 Dec); only owner steps remain (a server, then go-live)
 
 **Built and verified since yesterday:**
-- Phase 4 finished: one-command deployment package (Oracle Always Free or the existing Hetzner server, arm64 and amd64), rehearsed end to end on the real stack
-- Real sign-in with passwords (Argon2id, lockout), rate limits, strict browser security policy on every page
-- Simulated market maker keeps every order book busy, with seasonal volatility and operator controls
-- Operator contract wizard lists new futures months; the whole user journey is tested in one browser on the real exchange
-- Launch waitlist at /join/ (farmers free for year one), Your data page with two opt-in choices, public Fees page
+- No Harvest Wasted (Phase 5) complete in simulation: lot intake, rescue ranking, offers, auctions, shipments, logistics partners on mocks, tenders, alerts, cooperatives, traceability, inspection-gated escrow, counterparty grades
+- Liquidity dashboard and the automatic order-book opening rule (books show "building" or "live")
+- Daily settlement prices with methodology and CSV, weekly warehouse stock report, "Verified (simulated)" badge
+- Final check of Phases 1–5: all server, website and live end-to-end tests pass, the Bangladesh potatoes acceptance test passes, the go-live rehearsal passes in CI
 
 **Health:** all tests passing (server, website, live end-to-end, deployment rehearsal); nothing deployed yet (no server)\
-**Next 24 hours:** Phase 5 items (rescue engine persistence, logistics, navigation) in the Phase 5 thread and the daily build\
-**Owner action:** a server: Oracle Always Free (account pending) or the existing Hetzner server (DEPLOYMENT.md Part A), and lower the GoDaddy DNS TTL (A3)\
-**Estimated finish:** deployment-ready now (go-live under 15 minutes once a server exists) · rescue engine (Phase 5) and build complete late Dec
+**Next 24 hours:** nothing blocking; small follow-ups only (translatable farmer screens, more importers and dates data from outreach)\
+**Owner action:** a server: Oracle Always Free (account pending, ticket 261207-000950) or the existing Hetzner server (DEPLOYMENT.md Part A), and lower the GoDaddy DNS TTL (A3)\
+**Estimated finish:** deployment-ready now (go-live under 15 minutes once a server exists)
 <!-- brief:end -->
 
 ## Milestone estimate (re-estimate every run)
@@ -54,7 +53,7 @@ Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessi
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
-- [ ] Create the Hetzner server: DEPLOYMENT.md Part A (about a week before go-live, 10 min; Oracle sign-up was refused 3× on 5 Dec, Gal already has a Hetzner account). **Due now: Gal notified 6 Dec; next reminder 9 Dec if still open** (deployment-ready estimated 11–14 Dec); also A3, lower the DNS TTL
+- [ ] Server: DEPLOYMENT.md Part A. Gal decided 7 Dec: Oracle Cloud Always Free (A-0) if his account is approved (Oracle ticket 261207-000950, pending); if Oracle refuses, share his existing Hetzner server (€0); no new paid server. Also A3, lower the DNS TTL. Everything else for go-live is ready (Phases 1–5 verified 7 Dec)
 - [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min) once Phase 4 is deployment-ready
 - [ ] Logistics partner accounts: DEPLOYMENT.md Part C (guide ready 7 Dec 2026: C1 Maersk developer account, C2 ask Maersk for spot-offer access, C4 `farmexc-set-keys`). The daily build must notify Gal with the finished step-by-step guide as soon as the Phase 5 connectors are done and the site is live — Gal must never have to ask
 
@@ -139,7 +138,8 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
     - [x] Consolidated-load reverse auction (carriers bid per lane and date; simulated carriers in v0) and partner scoring (on-time, temperature breaches, claims)
 - [x] Rescue feed for buyers (no farmer or exact location), farmer "I have surplus" flow, impact counter; Playwright coverage like other screens (layout, axe, 6 baselines + a flow test with its own baseline)
 - [x] Add "No Harvest Wasted" to the main navigation (header, mobile menu and footer via `lib/nav.ts`; all baselines regenerated once, after the Phase 1–4 screens settled)
-- [ ] Right after go-live, first in Phase 5: `BACKLOG.md` G3–G5 (verified badge, settlement prices and CSV, warehouse stock report); build G6 (liquidity dashboard) together with the automatic order-book opening rule below
+- [x] Right after go-live, first in Phase 5: `BACKLOG.md` G3–G5 (verified badge, settlement prices and CSV, warehouse stock report); build G6 (liquidity dashboard) together with the automatic order-book opening rule below
+  - [x] G3–G5 (Phase 5 thread, 7 Dec, built before go-live while waiting on the server): `server/internal/reports`. G4 public `/markets/settlement/` + `GET /api/v1/settlements?date=` (equal to the daily close, test), methodology, CSV built from the same cells as the table (unit + e2e test); G5 public `/markets/stocks/` + `GET /api/v1/reports/stocks` (receipts outstanding by product, grade, location; no account or owner in the output, test); G3 "Verified (simulated) · <type>" badge for approved profiles on the portfolio and the delivery counterparty (`GET /api/v1/participants/verified`, signed in, at most 100 accounts)
   - [x] G6 backend (Phase 5 thread, 7 Dec): per-product active counterparties, deals and contracts per week, market-maker share, fill rate, median spread, median time to match (`GET /api/v1/admin/liquidity`)
   - [x] G6 operator-desk panel (`components/admin/Liquidity.tsx`): figures per product, what a building book still needs, run the rule now, override with a reason
   - [x] Building/live badge on the contract directory (`/markets/`), from `GET /api/v1/markets/status`; shown from launch (coordinator call 7 Dec while Gal was away, matches D11; easy to switch off)
@@ -159,6 +159,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-07 (Phase 5 thread): BACKLOG G3–G5 built ahead of go-live: daily settlement prices with methodology and CSV, weekly warehouse stock report (aggregates only), verified-participant badge (simulated wording only). Server `internal/reports` + `api/reports.go`; web `/markets/settlement/`, `/markets/stocks/`, `VerifiedBadge`; links from `/markets/`; Go, vitest and Playwright tests, 4 new page baselines per page and markets/portfolio baselines regenerated.
 - 2026-12-07 (Phase 5 thread): BACKLOG R1–R6 for No Harvest Wasted, simulation only (no payment provider, no outside messages). Server: `rescue/escrow.go` (R5), `score.go` (R6), `trace.go` (R1, R2), `tender.go` (R3), `alerts.go` (R4); KYC type `cooperative`; new endpoints for inspection, disputes, score, members, tenders, bids, awards and alerts. Screens on `/rescue/`: inspection form with the agreed spec, escrow state on shipments, counterparty grade, traceability fields, co-op member panel, buyer tenders with bids and award, sellers' bid form, alerts; operator "Rescue disputes" panel. Playwright: flows for each, baselines regenerated.
 - 2026-12-07 (Phase 5 thread): Offers and shipments screens. Farmer: "Sell fast" panel on an open lot (standing-order buyers with Sell now, offer to the best buyers or clock auction with tonnes and minutes, the lot's offers with time left). Buyer: desk listing offers for the buyers the account acts for (Accept; a lost race shows the server's answer), standing orders (place with tonnes and discount, cancel), and "Your shipments" for both sides with temperature-breach flag and the buyer's inspection note. New `GET /api/v1/rescue/my-destinations`. Playwright: sell-fast and buyer flow tests, buyer desk at all widths, new `rescue-buyer-1280` baseline. "No Harvest Wasted" (/rescue/) added to the main navigation after Portfolio; every screen baseline regenerated in this one change (208 Playwright tests pass).
 - 2026-12-07 (8, project thread): Go-live items G1 and G2; Phase 4 complete. G1: `/data/` page in plain language (your data is yours; only aggregated, anonymised data is ever shared or sold; two choices, both off until turned on; choices kept with dates; contact details never sold; no documents in simulation), linked from a new Policies column in the footer and from onboarding; `internal/consent` with `data_consents` and append-only `consent_events` (same choice twice adds no history; first saves serialised), `GET/PUT /api/v1/profile/consent` (separate from the profile so a consent change does not send the profile back for review — a deliberate change from BACKLOG's `/api/v1/profile`), `consent.Allowed` for any future path that would pass personal data on; a test fails if the public rescue feed ever gains a seller, account, name or contact field. Portfolio gains Your data choices (saved on each click, put back if the server refuses). G2: `GET /api/v1/fees` from the same `FeeSchedule` value the ledger and risk engine are given in `main.go`; `/fees/` reads it live (membership free, farmers free for the first year, taker $1.50 and maker $0.50 a contract, order changes free) and says so when the exchange is down. Tests: Go (consent defaults/history/append-only, 8×25 random concurrent changes, 12 concurrent first saves → 1 history entry; API codes; binary test: fee page equals the fees the ledger charged on a real trade, choices survive a restart); unit tests incl. integer-money check on fees; Playwright 198 mocked + 13 live, all passing (live: fee page equals the real fills' fees; a choice saved on the real server survives a reload). Found and fixed by the screen checks: two links overlapping on the fees page at phone width; the choice box waited for the server before ticking. Baselines: 12 new (`/data/`, `/fees/`), 79 updated on purpose (the footer's new Policies column on every full page, plus the portfolio panel), sampled by eye.

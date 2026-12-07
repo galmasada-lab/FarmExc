@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getEscrows, getReceipts, type Escrow, type Receipt, type Session } from "@/lib/api";
 import { loadSession } from "@/lib/session";
 import { useInstruments } from "@/lib/useInstruments";
@@ -11,6 +11,7 @@ import { Deliveries } from "./Deliveries";
 import { MarginHealth } from "./MarginHealth";
 import { DataChoices } from "./DataChoices";
 import { ParticipantProfile } from "./ParticipantProfile";
+import { VerifiedBadge, useVerified } from "@/components/VerifiedBadge";
 import { Positions } from "./Positions";
 import { TradeHistory } from "./TradeHistory";
 
@@ -81,6 +82,12 @@ export function Portfolio() {
     void refresh();
   }, [reload, refresh]);
   const a = account.status === "loading" ? undefined : account.value;
+  const escrowList = escrows.status === "loading" ? undefined : escrows.value;
+  const people = useMemo(
+    () => (session ? [session.account, ...(escrowList ?? []).flatMap((e) => [e.buyer, e.seller])] : []),
+    [session, escrowList],
+  );
+  const verified = useVerified(session?.token, people);
 
   return (
     <div className="mx-auto max-w-page space-y-4 px-4 py-6" aria-busy={!checked || (session !== null && account.status === "loading")}>
@@ -89,7 +96,8 @@ export function Portfolio() {
         <p className="text-xs text-muted">
           {session ? (
             <>
-              Paper account <span className="font-mono font-semibold text-fg">{session.account}</span> · simulated money in USD
+              Paper account <span className="font-mono font-semibold text-fg">{session.account}</span>
+              <VerifiedBadge type={verified[session.account]} /> · simulated money in USD
             </>
           ) : (
             "Simulated exchange · paper money"
@@ -139,6 +147,7 @@ export function Portfolio() {
                   receipts={receipts}
                   nowMs={now}
                   token={session.token}
+                  verified={verified}
                   onChanged={afterDelivery}
                 />
               </div>

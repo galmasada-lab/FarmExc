@@ -48,6 +48,8 @@ type Server struct {
 	Fills FillHistory
 	// Profiles, if set, serves participant profiles and the identity review queue.
 	Profiles Profiles
+	// Reports, if set, serves settlement prices, the stock report and the verified badge lookup.
+	Reports Reports
 	// Waitlist, if set, serves the public launch waitlist form and its operator list.
 	Waitlist Waitlist
 	// Consents, if set, serves each account's data choices (opt-in, off by default).
@@ -161,6 +163,7 @@ func (s *Server) Handler() http.Handler {
 	s.waitlistRoutes(m)
 	s.dataRoutes(m)
 	s.liquidityRoutes(m)
+	s.reportsRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
