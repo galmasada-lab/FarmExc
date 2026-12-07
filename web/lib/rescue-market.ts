@@ -13,6 +13,7 @@ export interface OfferBuyer {
   kind: Kind;
   priceCentsPerT: number;
   netCentsPerT: number;
+  grade?: string;
 }
 
 export interface Offer {
@@ -42,6 +43,36 @@ export interface ShipmentEvent {
   note?: string;
 }
 
+export type EscrowState = "held" | "released" | "disputed" | "refunded";
+
+export interface InspectionInput {
+  grade: string;
+  defectBps: number;
+  note?: string;
+  reportSha256?: string;
+}
+
+export interface Escrow {
+  state: EscrowState;
+  amountCents: number;
+  spec: { grade?: string; maxDefectBps: number };
+  inspection?: InspectionInput & { passed: boolean; reason?: string; tsMs: number };
+  resolution?: string;
+  simulated: boolean;
+}
+
+export interface Score {
+  account: string;
+  deals: number;
+  onTimeBps: number;
+  inspectionPassBps: number;
+  promptInspectionBps: number;
+  upheldDisputeBps: number;
+  scoreBps: number;
+  grade: string;
+  simulated: boolean;
+}
+
 export type ShipmentState = "booked" | "goods_in_transit" | "arrived" | "inspected" | "cancelled";
 
 export interface Shipment {
@@ -58,6 +89,7 @@ export interface Shipment {
   events: ShipmentEvent[];
   quote: Quote;
   tempBreaches: number;
+  escrow: Escrow;
   simulated: boolean;
 }
 
@@ -107,8 +139,48 @@ export const placeStanding = (token: string, destinationId: string, kg: number, 
 export const cancelStanding = (token: string, id: string, f?: Fetch) =>
   call<StandingOrder>(`/api/v1/rescue/standing-orders/${encodeURIComponent(id)}/cancel`, { token, method: "POST" }, f);
 export const getShipments = (token: string, f?: Fetch) => call<Shipment[]>("/api/v1/rescue/shipments", { token }, f);
-export const inspectShipment = (token: string, id: string, note: string, f?: Fetch) =>
-  call<Shipment>(`/api/v1/rescue/shipments/${encodeURIComponent(id)}/inspect`, { token, method: "POST", body: JSON.stringify({ note }) }, f);
+export const inspectShipment = (token: string, id: string, in_: InspectionInput, f?: Fetch) =>
+  call<Shipment>(`/api/v1/rescue/shipments/${encodeURIComponent(id)}/inspect`, { token, method: "POST", body: JSON.stringify(in_) }, f);
+export const getMyScore = (token: string, f?: Fetch) => call<Score>("/api/v1/rescue/my-score", { token }, f);
+export const getDisputes = (token: string, f?: Fetch) => call<Shipment[]>("/api/v1/admin/rescue/disputes", { token }, f);
+export const resolveDispute = (token: string, id: string, release: boolean, note: string, f?: Fetch) =>
+  call<Shipment>(`/api/v1/admin/rescue/shipments/${encodeURIComponent(id)}/resolve`, { token, method: "POST", body: JSON.stringify({ release, note }) }, f);
+
+export const ESCROW_LABEL: Record<EscrowState, string> = {
+  held: "Payment held until inspection",
+  released: "Paid to the farmer",
+  disputed: "Disputed: FarmExc is reviewing",
+  refunded: "Refunded to the buyer",
+};
+
+/** Basis points as a percent: 500 → "5%", 501 → "5.01%". */
+export function bpsPct(bps: number): string {
+  return `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+}
+
+/** The buyer's inspection form: grade required, defects as a percent (2 decimals → basis points). */
+export function checkInspection(grade: string, defectsPct: string, note: string): { problem?: string; input?: InspectionInput } {
+  const g = grade.trim();
+  if (!/^[\p{L}\p{N} +-]{1,20}$/u.test(g)) return { problem: "Enter the grade you found (letters, digits, spaces, + or -)." };
+  const d = defectsPct.trim() === "" ? 0 : Number(defectsPct);
+  if (!Number.isFinite(d) || d < 0 || d > 100) return { problem: "Defects must be between 0 and 100%." };
+  const n = note.trim();
+  return { input: { grade: g, defectBps: Math.round(d * 100), ...(n ? { note: n } : {}) } };
+}
+
+/** Same rule as the server (rescue/escrow.go): single letters rank A best; other grades must match. */
+export function gradeMeets(got: string, want?: string): boolean {
+  if (!want) return true;
+  const g = got.trim().toUpperCase();
+  const w = want.trim().toUpperCase();
+  if (/^[A-Z]$/.test(g) && /^[A-Z]$/.test(w)) return g <= w;
+  return g === w;
+}
+
+/** A readable grade: "new" for accounts with fewer than 3 finished deals. */
+export function gradeText(g?: string): string {
+  return !g ? "" : g === "new" ? "new buyer" : `grade ${g}`;
+}
 
 export const SHIPMENT_LABEL: Record<ShipmentState, string> = {
   booked: "Booked",

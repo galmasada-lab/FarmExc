@@ -93,3 +93,8 @@ CREATE TABLE IF NOT EXISTS rescue_shipments (
 );
 CREATE INDEX IF NOT EXISTS rescue_shipments_farmer ON rescue_shipments (farmer, seq);
 CREATE INDEX IF NOT EXISTS rescue_shipments_buyer ON rescue_shipments (buyer, seq);
+
+-- R5: inspection-gated simulated escrow on every rescue deal.
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS escrow jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS escrow_state text NOT NULL DEFAULT 'held';
+CREATE INDEX IF NOT EXISTS rescue_shipments_escrow ON rescue_shipments (escrow_state, seq);

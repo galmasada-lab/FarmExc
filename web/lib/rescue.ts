@@ -97,6 +97,8 @@ export interface Option {
   documents?: string[];
   flags?: string[];
   fallback?: boolean;
+  /** The buyer's counterparty grade: A–D, or "new" below 3 finished deals (FarmExc buyers only). */
+  buyerGrade?: string;
 }
 
 export interface Rejection {

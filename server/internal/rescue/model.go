@@ -44,8 +44,10 @@ type Destination struct {
 	FeeBps int64 `json:"feeBps"`
 	// Account is the FarmExc participant account that acts for this buyer: it alone may accept
 	// offers made to this destination or place standing orders for it. Empty: not on FarmExc yet.
-	Account   string `json:"account,omitempty"`
-	Simulated bool   `json:"simulated"`
+	Account string `json:"account,omitempty"`
+	// BuyerGrade is the account's counterparty grade (R6), set when the market is priced; never stored.
+	BuyerGrade string `json:"buyerGrade,omitempty"`
+	Simulated  bool   `json:"simulated"`
 }
 
 // Env is everything the engine reads besides lots and destinations.

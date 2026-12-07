@@ -264,7 +264,8 @@ func TestStandingOrdersAndShipments(t *testing.T) {
 		t.Fatal("cancel twice")
 	}
 
-	// Shipment: the operator records carrier milestones, the buyer alone the inspection.
+	// Shipment: the operator records carrier milestones, the buyer alone the inspection, which
+	// releases the simulated escrow on a pass.
 	id := d.Shipment.ID
 	if sh, _ := s.Shipments(ctx, "farmer-a"); len(sh) != 1 || sh[0].ID != id {
 		t.Fatalf("farmer shipments %+v", sh)
@@ -272,31 +273,124 @@ func TestStandingOrdersAndShipments(t *testing.T) {
 	if sh, _ := s.Shipments(ctx, "buyer-my"); len(sh) != 0 {
 		t.Fatal("not a party")
 	}
-	if _, err := s.AdvanceShipment(ctx, "buyer-crisps", id, logistics.GoodsInTransit, ""); !errors.Is(err, ErrInvalid) {
-		t.Fatal("buyer moved a carrier milestone")
+	esc := d.Shipment.Escrow
+	if esc.State != EscrowHeld || esc.AmountCents != amountCents(d.Kg, d.PriceCentsPerT) || esc.Spec.MaxDefectBps != DefaultMaxDefectBps || esc.Spec.Grade == "" || !esc.Simulated {
+		t.Fatalf("escrow at sale %+v", esc)
 	}
-	if _, err := s.AdvanceShipment(ctx, "farmer-a", id, logistics.Inspected, ""); !errors.Is(err, ErrNotFound) {
+	pass := InspectionInput{Grade: esc.Spec.Grade, DefectBps: 200, Note: "quality ok"}
+	if _, err := s.Inspect(ctx, "buyer-crisps", id, pass); !errors.Is(err, ErrState) {
+		t.Fatal("inspected before arrival")
+	}
+	if _, err := s.Inspect(ctx, "farmer-a", id, pass); !errors.Is(err, ErrNotFound) {
 		t.Fatal("farmer inspected")
 	}
-	if _, err := s.AdvanceShipment(ctx, "", id, logistics.Inspected, ""); !errors.Is(err, ErrInvalid) {
+	if _, err := s.AdvanceShipment(ctx, "ops", id, logistics.Inspected, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatal("operator inspected")
 	}
-	if _, err := s.AdvanceShipment(ctx, "", id, logistics.Arrived, ""); !errors.Is(err, ErrState) {
+	if _, err := s.AdvanceShipment(ctx, "ops", id, logistics.Arrived, ""); !errors.Is(err, ErrState) {
 		t.Fatal("skipped a state")
 	}
 	for _, to := range []string{logistics.GoodsInTransit, logistics.Arrived} {
-		if _, err := s.AdvanceShipment(ctx, "", id, to, "carrier event"); err != nil {
+		if _, err := s.AdvanceShipment(ctx, "ops", id, to, "carrier event"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	sh, err := s.AdvanceShipment(ctx, "buyer-crisps", id, logistics.Inspected, "quality ok")
-	if err != nil || sh.State != logistics.Inspected || len(sh.Events) != 4 {
+	for _, bad := range []InspectionInput{{Grade: ""}, {Grade: "A", DefectBps: -1}, {Grade: "A", DefectBps: 10_001}, {Grade: "A", ReportSHA256: "abc"}, {Grade: "<A>"}} {
+		if _, err := s.Inspect(ctx, "buyer-crisps", id, bad); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	sh, err := s.Inspect(ctx, "buyer-crisps", id, pass)
+	if err != nil || sh.State != logistics.Inspected || len(sh.Events) != 4 || sh.Escrow.State != EscrowReleased || !sh.Escrow.Inspection.Passed {
 		t.Fatalf("%+v %v", sh, err)
 	}
-	if got, _ := s.Shipments(ctx, "buyer-crisps"); got[0].State != logistics.Inspected {
+	if got, _ := s.Shipments(ctx, "buyer-crisps"); got[0].State != logistics.Inspected || got[0].Escrow.State != EscrowReleased {
 		t.Fatal("state not stored")
+	}
+	if _, err := s.Inspect(ctx, "buyer-crisps", id, pass); !errors.Is(err, ErrState) {
+		t.Fatal("inspected twice")
+	}
+	if _, err := s.Resolve(ctx, "ops", id, true, "no dispute"); !errors.Is(err, ErrState) {
+		t.Fatal("resolved an undisputed escrow")
 	}
 	if _, err := s.AdvanceShipment(ctx, "", "shp-404", logistics.Arrived, ""); !errors.Is(err, ErrNotFound) {
 		t.Fatal("unknown shipment")
+	}
+}
+
+// standingSale sells kg of a fresh crisps-fit lot of farmer to buyer-crisps' standing order.
+func standingSale(t *testing.T, s *Service, farmer, grade string, kg int64) Deal {
+	t.Helper()
+	ctx := context.Background()
+	so, err := s.PlaceStanding(ctx, "buyer-crisps", StandingInput{DestinationID: "sim-bd-crisps", Kg: kg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lot, err := s.Submit(ctx, farmer, bdInput(grade, kg, 8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.SellToStanding(ctx, farmer, lot.ID, SellInput{DestID: "standing:" + so.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func arrive(t *testing.T, s *Service, id string) {
+	t.Helper()
+	for _, to := range []string{logistics.GoodsInTransit, logistics.Arrived} {
+		if _, err := s.AdvanceShipment(context.Background(), "ops", id, to, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestEscrowDisputeAndRefund(t *testing.T) {
+	s, _ := openMarket(t)
+	ctx := context.Background()
+
+	// A failed inspection opens a dispute; the operator settles it with a note.
+	d := standingSale(t, s, "farmer-a", "A", 10000)
+	arrive(t, s, d.Shipment.ID)
+	sh, err := s.Inspect(ctx, "buyer-crisps", d.Shipment.ID, InspectionInput{Grade: "B", DefectBps: 100})
+	if err != nil || sh.Escrow.State != EscrowDisputed || sh.Escrow.Inspection.Passed || sh.Escrow.Inspection.Reason != "grade B is below the agreed grade A" {
+		t.Fatalf("%+v %v", sh.Escrow, err)
+	}
+	if ds, _ := s.Disputes(ctx); len(ds) != 1 || ds[0].ID != d.Shipment.ID {
+		t.Fatalf("disputes %+v", ds)
+	}
+	if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, false, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatal("resolved without a note")
+	}
+	sh, err = s.Resolve(ctx, "ops", d.Shipment.ID, false, "surveyor confirmed grade B")
+	if err != nil || sh.Escrow.State != EscrowRefunded || sh.Escrow.Resolution != "surveyor confirmed grade B" {
+		t.Fatalf("%+v %v", sh.Escrow, err)
+	}
+	if ds, _ := s.Disputes(ctx); len(ds) != 0 {
+		t.Fatal("settled dispute still listed")
+	}
+	if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, true, "again"); !errors.Is(err, ErrState) {
+		t.Fatal("resolved twice")
+	}
+	if _, err := s.Resolve(ctx, "ops", "shp-404", true, "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("unknown shipment")
+	}
+
+	// Too many defects also fails; the operator can still release.
+	d2 := standingSale(t, s, "farmer-b", "A", 8000)
+	arrive(t, s, d2.Shipment.ID)
+	sh, _ = s.Inspect(ctx, "buyer-crisps", d2.Shipment.ID, InspectionInput{Grade: "A", DefectBps: 900})
+	if sh.Escrow.State != EscrowDisputed {
+		t.Fatalf("%+v", sh.Escrow)
+	}
+	if sh, _ = s.Resolve(ctx, "ops", d2.Shipment.ID, true, "defects within the buyer's own sorting loss"); sh.Escrow.State != EscrowReleased {
+		t.Fatalf("%+v", sh.Escrow)
+	}
+
+	// A cancelled shipment refunds its escrow.
+	d3 := standingSale(t, s, "farmer-c", "A", 5000)
+	if sh, err = s.AdvanceShipment(ctx, "ops", d3.Shipment.ID, logistics.Cancelled, "truck unavailable"); err != nil || sh.Escrow.State != EscrowRefunded {
+		t.Fatalf("%+v %v", sh.Escrow, err)
 	}
 }

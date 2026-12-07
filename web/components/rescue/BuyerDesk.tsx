@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
-import { KIND_LABEL, formatKg, formatPerKg } from "@/lib/rescue";
+import { KIND_LABEL, formatDollars, formatKg, formatPerKg } from "@/lib/rescue";
 import {
+  ESCROW_LABEL,
   SHIPMENT_LABEL,
+  bpsPct,
+  checkInspection,
+  getMyScore,
+  gradeMeets,
   acceptOffer,
   cancelStanding,
   checkStanding,
@@ -18,6 +23,7 @@ import {
   timeLeft,
   type BuyerDestination,
   type Offer,
+  type Score,
   type Shipment,
   type StandingOrder,
 } from "@/lib/rescue-market";
@@ -258,16 +264,21 @@ export function BuyerDesk({ session, onDeal }: { session: Session; onDeal: () =>
 }
 
 function InspectForm({ session, s, onDone }: { session: Session; s: Shipment; onDone: () => void }) {
+  const [grade, setGrade] = useState(s.escrow.spec.grade ?? "");
+  const [defects, setDefects] = useState("0");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const id = useId();
+  const ids = { g: useId(), d: useId(), n: useId() };
+  const c = checkInspection(grade, defects, note);
+  const fails = c.input && (!gradeMeets(c.input.grade, s.escrow.spec.grade) || c.input.defectBps > s.escrow.spec.maxDefectBps);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!c.input) return setError(c.problem ?? null);
     setBusy(true);
     setError(null);
     try {
-      await inspectShipment(session.token, s.id, note.trim());
+      await inspectShipment(session.token, s.id, c.input);
       onDone();
     } catch (err) {
       setError(msg(err, "The inspection was not recorded."));
@@ -275,18 +286,36 @@ function InspectForm({ session, s, onDone }: { session: Session; s: Shipment; on
     setBusy(false);
   };
   return (
-    <form onSubmit={submit} noValidate className="mt-2 flex flex-wrap items-end gap-2">
-      <div className="min-w-0 flex-1 basis-48">
-        <label htmlFor={id} className="block text-xs font-medium">
-          Inspection note (optional)
-        </label>
-        <input id={id} className={`${field} mt-1`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+    <form onSubmit={submit} noValidate className="mt-2 space-y-2" data-testid="inspect-form">
+      <p className="text-xs text-muted">
+        Agreed: {s.escrow.spec.grade ? `grade ${s.escrow.spec.grade} or better` : "any grade"}, at most {bpsPct(s.escrow.spec.maxDefectBps)} out of spec. A pass
+        pays the farmer; a fail opens a dispute that FarmExc reviews.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-24">
+          <label htmlFor={ids.g} className="block text-xs font-medium">
+            Grade found
+          </label>
+          <input id={ids.g} className={`${field} mt-1`} value={grade} maxLength={20} onChange={(e) => setGrade(e.target.value)} />
+        </div>
+        <div className="w-28">
+          <label htmlFor={ids.d} className="block text-xs font-medium">
+            Defects %
+          </label>
+          <input id={ids.d} inputMode="decimal" className={`${field} mt-1`} value={defects} onChange={(e) => setDefects(e.target.value)} />
+        </div>
+        <div className="min-w-0 flex-1 basis-40">
+          <label htmlFor={ids.n} className="block text-xs font-medium">
+            Note (optional)
+          </label>
+          <input id={ids.n} className={`${field} mt-1`} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <button type="submit" className={btn} disabled={busy}>
+          {fails ? "Record and dispute" : "Record inspection"}
+        </button>
       </div>
-      <button type="submit" className={btn} disabled={busy}>
-        Record inspection
-      </button>
       {error && (
-        <p role="alert" className="w-full text-sm text-down">
+        <p role="alert" className="text-sm text-down">
           {error}
         </p>
       )}
@@ -294,10 +323,26 @@ function InspectForm({ session, s, onDone }: { session: Session; s: Shipment; on
   );
 }
 
+function ScoreLine({ session, reloadKey }: { session: Session; reloadKey: number }) {
+  const [sc, setSc] = useState<Score | null>(null);
+  useEffect(() => {
+    getMyScore(session.token).then(setSc, () => setSc(null));
+  }, [session.token, reloadKey]);
+  if (!sc) return null;
+  return (
+    <p className="mt-1 text-xs" data-testid="my-score">
+      Your counterparty grade:{" "}
+      <span className="font-semibold">{sc.grade === "new" ? `new (${sc.deals} of 3 finished deals)` : `${sc.grade} (${bpsPct(sc.scoreBps)})`}</span>. It comes from
+      on-time arrival, inspections and how disputes end, and buyers and farmers see it.
+    </p>
+  );
+}
+
 /** Shipments where the account is the farmer or the buyer. The buyer records the arrival inspection. */
 export function Shipments({ session, reloadKey }: { session: Session; reloadKey: number }) {
   const [list, setList] = useState<Shipment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   const load = useCallback(async () => {
     try {
       setList(await getShipments(session.token));
@@ -319,7 +364,11 @@ export function Shipments({ session, reloadKey }: { session: Session; reloadKey:
           Refresh
         </button>
       </div>
-      <p className="mt-1 text-xs text-muted">Booked through logistics partners only. In simulation no carrier is booked and nothing moves.</p>
+      <p className="mt-1 text-xs text-muted">
+        Booked through logistics partners only. Payment is held in a simulated escrow until the buyer's inspection. In simulation no carrier is booked and no money
+        moves.
+      </p>
+      <ScoreLine session={session} reloadKey={reloadKey + tick} />
       {error ? (
         <p className="mt-2 text-sm">{error}</p>
       ) : !list ? (
@@ -354,7 +403,21 @@ export function Shipments({ session, reloadKey }: { session: Session; reloadKey:
                   </p>
                 )}
                 {last?.note && <p className="mt-1 text-xs text-muted">Latest note: {last.note}</p>}
-                {buyer && s.state === "arrived" && <InspectForm session={session} s={s} onDone={load} />}
+                <p className={`mt-1 text-xs ${s.escrow.state === "disputed" ? "font-semibold text-down" : ""}`} data-testid="escrow">
+                  {formatDollars(s.escrow.amountCents)} · {ESCROW_LABEL[s.escrow.state]}
+                  {s.escrow.inspection?.reason ? ` (${s.escrow.inspection.reason})` : ""}
+                  {s.escrow.resolution ? `. FarmExc: ${s.escrow.resolution}` : ""}
+                </p>
+                {buyer && s.state === "arrived" && s.escrow.state === "held" && (
+                  <InspectForm
+                    session={session}
+                    s={s}
+                    onDone={() => {
+                      void load();
+                      setTick((k) => k + 1);
+                    }}
+                  />
+                )}
               </li>
             );
           })}

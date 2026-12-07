@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { WIDTHS, axeViolations, expectBannerOnScreen, layoutProblems, open, setTheme } from "./checks";
 import type { Profile } from "../lib/compliance";
 import type { MockExchange } from "./exchange";
-import { FIXED_NOW, liquidityOf, mockApi, operatorToken, signInOperator } from "./fixtures";
+import type { Shipment } from "../lib/rescue-market";
+import { FIXED_NOW, liquidityOf, mockApi, operatorToken, rescueOf, signInOperator } from "./fixtures";
 
 // The operator desk (/admin/) against the in-browser mock exchange. The signed-out sign-in screen is
 // in screens.spec.ts with the other pages; the endpoints' rules are tested in Go (api, delivery).
@@ -371,5 +372,27 @@ test("liquidity panel: figures per product, the opening rule, and an override ne
   await expect(page.getByTestId("liq-CRN")).toContainText("(forced)");
   await expect(liq.getByRole("heading")).toContainText("2 of 21 books live");
   expect(liquidityOf.get(ex)?.modes).toEqual([{ product: "CRN", mode: "open", reason: "launch partner committed" }]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test("rescue disputes: a failed inspection is settled with a note for both parties", async ({ page }) => {
+  let sh: Shipment | undefined;
+  await desk(page, 1280, (ex) => {
+    seed(ex);
+    sh = rescueOf.get(ex)!.shipments.find((s) => s.id === "shp-arrived")!;
+    sh.state = "inspected";
+    sh.escrow = { ...sh.escrow, state: "disputed", inspection: { grade: "B", defectBps: 200, note: "bruising", passed: false, reason: "grade B is below the agreed grade A", tsMs: 1 } };
+  });
+  const panel = page.getByTestId("admin-rescue-disputes");
+  const row = panel.getByTestId("rescue-dispute");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Found grade B, 2% defects: grade B is below the agreed grade A. Buyer: “bruising”");
+  await row.getByRole("button", { name: "Pay the farmer" }).click();
+  await expect(row.getByRole("alert")).toContainText("short note");
+  await row.getByLabel("Decision note (shown to both)").fill("surveyor found grade A after sorting");
+  await row.getByRole("button", { name: "Pay the farmer" }).click();
+  await expect(panel.getByRole("status")).toContainText("shp-arrived: paid to the farmer.");
+  await expect(panel).toContainText("No open disputes.");
+  expect(sh?.escrow).toMatchObject({ state: "released", resolution: "surveyor found grade A after sorting" });
   expect(await axeViolations(page)).toEqual([]);
 });

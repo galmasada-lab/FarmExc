@@ -220,11 +220,27 @@ func TestRescueMarketEndpoints(t *testing.T) {
 			t.Fatalf("advance %s: %d %s", st, r.Status, r.Error)
 		}
 	}
-	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", farmer, map[string]any{"note": "x"}); r.Status != 404 {
+	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", farmer, map[string]any{"grade": "A"}); r.Status != 404 {
 		t.Fatalf("farmer inspects: %d", r.Status)
 	}
-	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", buyer, map[string]any{"note": "fine"}); r.Status != 200 {
-		t.Fatalf("inspect: %d %s", r.Status, r.Error)
+	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", buyer, map[string]any{"grade": ""}); r.Status != 422 {
+		t.Fatalf("inspect without grade: %d", r.Status)
+	}
+	// Grade C against an agreed A: the simulated escrow goes to dispute for the operator.
+	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", buyer, map[string]any{"grade": "C", "defectBps": 100, "note": "bruising"}); r.Status != 200 || !strings.Contains(string(r.Data), `"disputed"`) {
+		t.Fatalf("inspect: %d %s %s", r.Status, r.Error, r.Data)
+	}
+	if r := e.call("GET", "/api/v1/admin/rescue/disputes", farmer, nil); r.Status != 403 {
+		t.Fatalf("farmer lists disputes: %d", r.Status)
+	}
+	if r := e.call("GET", "/api/v1/admin/rescue/disputes", ops, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"shp-1"`) {
+		t.Fatalf("disputes: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/admin/rescue/shipments/shp-1/resolve", ops, map[string]any{"release": true, "note": "surveyor: grade A after sorting"}); r.Status != 200 || !strings.Contains(string(r.Data), `"released"`) {
+		t.Fatalf("resolve: %d %s", r.Status, r.Error)
+	}
+	if r := e.call("GET", "/api/v1/rescue/my-score", buyer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"grade":"new"`) || !strings.Contains(string(r.Data), `"upheldDisputeBps":0`) {
+		t.Fatalf("my score: %d %s", r.Status, r.Data)
 	}
 	if r := e.call("GET", "/api/v1/rescue/shipments", farmer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"inspected"`) {
 		t.Fatalf("shipments: %d %s", r.Status, r.Data)

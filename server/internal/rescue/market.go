@@ -77,6 +77,7 @@ type OfferBuyer struct {
 	Kind           Kind   `json:"kind"`
 	PriceCentsPerT int64  `json:"priceCentsPerT"`
 	NetCentsPerT   int64  `json:"netCentsPerT"`
+	Grade          string `json:"grade,omitempty"` // the buyer's counterparty grade when offered (R6)
 }
 
 // Deal is the result of an accepted offer or a sale to a standing order.
@@ -100,6 +101,7 @@ type ShipmentView struct {
 	Kg             int64  `json:"kg"`
 	PriceCentsPerT int64  `json:"priceCentsPerT"`
 	CreatedMs      int64  `json:"createdMs"`
+	Escrow         Escrow `json:"escrow"`
 }
 
 // marketDestinations is the active destinations plus every live standing order, priced from its
@@ -127,7 +129,7 @@ func (s *Service) marketDestinations(ctx context.Context) ([]Destination, error)
 			ds = append(ds, d)
 		}
 	}
-	return ds, nil
+	return ds, s.gradeBuyers(ctx, ds)
 }
 
 func ttlOf(min int64) (time.Duration, error) {
@@ -320,7 +322,7 @@ func (s *Service) view(o offerRow, lot LotView, viewer string) OfferView {
 			}
 			if owner {
 				op := o.data.Options[id]
-				v.Buyers = append(v.Buyers, OfferBuyer{DestID: id, Name: op.DestName, Kind: op.Kind, PriceCentsPerT: p, NetCentsPerT: op.NetCentsPerT})
+				v.Buyers = append(v.Buyers, OfferBuyer{DestID: id, Name: op.DestName, Kind: op.Kind, PriceCentsPerT: p, NetCentsPerT: op.NetCentsPerT, Grade: op.BuyerGrade})
 				v.PriceCentsPerT = max(v.PriceCentsPerT, p)
 			}
 		}
@@ -470,13 +472,15 @@ func (s *Service) sell(ctx context.Context, tx *sql.Tx, lot LotView, source, buy
 	id := fmt.Sprintf("shp-%d", seq)
 	sh := logistics.Book(id, "", carrier, q, logistics.Load{Kg: kg, Pieces: []logistics.Piece{{ID: lot.ID, Kg: kg}}}, now)
 	b, _ := json.Marshal(sh)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO rescue_shipments (seq, id, lot_id, source, farmer, buyer, kg, price_cents_t, state, data, created_ms)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, seq, id, lot.ID, source, lot.Owner, buyer, kg, price, sh.State, b, now.UnixMilli()); err != nil {
+	esc := newEscrow(kg, price, lot.Grade)
+	e, _ := json.Marshal(esc)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO rescue_shipments (seq, id, lot_id, source, farmer, buyer, kg, price_cents_t, state, data, created_ms, escrow, escrow_state)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, seq, id, lot.ID, source, lot.Owner, buyer, kg, price, sh.State, b, now.UnixMilli(), e, esc.State); err != nil {
 		return Deal{}, err
 	}
 	d := Deal{Source: source, LotID: lot.ID, Buyer: buyer, Kg: kg, PriceCentsPerT: price, Simulated: true,
 		Shipment: ShipmentView{Shipment: *sh, LotID: lot.ID, Source: source, Farmer: lot.Owner, Buyer: buyer, Kg: kg,
-			PriceCentsPerT: price, CreatedMs: now.UnixMilli()}}
+			PriceCentsPerT: price, CreatedMs: now.UnixMilli(), Escrow: esc}}
 	return d, s.event(ctx, tx, buyer, "sale", lot.ID, d)
 }
 
@@ -764,79 +768,57 @@ func (s *Service) SellToStanding(ctx context.Context, owner, lotID string, in Se
 	return d, tx.Commit()
 }
 
-const shipCols = `id, lot_id, source, farmer, buyer, kg, price_cents_t, data, created_ms`
+const shipCols = `id, lot_id, source, farmer, buyer, kg, price_cents_t, data, created_ms, escrow`
 
 func scanShipment(r scanner) (ShipmentView, error) {
 	var v ShipmentView
-	var b []byte
-	if err := r.Scan(&v.ID, &v.LotID, &v.Source, &v.Farmer, &v.Buyer, &v.Kg, &v.PriceCentsPerT, &b, &v.CreatedMs); err != nil {
+	var b, e []byte
+	if err := r.Scan(&v.ID, &v.LotID, &v.Source, &v.Farmer, &v.Buyer, &v.Kg, &v.PriceCentsPerT, &b, &v.CreatedMs, &e); err != nil {
 		return v, err
+	}
+	if err := json.Unmarshal(e, &v.Escrow); err != nil {
+		return v, err
+	}
+	if v.Escrow.State == "" { // shipment booked before escrows existed
+		v.Escrow = newEscrow(v.Kg, v.PriceCentsPerT, "")
 	}
 	return v, json.Unmarshal(b, &v.Shipment)
 }
 
 // Shipments lists the shipments the account sells or buys, newest first.
 func (s *Service) Shipments(ctx context.Context, account string) ([]ShipmentView, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+shipCols+` FROM rescue_shipments WHERE farmer = $1 OR buyer = $1 ORDER BY seq DESC LIMIT 200`, account)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []ShipmentView{}
-	for rows.Next() {
-		v, err := scanShipment(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
+	return s.shipmentsWhere(ctx, `farmer = $1 OR buyer = $1 ORDER BY seq DESC LIMIT 200`, account)
 }
 
-// AdvanceShipment moves a shipment to its next state. The buyer alone records the inspection
-// (arrived → inspected); the operator records carrier milestones (booked → goods_in_transit →
-// arrived, or cancelled) until the tracking connectors do it (logistics/connect.Apply).
-// actor "" is the operator.
-func (s *Service) AdvanceShipment(ctx context.Context, actor, id, to, note string) (ShipmentView, error) {
+// AdvanceShipment records a carrier milestone for the operator (booked → goods_in_transit →
+// arrived, or cancelled) until the tracking connectors do it (logistics/connect.Apply). The buyer
+// records the arrival inspection with Inspect. A cancelled shipment refunds its escrow.
+func (s *Service) AdvanceShipment(ctx context.Context, operator, id, to, note string) (ShipmentView, error) {
 	if err := text("note", note, 200, false); err != nil {
 		return ShipmentView{}, err
+	}
+	if to == logistics.Inspected {
+		return ShipmentView{}, invalid("only the buyer records the inspection")
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return ShipmentView{}, err
 	}
 	defer tx.Rollback()
-	v, err := scanShipment(tx.QueryRowContext(ctx, `SELECT `+shipCols+` FROM rescue_shipments WHERE id = $1 FOR UPDATE`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return ShipmentView{}, ErrNotFound
-	}
+	v, err := s.lockShipment(ctx, tx, id)
 	if err != nil {
 		return ShipmentView{}, err
-	}
-	switch {
-	case actor == "":
-		if to == logistics.Inspected {
-			return ShipmentView{}, invalid("only the buyer records the inspection")
-		}
-	case actor == v.Buyer:
-		if to != logistics.Inspected {
-			return ShipmentView{}, invalid("buyers record the inspection only")
-		}
-	default:
-		return ShipmentView{}, ErrNotFound
 	}
 	if err := v.Advance(to, note, s.now()); err != nil {
 		return ShipmentView{}, fmt.Errorf("%w: %v", ErrState, err)
 	}
-	b, _ := json.Marshal(v.Shipment)
-	if _, err := tx.ExecContext(ctx, `UPDATE rescue_shipments SET state = $2, data = $3 WHERE id = $1`, id, v.State, b); err != nil {
+	if to == logistics.Cancelled && v.Escrow.State == EscrowHeld {
+		v.Escrow.State, v.Escrow.Resolution = EscrowRefunded, "shipment cancelled"
+	}
+	if err := s.saveShipment(ctx, tx, v); err != nil {
 		return ShipmentView{}, err
 	}
-	who := actor
-	if who == "" {
-		who = "operator"
-	}
-	if err := s.event(ctx, tx, who, "shipment_"+to, v.LotID, struct {
+	if err := s.event(ctx, tx, operator, "shipment_"+to, v.LotID, struct {
 		ID   string `json:"id"`
 		Note string `json:"note,omitempty"`
 	}{id, note}); err != nil {

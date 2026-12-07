@@ -110,6 +110,8 @@ test("farmer sells a lot fast and sees the shipment", async ({ page }) => {
   await expect(ship).toHaveCount(1);
   await expect(ship).toContainText("you are the seller");
   await expect(ship.getByTestId("shipment-state")).toHaveText("Booked");
+  await expect(ship.getByTestId("escrow")).toContainText("Payment held until inspection");
+  await expect(page.getByTestId("my-score")).toContainText("new (0 of 3 finished deals)");
   await expect(ship.getByRole("button", { name: "Record inspection" })).toHaveCount(0);
 });
 
@@ -156,13 +158,27 @@ test("buyer accepts an offer, places a standing order and inspects an arrival", 
   await standing.getByRole("button", { name: "Cancel" }).click();
   await expect(standing).toContainText("No live standing orders");
 
+  // Inspection gates the simulated escrow: grade B against an agreed A opens a dispute.
+  await expect(page.getByTestId("my-score")).toContainText("new (0 of 3 finished deals)");
   const arrived = page.getByTestId("shipment").filter({ hasText: "shp-arrived" });
   await expect(arrived).toContainText("1 temperature breach reported");
-  await arrived.getByLabel("Inspection note (optional)").fill("2% soft tubers, accepted");
-  await arrived.getByRole("button", { name: "Record inspection" }).click();
+  await expect(arrived.getByTestId("escrow")).toContainText("Payment held until inspection");
+  const insp = arrived.getByTestId("inspect-form");
+  await expect(insp).toContainText("grade A or better, at most 5% out of spec");
+  await expect(insp.getByLabel("Grade found")).toHaveValue("A");
+  await insp.getByLabel("Grade found").fill("");
+  await insp.getByRole("button", { name: "Record inspection" }).click();
+  await expect(insp.getByRole("alert")).toContainText("Enter the grade");
+  await insp.getByLabel("Grade found").fill("B");
+  await insp.getByLabel("Defects %").fill("2");
+  await insp.getByLabel("Note (optional)").fill("bruising on 2% of tubers");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/shp-arrived/inspect"));
+  await insp.getByRole("button", { name: "Record and dispute" }).click();
+  expect((await sent).postDataJSON()).toEqual({ grade: "B", defectBps: 200, note: "bruising on 2% of tubers" });
   await expect(arrived.getByTestId("shipment-state")).toHaveText("Inspected");
-  await expect(arrived).toContainText("Latest note: 2% soft tubers, accepted");
-  await expect(arrived.getByRole("button", { name: "Record inspection" })).toHaveCount(0);
+  await expect(arrived.getByTestId("escrow")).toContainText("Disputed: FarmExc is reviewing (grade B is below the agreed grade A)");
+  await expect(arrived).toContainText("Latest note: bruising on 2% of tubers");
+  await expect(arrived.getByTestId("inspect-form")).toHaveCount(0);
 });
 
 for (const width of WIDTHS) {

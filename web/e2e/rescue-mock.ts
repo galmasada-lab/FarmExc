@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 import type { FeedItem, Lot, LotInput, Option, PublicImpact, Valuation } from "../lib/rescue";
-import type { BuyerDestination, Deal, Offer, OfferInput, Shipment, ShipmentState, StandingOrder } from "../lib/rescue-market";
+import type { BuyerDestination, Deal, Escrow, InspectionInput, Offer, OfferInput, Score, Shipment, ShipmentState, StandingOrder } from "../lib/rescue-market";
 
 // Fixed simulated answers for /api/v1/rescue/* (shapes of server/internal/api/rescue.go), built
 // from the Bangladesh potato example so the screens show realistic figures.
@@ -60,11 +60,20 @@ export const BUYER_DEST: BuyerDestination = { id: "my", name: "Simulated importe
 
 const QUOTE = { route: "truck+ocean+truck", mode: "ocean", days: 15, reefer: false, estimate: true };
 
+const escrow = (kg: number, price: number, grade = "A"): Escrow => ({
+  state: "held",
+  amountCents: Math.round((kg * price) / 1000),
+  spec: { grade, maxDefectBps: 500 },
+  simulated: true,
+});
+
+const gradeOK = (got: string, want = "") => !want || (/^[A-Z]$/i.test(got) && /^[A-Z]$/i.test(want) ? got.toUpperCase() <= want.toUpperCase() : got.trim().toUpperCase() === want.trim().toUpperCase());
+
 function shipment(id: string, farmer: string, buyer: string, kg: number, price: number, state: ShipmentState, nowMs: number, carrier = "Simulated carrier"): Shipment {
   const ts = new Date(nowMs - 86_400_000).toISOString();
   const order: ShipmentState[] = ["booked", "goods_in_transit", "arrived", "inspected"];
   const events = order.slice(0, order.indexOf(state) + 1).map((st) => ({ ts, state: st }));
-  return { id, lotId: "lot-3", source: "offer-0", farmer, buyer, kg, priceCentsPerT: price, createdMs: nowMs - 86_400_000, carrier, state, events, quote: QUOTE, tempBreaches: 0, simulated: true };
+  return { id, lotId: "lot-3", source: "offer-0", farmer, buyer, kg, priceCentsPerT: price, createdMs: nowMs - 86_400_000, carrier, state, events, quote: QUOTE, tempBreaches: 0, escrow: escrow(kg, price), simulated: true };
 }
 
 /** Per-test state: the signed-in farmer's lots, offers, standing orders and shipments. */
@@ -142,9 +151,26 @@ export class RescueMock {
   }
 
   private book(source: string, lotId: string, farmer: string, buyer: string, kg: number, price: number, carrier: string): Deal {
-    const s: Shipment = { ...shipment(`shp-${++this.seq}`, farmer, buyer, kg, price, "booked", this.nowMs, carrier), lotId, source, createdMs: this.nowMs };
+    const lotGrade = this.lots.find((l) => l.id === lotId)?.grade ?? "A";
+    const s: Shipment = { ...shipment(`shp-${++this.seq}`, farmer, buyer, kg, price, "booked", this.nowMs, carrier), lotId, source, createdMs: this.nowMs, escrow: escrow(kg, price, lotGrade) };
     this.shipments = [s, ...this.shipments];
     return { source, lotId, buyer, kg, priceCentsPerT: price, shipment: s, simulated: true };
+  }
+
+  /** Operator routes: rescue disputes. */
+  async handleAdmin(route: Route, url: URL, method: string, operator: boolean): Promise<boolean> {
+    const p = url.pathname;
+    if (!p.startsWith("/api/v1/admin/rescue/")) return false;
+    if (!operator) return err(route, 403, "operator only").then(() => true);
+    if (p === "/api/v1/admin/rescue/disputes" && method === "GET")
+      return ok(route, 200, this.shipments.filter((s) => s.escrow.state === "disputed")).then(() => true);
+    const m = p.match(/^\/api\/v1\/admin\/rescue\/shipments\/([^/]+)\/resolve$/);
+    const s = m && this.shipments.find((x) => x.id === m[1]);
+    if (!s) return err(route, 404, "not found").then(() => true);
+    if (s.escrow.state !== "disputed") return err(route, 409, "not allowed in the escrow's current state").then(() => true);
+    const in_ = this.body<{ release: boolean; note: string }>(route);
+    s.escrow = { ...s.escrow, state: in_.release ? "released" : "refunded", resolution: in_.note };
+    return ok(route, 200, s).then(() => true);
   }
 
   async handle(route: Route, url: URL, method: string, account: string | null): Promise<boolean> {
@@ -181,6 +207,11 @@ export class RescueMock {
       return done(ok(route, 201, lot));
     }
     const mine = account === BUYER ? [BUYER_DEST] : [];
+    if (p === "/api/v1/rescue/my-score") {
+      const deals = this.shipments.filter((x) => (x.farmer === account || x.buyer === account) && (x.escrow.state === "released" || x.escrow.state === "refunded")).length;
+      const sc: Score = { account, deals, onTimeBps: -1, inspectionPassBps: -1, promptInspectionBps: deals ? 10_000 : -1, upheldDisputeBps: -1, scoreBps: deals ? 10_000 : -1, grade: deals >= 3 ? "A" : "new", simulated: true };
+      return done(ok(route, 200, sc));
+    }
     if (p === "/api/v1/rescue/my-destinations") return done(ok(route, 200, mine));
     if (p === "/api/v1/rescue/offers" && method === "GET")
       return done(ok(route, 200, mine.length ? this.offers.filter((o) => o.state === "open" && o.owner !== account) : []));
@@ -215,10 +246,18 @@ export class RescueMock {
     if (m) {
       const s = this.shipments.find((x) => x.id === m![1]);
       if (!s || s.buyer !== account) return done(err(route, 404, "not found"));
-      if (s.state !== "arrived") return done(err(route, 409, "not allowed in the shipment's current state"));
-      const note = this.body<{ note?: string }>(route).note;
+      if (s.state !== "arrived" || s.escrow.state !== "held") return done(err(route, 409, "not allowed in the shipment's current state"));
+      const in_ = this.body<InspectionInput>(route);
+      if (!in_.grade) return done(err(route, 422, "grade is required (letters, digits, spaces, + or -; at most 20)"));
+      const sp = s.escrow.spec;
+      const reason = !gradeOK(in_.grade, sp.grade)
+        ? `grade ${in_.grade} is below the agreed grade ${sp.grade}`
+        : in_.defectBps > sp.maxDefectBps
+          ? `${in_.defectBps / 100}% out of spec is above the agreed ${sp.maxDefectBps / 100}%`
+          : undefined;
       s.state = "inspected";
-      s.events = [...s.events, { ts: new Date(this.nowMs).toISOString(), state: "inspected", note: note || undefined }];
+      s.events = [...s.events, { ts: new Date(this.nowMs).toISOString(), state: "inspected", note: in_.note || `grade ${in_.grade}` }];
+      s.escrow = { ...s.escrow, state: reason ? "disputed" : "released", inspection: { ...in_, passed: !reason, reason, tsMs: this.nowMs } };
       return done(ok(route, 200, s));
     }
     m = p.match(/^\/api\/v1\/rescue\/lots\/([^/]+)\/(options|withdraw|offers|sell)$/);

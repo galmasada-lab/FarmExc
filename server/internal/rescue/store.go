@@ -431,7 +431,7 @@ func (s *Service) PutDestination(ctx context.Context, operator string, d Destina
 	if err := s.ValidateDestination(d); err != nil {
 		return err
 	}
-	d.Simulated = true
+	d.Simulated, d.BuyerGrade = true, "" // the grade is computed, never stored
 	b, _ := json.Marshal(d)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
