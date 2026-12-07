@@ -268,6 +268,14 @@ export function Onboarding() {
           </label>
         </div>
       )}
+      {creating && (
+        <p className="text-xs text-muted">
+          Your data stays yours: nothing about you is shared unless you choose to.{" "}
+          <Link href="/data/" className="text-fg underline underline-offset-2 hover:no-underline">
+            How we treat your data
+          </Link>
+        </p>
+      )}
       {creating && touched && !agreed && (
         <p className="text-sm text-down">Please confirm you understand this is a simulation.</p>
       )}

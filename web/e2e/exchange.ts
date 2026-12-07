@@ -48,6 +48,10 @@ export class MockExchange {
     { id: 1, email: "amina@coop-example.ke", name: "Amina Wanjiru", country: "KE", role: "cooperative", produce: "coffee, tea", createdMs: Date.UTC(2026, 11, 7, 8, 0) },
     { id: 2, email: "j.alvarez@example.es", name: "Javier Álvarez", country: "ES", role: "farmer", produce: "olives", createdMs: Date.UTC(2026, 11, 7, 9, 30) },
   ];
+  /** Data choices by account (server/internal/consent); absent = both off. */
+  readonly consents = new Map<string, { shareWithBuyers: boolean; contactByPartners: boolean; updatedMs?: number }>();
+  /** The fee schedule the mock ledger charges (taker $1.50, maker $0.50 a contract). */
+  readonly fees = { takerCents: 150, makerCents: 50, membershipCents: 0, farmerFreeYears: 1, plan: "free" };
   /** Bodies the public form sent, including bots and repeats. */
   readonly waitlistPosts: Record<string, unknown>[] = [];
 
@@ -656,6 +660,21 @@ export class MockExchange {
     const json = (status: number, body: unknown) =>
       route.fulfill({ status, contentType: "application/json", headers: { "X-FarmExc-Mode": "simulation" }, body: JSON.stringify(body) });
     const unauthorized = () => json(401, { mode: "simulation", error: "invalid token" });
+    if (url.pathname === "/api/v1/fees" && method === "GET") {
+      await json(200, { mode: "simulation", data: this.fees });
+      return true;
+    }
+    if (url.pathname === "/api/v1/profile/consent" && (method === "GET" || method === "PUT")) {
+      if (!account) return unauthorized().then(() => true);
+      if (method === "PUT") {
+        const b = JSON.parse(req.postData() || "{}") as { shareWithBuyers?: boolean; contactByPartners?: boolean };
+        if (typeof b.shareWithBuyers !== "boolean" || typeof b.contactByPartners !== "boolean")
+          return json(400, { mode: "simulation", error: "send both shareWithBuyers and contactByPartners" }).then(() => true);
+        this.consents.set(account, { shareWithBuyers: b.shareWithBuyers, contactByPartners: b.contactByPartners, updatedMs: FIXED_NOW.getTime() });
+      }
+      await json(200, { mode: "simulation", data: this.consents.get(account) ?? { shareWithBuyers: false, contactByPartners: false } });
+      return true;
+    }
     if (url.pathname === "/api/v1/waitlist" && method === "POST") {
       const b = JSON.parse(req.postData() || "{}") as { email?: string; name?: string; country?: string; role?: string; produce?: string; consent?: boolean; website?: string };
       this.waitlistPosts.push(b);

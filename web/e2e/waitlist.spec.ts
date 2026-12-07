@@ -7,7 +7,7 @@ import { mockApi, signInOperator } from "./fixtures";
 test("home leads to the launch list, which explains problems, then joins", async ({ page }) => {
   const ex = await mockApi(page);
   await open(page, "/", 375);
-  await page.getByRole("link", { name: "Join the launch list" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Join the launch list" }).click();
   await expect(page).toHaveURL(/\/join\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join the launch list");
 
