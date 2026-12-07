@@ -7,7 +7,7 @@ Priority key: **P0** blocks progress now · **P1** must be done before go-live �
 ## Summary
 
 - The code that exists is in good shape. Locally, today: engine and server `gofmt`, `go vet` and `go test -short` all pass; web typecheck, 191 unit tests and the static build pass. CI (Go race + full suites with PostgreSQL, shellcheck, bootstrap, Playwright mocked + live end-to-end) is green on `33f87e0`.
-- **P0: nothing is building right now.** Both scheduled tasks ("FarmExc daily build", "FarmExc outreach data collection") were moved into the new project on 7 Dec and are **disabled**. The repository must be added to the project and the tasks resumed (see "Automation" below).
+- ~~P0: nothing was building.~~ **Fixed 7 Dec 17:46 Israel:** both scheduled tasks resumed at Gal's request; the build prompt now skips items covered by open PRs, and the outreach prompt uses the new notes path (see "Automation" below).
 - Real completion is Phases 1–2 done, Phase 3 about 85%, Phase 4 about 25% (docs and bootstrap only), **Phase 5 0% of code** (design docs only). PROGRESS.md's 56% overall is consistent with that.
 - The biggest go-live risks are: no Docker/compose/Caddy packaging yet (go-live script stops at "not packaged yet"), and login is a password-less stub (anyone can open a session as any account name).
 
@@ -47,7 +47,7 @@ Priority key: **P0** blocks progress now · **P1** must be done before go-live �
 | Missing (P1) | CSP and CSRF: no Content-Security-Policy header or CSRF handling found (Caddy can set CSP; cookie-less bearer tokens reduce CSRF risk but this should be stated and tested). |
 | Missing (P1) | Market-maker bot with seasonal volatility, orders labelled `mm-sim-*` (without it, the public markets will look empty). |
 | Missing (P1) | Local go-live rehearsal (compose up, Caddy local cert, `/healthz`, redirects). |
-| Decision (owner, money) | DEPLOYMENT.md Part A asks for a **new** Hetzner server (~€5–8/month). The brief says "zero-cost hosting target" and earlier notes say Gal pays ~$20/month at Hetzner for another project and does not want to pay twice. Either FarmExc shares that existing server (needs ≥4 GB free RAM; compose keeps it isolated) or Gal accepts the small new cost. This needs Gal's choice before Part A. |
+| Decided 7 Dec (Gal) | Oracle Cloud Always Free if his pending account (ticket 261207-000950) is approved; if Oracle refuses, share his existing Hetzner server for now (zero cost). DEPLOYMENT.md must be updated to match (go-live thread). Original finding: Part A asks for a **new** Hetzner server (~€5–8/month). The brief says "zero-cost hosting target" and earlier notes say Gal pays ~$20/month at Hetzner for another project and does not want to pay twice. Either FarmExc shares that existing server (needs ≥4 GB free RAM; compose keeps it isolated) or Gal accepts the small new cost. This needs Gal's choice before Part A. |
 
 ## Phase 5 — No Harvest Wasted + logistics v0 · 0% code
 
@@ -71,8 +71,8 @@ Nothing in `engine/`, `server/` or `web/` mentions lots, surplus, rescue, shelf 
 
 | Status | Item |
 |---|---|
-| **Broken (P0)** | "FarmExc daily build" (06:12 and 14:12 Israel) is **disabled** since the 7 Dec upgrade. It needs `galmasada-lab/farmexc` added to the project's repositories, then resuming. Its prompt clones `galmasada-lab/FarmExc` (capital letters) — GitHub resolves that, fine. All dates in PROGRESS.md assume it runs; each day it is off moves every date by a day. |
-| **Broken (P0)** | "FarmExc outreach data collection" (4×/day) is **disabled** too. Its prompt reads and writes its notes through the old Projects tool (`claude/outreach-database.md`); in the new project that file is `/mnt/project-files/knowledge/claude/outreach-database.md`. Update the prompt before resuming. |
+| **Fixed 7 Dec** | "FarmExc daily build" (06:12 and 14:12 Israel) is **disabled** since the 7 Dec upgrade. It needs `galmasada-lab/farmexc` added to the project's repositories, then resuming. Its prompt clones `galmasada-lab/FarmExc` (capital letters) — GitHub resolves that, fine. All dates in PROGRESS.md assume it runs; each day it is off moves every date by a day. |
+| **Fixed 7 Dec** | "FarmExc outreach data collection" (4×/day) is **disabled** too. Its prompt reads and writes its notes through the old Projects tool (`claude/outreach-database.md`); in the new project that file is `/mnt/project-files/knowledge/claude/outreach-database.md`. Update the prompt before resuming. |
 | Weak (P3) | The "10:00" GitHub report has been posted at ~18:47 Israel on 4, 5 and 6 Dec (GitHub's scheduled runs start hours late), and no 7 Dec report had posted by 17:15 Israel. Content is fine; timing is not 10:00. Option: let the build session post the brief itself as its last step, keeping the Action as a fallback. |
 | Works | Supabase `farmexc`: 166 countries (19 pilot), every country has a ministry, 2 countries lack a farmer body, 90.6% of 651 orgs have a website/phone/email, every pilot has production stats. Schema stays locked: RLS on, no policies, no anon/authenticated grants (Supabase lists "RLS enabled, no policy" as info only — intended). `waitlist` and `campaigns` are empty, as expected. |
 | Note | The Supabase advisor's warnings (SECURITY DEFINER functions callable by anon, mutable search_path, leaked-password protection off) are all in the `public` schema, i.e. WorldSift, not FarmExc. Out of scope here; worth a look in WorldSift's own work. |
@@ -86,8 +86,8 @@ Nothing in `engine/`, `server/` or `web/` mentions lots, surplus, rescue, shelf 
 
 ## Recommended order (for the other threads)
 
-1. P0: re-enable the two scheduled tasks (owner/coordinator), fixing the outreach prompt's notes path first.
+1. ~~P0: re-enable the two scheduled tasks~~ (done 7 Dec).
 2. Phase 3 close-out: contract wizard, end-to-end flow test.
 3. Phase 4 in this order: packaging (Dockerfiles/compose/Caddy) → real login + rate limits + CSP → market-maker bot + its admin controls → local rehearsal. Add the waitlist form.
-4. Owner decision on the Hetzner server (new ~€5–8/month vs share the existing one) before Part A.
+4. Hosting decided: Oracle if approved, else the shared existing Hetzner server; update DEPLOYMENT.md accordingly.
 5. Phase 5: copy the four research docs into `docs/research/`, add the Supabase → seed export, then follow PROGRESS order with the Bangladesh potatoes case as the end-to-end test.
