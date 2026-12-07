@@ -103,6 +103,9 @@ test.describe("contract directory", () => {
     await expect(wht).toContainText("±$25.00 per t");
     await expect(page.getByTestId("front-WHT")).toContainText("FX-WHT-Z26");
     await expect(page.getByTestId("front-WHT")).toContainText("232.75");
+    // D11: only books with enough real traders show as live markets.
+    await expect(wht.getByTestId("book-state")).toHaveText("Live market");
+    await expect(page.getByTestId("product-CRN").getByTestId("book-state")).toContainText("Order book building");
     const cco = page.getByTestId("product-CCO");
     await cco.getByText(/Listed contracts/).click();
     await expect(cco.getByRole("rowheader", { name: /FX-CCO-Z26/ })).toContainText("halted");
@@ -120,6 +123,7 @@ test.describe("contract directory", () => {
       await open(page, "/markets/#KCA", width);
       const kca = page.getByTestId("product-KCA");
       await expect(kca.locator("details")).toHaveAttribute("open", "");
+      await expect(kca.getByTestId("book-state")).toHaveText("Order book building · opens with 5 active traders");
       expect(await layoutProblems(page)).toEqual([]);
       expect(await axeViolations(page)).toEqual([]);
       await expect(kca).toHaveScreenshot(`markets-kca-open-${width}.png`);
