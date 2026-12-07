@@ -34,6 +34,7 @@ type Rescue interface {
 	SellToStanding(ctx context.Context, owner, lotID string, in rescue.SellInput) (rescue.Deal, error)
 	Shipments(ctx context.Context, account string) ([]rescue.ShipmentView, error)
 	AdvanceShipment(ctx context.Context, actor, id, to, note string) (rescue.ShipmentView, error)
+	MyDestinations(ctx context.Context, account string) ([]rescue.Destination, error)
 }
 
 // CatalogEntry is one product as the intake form needs it.
@@ -62,6 +63,7 @@ func (s *Server) rescueRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/rescue/lots/{id}/sell", s.authed(s.trader(s.rescueSell)))
 	m.HandleFunc("GET /api/v1/rescue/offers", s.authed(s.rescueOpenOffers))
 	m.HandleFunc("POST /api/v1/rescue/offers/{id}/accept", s.authed(s.trader(s.rescueAccept)))
+	m.HandleFunc("GET /api/v1/rescue/my-destinations", s.authed(s.rescueMyDestinations))
 	m.HandleFunc("GET /api/v1/rescue/standing-orders", s.authed(s.rescueMyStanding))
 	m.HandleFunc("POST /api/v1/rescue/standing-orders", s.authed(s.trader(s.rescuePlaceStanding)))
 	m.HandleFunc("POST /api/v1/rescue/standing-orders/{id}/cancel", s.authed(s.rescueCancelStanding))
@@ -129,6 +131,10 @@ func (s *Server) rescueAccept(w http.ResponseWriter, r *http.Request, c auth.Cla
 	rescueDo(s, w, http.StatusCreated, func() (rescue.Deal, error) {
 		return s.Rescue.Accept(r.Context(), c.Sub, r.PathValue("id"))
 	})
+}
+
+func (s *Server) rescueMyDestinations(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Destination, error) { return s.Rescue.MyDestinations(r.Context(), c.Sub) })
 }
 
 func (s *Server) rescueMyStanding(w http.ResponseWriter, r *http.Request, c auth.Claims) {

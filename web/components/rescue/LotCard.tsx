@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
+import { SellFast } from "./SellFast";
 import { KIND_LABEL, formatKg, formatPerKg, getOptions, withdrawLot, type Lot, type Valuation } from "@/lib/rescue";
 
 /** One of the farmer's lots: clock, status, and on request its ranked destinations. */
@@ -123,6 +124,18 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
           )}
           <p className="mt-1 text-xs text-muted">Freight is estimated from rate tables until carriers quote live. All buyers and prices are simulated.</p>
         </div>
+      )}
+      {open && val && lot.status === "open" && lot.kg > 0 && (
+        <SellFast
+          session={session}
+          lot={lot}
+          val={val}
+          onSold={() => {
+            setVal(null);
+            setOpen(false);
+            onChanged();
+          }}
+        />
       )}
     </article>
   );

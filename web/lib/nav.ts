@@ -4,6 +4,7 @@ export const NAV: { href: string; label: string }[] = [
   { href: "/markets/", label: "Markets" },
   { href: "/trade/", label: "Trade" },
   { href: "/portfolio/", label: "Portfolio" },
+  { href: "/rescue/", label: "No Harvest Wasted" },
   { href: "/start/", label: "Open account" },
   { href: "/simulation/", label: "How the simulation works" },
 ];

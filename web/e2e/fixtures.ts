@@ -140,6 +140,8 @@ export const sessionFor = (account: string) => ({
 
 /** The liquidity mock behind a page's MockExchange (fixtures for the G6 panel). */
 export const liquidityOf = new WeakMap<MockExchange, LiquidityMock>();
+/** The rescue mock behind a page's MockExchange (offers, standing orders and shipments). */
+export const rescueOf = new WeakMap<MockExchange, RescueMock>();
 
 /**
  * Answers /api/v1/* in the browser with fixed data (the static test server has no farmexcd), and
@@ -150,7 +152,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
   const instruments = opts.instruments ?? fixtureInstruments();
   const accounts = new Set<string>();
   const exchange = new MockExchange(Array.isArray(instruments) ? instruments : fixtureInstruments());
-  const rescue = new RescueMock();
+  const rescue = new RescueMock(FIXED_NOW.getTime());
+  rescueOf.set(exchange, rescue);
   const liquidity = new LiquidityMock();
   liquidityOf.set(exchange, liquidity);
   await routeStream(page, exchange);

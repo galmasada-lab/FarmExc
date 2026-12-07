@@ -844,3 +844,19 @@ func (s *Service) AdvanceShipment(ctx context.Context, actor, id, to, note strin
 	}
 	return v, tx.Commit()
 }
+
+// MyDestinations lists the active destinations the account acts for (where it may place standing
+// orders and accept offers).
+func (s *Service) MyDestinations(ctx context.Context, account string) ([]Destination, error) {
+	ds, err := s.Destinations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []Destination{}
+	for _, d := range ds {
+		if d.Account == account {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}

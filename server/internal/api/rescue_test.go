@@ -229,6 +229,12 @@ func TestRescueMarketEndpoints(t *testing.T) {
 	if r := e.call("GET", "/api/v1/rescue/shipments", farmer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"inspected"`) {
 		t.Fatalf("shipments: %d %s", r.Status, r.Data)
 	}
+	if r := e.call("GET", "/api/v1/rescue/my-destinations", buyer, nil); r.Status != 200 || !strings.Contains(string(r.Data), imp.ID) {
+		t.Fatalf("my destinations: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("GET", "/api/v1/rescue/my-destinations", farmer, nil); r.Status != 200 || string(r.Data) != "[]" {
+		t.Fatalf("farmer destinations: %d %s", r.Status, r.Data)
+	}
 	// Standing orders through the API.
 	if r := e.call("POST", "/api/v1/rescue/standing-orders", buyer, map[string]any{"destinationId": imp.ID, "kg": 5000, "discountBps": 300}); r.Status != 201 {
 		t.Fatalf("standing: %d %s", r.Status, r.Error)
