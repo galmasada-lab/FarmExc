@@ -3,19 +3,18 @@
 Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first unchecked task.
 
 <!-- brief:start -->
-**Overall completion:** about 83% — Phases 1–4 done (70%); Phase 5 (No Harvest Wasted) roughly half built
+**Overall completion:** about 98% — Phases 1–5 built and verified (7 Dec); only owner steps remain (a server, then go-live)
 
 **Built and verified since yesterday:**
-- Phase 4 finished: one-command deployment package (Oracle Always Free or the existing Hetzner server, arm64 and amd64), rehearsed end to end on the real stack
-- Real sign-in with passwords (Argon2id, lockout), rate limits, strict browser security policy on every page
-- Simulated market maker keeps every order book busy, with seasonal volatility and operator controls
-- Operator contract wizard lists new futures months; the whole user journey is tested in one browser on the real exchange
-- Launch waitlist at /join/ (farmers free for year one), Your data page with two opt-in choices, public Fees page
+- No Harvest Wasted (Phase 5) complete in simulation: lot intake, rescue ranking, offers, auctions, shipments, logistics partners on mocks, tenders, alerts, cooperatives, traceability, inspection-gated escrow, counterparty grades
+- Liquidity dashboard and the automatic order-book opening rule (books show "building" or "live")
+- Daily settlement prices with methodology and CSV, weekly warehouse stock report, "Verified (simulated)" badge
+- Final check of Phases 1–5: all server, website and live end-to-end tests pass, the Bangladesh potatoes acceptance test passes, the go-live rehearsal passes in CI
 
 **Health:** all tests passing (server, website, live end-to-end, deployment rehearsal); nothing deployed yet (no server)\
-**Next 24 hours:** Phase 5 items (rescue engine persistence, logistics, navigation) in the Phase 5 thread and the daily build\
-**Owner action:** a server: Oracle Always Free (account pending) or the existing Hetzner server (DEPLOYMENT.md Part A), and lower the GoDaddy DNS TTL (A3)\
-**Estimated finish:** deployment-ready now (go-live under 15 minutes once a server exists) · rescue engine (Phase 5) and build complete late Dec
+**Next 24 hours:** nothing blocking; small follow-ups only (translatable farmer screens, more importers and dates data from outreach)\
+**Owner action:** a server: Oracle Always Free (account pending, ticket 261207-000950) or the existing Hetzner server (DEPLOYMENT.md Part A), and lower the GoDaddy DNS TTL (A3)\
+**Estimated finish:** deployment-ready now (go-live under 15 minutes once a server exists)
 <!-- brief:end -->
 
 ## Milestone estimate (re-estimate every run)
