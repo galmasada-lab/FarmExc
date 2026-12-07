@@ -58,6 +58,8 @@ type Server struct {
 	Alerts Alerts
 	// Rescue, if set, serves the No Harvest Wasted sector (lot intake, feed, impact, plans).
 	Rescue Rescue
+	// Liquidity is the G6 dashboard and order-book opening rule (package liquidity); nil disables it.
+	Liquidity Liquidity
 	// Log receives operator actions (nil = slog.Default()).
 	Log *slog.Logger
 	// Credentials, if set, makes POST /api/v1/session require a password (production always sets
@@ -158,6 +160,7 @@ func (s *Server) Handler() http.Handler {
 	s.rescueRoutes(m)
 	s.waitlistRoutes(m)
 	s.dataRoutes(m)
+	s.liquidityRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 

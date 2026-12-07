@@ -44,7 +44,7 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
           <span className="capitalize">{lot.product}</span> · grade {lot.grade} · {formatKg(lot.kg)}
         </h3>
         <span className={`rounded-full border px-2 py-0.5 text-xs ${lot.status === "open" ? "border-line" : "border-line text-muted"}`}>
-          {lot.status === "open" ? `${left} days left` : "Withdrawn"}
+          {lot.status === "open" ? `${left} days left` : lot.status === "sold" ? "Sold" : "Withdrawn"}
         </span>
       </div>
       <p className="mt-0.5 text-xs text-muted">

@@ -41,8 +41,11 @@ type Destination struct {
 	RiskBps        int64    `json:"riskBps"` // expected rejection / counterparty loss on revenue
 	// FarmExc's fee charged to the seller. Default 0: farmers are founding members, free for the
 	// first year (D10); fees are configurable per destination for later.
-	FeeBps    int64 `json:"feeBps"`
-	Simulated bool  `json:"simulated"`
+	FeeBps int64 `json:"feeBps"`
+	// Account is the FarmExc participant account that acts for this buyer: it alone may accept
+	// offers made to this destination or place standing orders for it. Empty: not on FarmExc yet.
+	Account   string `json:"account,omitempty"`
+	Simulated bool   `json:"simulated"`
 }
 
 // Env is everything the engine reads besides lots and destinations.

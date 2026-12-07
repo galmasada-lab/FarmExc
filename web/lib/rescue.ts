@@ -59,7 +59,9 @@ export interface Lot {
   harvestedAt: string;
   sellBy?: string;
   floorCentsPerT: number;
-  status: "open" | "withdrawn";
+  status: "open" | "withdrawn" | "sold";
+  /** kg already sold through offers or standing orders; kg is what is left */
+  soldKg?: number;
   createdMs: number;
   daysLeft: number;
   daysLeftCold: number;

@@ -139,3 +139,110 @@ func TestRescueNotConfigured(t *testing.T) {
 		t.Fatalf("%d", r.Status)
 	}
 }
+
+func TestRescueMarketEndpoints(t *testing.T) {
+	db, err := sql.Open("postgres", pgtest.DSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Date(2026, 12, 7, 6, 0, 0, 0, time.UTC)
+	svc := rescue.NewService(db, func() time.Time { return now })
+	ctx := context.Background()
+	if err := svc.Init(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	imp := rescue.DemoDestinations()[0]
+	imp.Account = "buyer-my"
+	if err := svc.PutDestination(ctx, "ops", imp); err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t, t.TempDir())
+	e.ts.Close()
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub, Rescue: svc}).Handler())
+	farmer, _, _ := signer.Issue("farmer-a", auth.RoleTrader)
+	buyer, _, _ := signer.Issue("buyer-my", auth.RoleTrader)
+	other, _, _ := signer.Issue("farmer-b", auth.RoleTrader)
+	ops, _, _ := signer.Issue("ops", auth.RoleAdmin)
+	lot := map[string]any{"product": "potato", "grade": "A", "kg": 26000,
+		"location": map[string]any{"name": "Bogura cold store", "country": "BD", "point": map[string]any{"latE6": 24850000, "lonE6": 89370000}},
+		"storage":  "cold", "storageTempC": 3, "harvestedOn": "2026-03-15", "sellBy": "2026-12-31"}
+	if r := e.call("POST", "/api/v1/rescue/lots", farmer, lot); r.Status != 201 {
+		t.Fatalf("intake %d", r.Status)
+	}
+	offer := map[string]any{"kind": "instant", "ttlMinutes": 30}
+	if r := e.call("POST", "/api/v1/rescue/lots/lot-1/offers", ops, offer); r.Status != 403 {
+		t.Fatalf("operator offer: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/lots/lot-1/offers", other, offer); r.Status != 404 {
+		t.Fatalf("other farmer offer: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/lots/lot-1/offers", farmer, map[string]any{"kind": "auction"}); r.Status != 422 {
+		t.Fatalf("bad kind: %d", r.Status)
+	}
+	r := e.call("POST", "/api/v1/rescue/lots/lot-1/offers", farmer, offer)
+	var ov rescue.OfferView
+	json.Unmarshal(r.Data, &ov)
+	if r.Status != 201 || ov.ID != "offer-1" || len(ov.Buyers) != 1 {
+		t.Fatalf("offer: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("GET", "/api/v1/rescue/offers", "", nil); r.Status != 401 {
+		t.Fatalf("anonymous offers: %d", r.Status)
+	}
+	r = e.call("GET", "/api/v1/rescue/offers", buyer, nil)
+	var open []rescue.OfferView
+	json.Unmarshal(r.Data, &open)
+	if r.Status != 200 || len(open) != 1 || open[0].Buyers != nil || strings.Contains(string(r.Data), "farmer-a") {
+		t.Fatalf("buyer offers: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/offers/offer-1/accept", other, nil); r.Status != 404 {
+		t.Fatalf("not offered: %d", r.Status)
+	}
+	r = e.call("POST", "/api/v1/rescue/offers/offer-1/accept", buyer, nil)
+	var deal rescue.Deal
+	json.Unmarshal(r.Data, &deal)
+	if r.Status != 201 || deal.Kg != 26000 || deal.Shipment.ID != "shp-1" || !deal.Simulated {
+		t.Fatalf("accept: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/offers/offer-1/accept", buyer, nil); r.Status != 409 {
+		t.Fatalf("accept twice: %d", r.Status)
+	}
+	if r := e.call("GET", "/api/v1/rescue/lots/lot-1/offers", farmer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"accepted"`) {
+		t.Fatalf("lot offers: %d %s", r.Status, r.Data)
+	}
+	// Shipment milestones: operator, then the buyer's inspection.
+	if r := e.call("POST", "/api/v1/admin/rescue/shipments/shp-1/advance", farmer, map[string]any{"state": "goods_in_transit", "note": ""}); r.Status != 403 {
+		t.Fatalf("farmer on admin route: %d", r.Status)
+	}
+	for _, st := range []string{"goods_in_transit", "arrived"} {
+		if r := e.call("POST", "/api/v1/admin/rescue/shipments/shp-1/advance", ops, map[string]any{"state": st, "note": "carrier"}); r.Status != 200 {
+			t.Fatalf("advance %s: %d %s", st, r.Status, r.Error)
+		}
+	}
+	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", farmer, map[string]any{"note": "x"}); r.Status != 404 {
+		t.Fatalf("farmer inspects: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/shipments/shp-1/inspect", buyer, map[string]any{"note": "fine"}); r.Status != 200 {
+		t.Fatalf("inspect: %d %s", r.Status, r.Error)
+	}
+	if r := e.call("GET", "/api/v1/rescue/shipments", farmer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"inspected"`) {
+		t.Fatalf("shipments: %d %s", r.Status, r.Data)
+	}
+	// Standing orders through the API.
+	if r := e.call("POST", "/api/v1/rescue/standing-orders", buyer, map[string]any{"destinationId": imp.ID, "kg": 5000, "discountBps": 300}); r.Status != 201 {
+		t.Fatalf("standing: %d %s", r.Status, r.Error)
+	}
+	if r := e.call("GET", "/api/v1/rescue/standing-orders", buyer, nil); r.Status != 200 || !strings.Contains(string(r.Data), `"so-1"`) {
+		t.Fatalf("my standing: %d %s", r.Status, r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/lots/lot-1/sell", farmer, map[string]any{"destId": "standing:so-1"}); r.Status != 422 {
+		t.Fatalf("sell a sold-out lot: %d %s", r.Status, r.Error)
+	}
+	if r := e.call("POST", "/api/v1/rescue/standing-orders/so-1/cancel", buyer, nil); r.Status != 200 {
+		t.Fatalf("cancel: %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/standing-orders/so-1/cancel", buyer, nil); r.Status != 409 {
+		t.Fatalf("cancel twice: %d", r.Status)
+	}
+}

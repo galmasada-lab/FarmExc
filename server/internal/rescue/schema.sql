@@ -48,3 +48,48 @@ CREATE TRIGGER rescue_events_append_only BEFORE UPDATE OR DELETE ON rescue_event
 DROP TRIGGER IF EXISTS rescue_events_no_truncate ON rescue_events;
 CREATE TRIGGER rescue_events_no_truncate BEFORE TRUNCATE ON rescue_events
     FOR EACH STATEMENT EXECUTE FUNCTION rescue_events_append_only();
+
+-- Fast sales (offers, clock auctions, standing orders) and the simulated shipments they create.
+ALTER TABLE rescue_lots ADD COLUMN IF NOT EXISTS sold_kg bigint NOT NULL DEFAULT 0;
+ALTER TABLE rescue_lots DROP CONSTRAINT IF EXISTS rescue_lots_status_check;
+ALTER TABLE rescue_lots ADD CONSTRAINT rescue_lots_status_check CHECK (status IN ('open', 'withdrawn', 'sold'));
+ALTER TABLE rescue_lots DROP CONSTRAINT IF EXISTS rescue_lots_sold_kg_check;
+ALTER TABLE rescue_lots ADD CONSTRAINT rescue_lots_sold_kg_check CHECK (sold_kg >= 0 AND sold_kg <= kg);
+
+CREATE TABLE IF NOT EXISTS rescue_offers (
+    seq        bigserial PRIMARY KEY,
+    id         text   NOT NULL UNIQUE,
+    lot_id     text   NOT NULL REFERENCES rescue_lots (id),
+    kind       text   NOT NULL CHECK (kind IN ('instant', 'clock')),
+    state      text   NOT NULL CHECK (state IN ('open', 'accepted', 'expired', 'withdrawn')),
+    data       jsonb  NOT NULL,
+    expires_ms bigint NOT NULL,
+    created_ms bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_offers_lot ON rescue_offers (lot_id, seq);
+CREATE INDEX IF NOT EXISTS rescue_offers_open ON rescue_offers (seq) WHERE state = 'open';
+
+CREATE TABLE IF NOT EXISTS rescue_standing_orders (
+    seq        bigserial PRIMARY KEY,
+    id         text   NOT NULL UNIQUE,
+    account    text   NOT NULL,
+    data       jsonb  NOT NULL,
+    created_ms bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_standing_orders_account ON rescue_standing_orders (account, seq);
+
+CREATE TABLE IF NOT EXISTS rescue_shipments (
+    seq           bigserial PRIMARY KEY,
+    id            text   NOT NULL UNIQUE,
+    lot_id        text   NOT NULL REFERENCES rescue_lots (id),
+    source        text   NOT NULL, -- offer or standing order id
+    farmer        text   NOT NULL,
+    buyer         text   NOT NULL,
+    kg            bigint NOT NULL CHECK (kg > 0),
+    price_cents_t bigint NOT NULL CHECK (price_cents_t >= 0),
+    state         text   NOT NULL,
+    data          jsonb  NOT NULL,
+    created_ms    bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_shipments_farmer ON rescue_shipments (farmer, seq);
+CREATE INDEX IF NOT EXISTS rescue_shipments_buyer ON rescue_shipments (buyer, seq);

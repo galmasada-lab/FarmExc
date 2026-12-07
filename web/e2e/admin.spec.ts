@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { WIDTHS, axeViolations, expectBannerOnScreen, layoutProblems, open, setTheme } from "./checks";
 import type { Profile } from "../lib/compliance";
 import type { MockExchange } from "./exchange";
-import { FIXED_NOW, mockApi, operatorToken, signInOperator } from "./fixtures";
+import { FIXED_NOW, liquidityOf, mockApi, operatorToken, signInOperator } from "./fixtures";
 
 // The operator desk (/admin/) against the in-browser mock exchange. The signed-out sign-in screen is
 // in screens.spec.ts with the other pages; the endpoints' rules are tested in Go (api, delivery).
@@ -71,6 +71,7 @@ async function desk(page: Page, width = 1280, prepare: (ex: MockExchange) => voi
   await expect(page.getByTestId("mc-row").first()).toBeVisible();
   await expect(page.getByTestId("sv-item").first().or(page.getByTestId("sv-empty"))).toBeVisible();
   await expect(page.getByTestId("kyc-item").first().or(page.getByTestId("kyc-empty"))).toBeVisible();
+  await expect(page.getByTestId("liq-WHT")).toBeVisible();
   return ex;
 }
 
@@ -345,4 +346,30 @@ test("contract wizard: product, month, opening price checks, list, then it trade
   // And the public directory shows it.
   await open(page, "/markets/#WHT", 1280);
   await expect(page.getByText("FX-WHT-Z28").first()).toBeVisible();
+});
+
+test("liquidity panel: figures per product, the opening rule, and an override needs a reason", async ({ page }) => {
+  const ex = await desk(page);
+  const liq = page.getByTestId("liquidity");
+  await expect(liq.getByRole("heading")).toContainText("1 of 21 books live");
+  const wht = page.getByTestId("liq-WHT");
+  await expect(wht).toContainText("Live");
+  await expect(wht).toContainText("74.2%");
+  await expect(wht).toContainText("0.18%");
+  await expect(page.getByTestId("liq-CRN")).toContainText("Building");
+  await expect(page.getByTestId("liq-CRN")).toContainText("needs");
+  await liq.getByRole("button", { name: "Run the rule now" }).click();
+  await expect(liq.getByRole("status")).toContainText("The opening rule ran");
+  await liq.getByRole("button", { name: "Override Yellow corn" }).click();
+  const form = page.getByTestId("liq-override");
+  await expect(form.getByRole("combobox", { name: "Mode" })).toHaveValue("open");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(liq.getByRole("alert")).toContainText("Give a reason");
+  await form.getByRole("textbox", { name: /Reason/ }).fill("launch partner committed");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(liq.getByRole("status")).toContainText("Yellow corn: forced open; shown as live.");
+  await expect(page.getByTestId("liq-CRN")).toContainText("(forced)");
+  await expect(liq.getByRole("heading")).toContainText("2 of 21 books live");
+  expect(liquidityOf.get(ex)?.modes).toEqual([{ product: "CRN", mode: "open", reason: "launch partner committed" }]);
+  expect(await axeViolations(page)).toEqual([]);
 });
