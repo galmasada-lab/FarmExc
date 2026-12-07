@@ -388,7 +388,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
 		Fills: l, Profiles: profiles, Alerts: alerts, Log: log,
-		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits}
+		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}

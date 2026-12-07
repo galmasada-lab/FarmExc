@@ -383,3 +383,32 @@ test("identity review and surveillance end to end: two accounts of one owner tra
   expect(await axeViolations(op)).toEqual([]);
   await asOperator.close();
 });
+
+test("contract wizard on the real exchange: list a long-dated month, then trade it with the margin check", async ({ browser, request }) => {
+  const opToken = process.env.FARMEXC_E2E_ADMIN_TOKEN;
+  expect(opToken, "scripts/live-e2e.sh provides an operator token").toBeTruthy();
+  const ctx = await browser.newContext();
+  await ctx.addInitScript((t) => sessionStorage.setItem("farmexc-operator", t), opToken!);
+  const page = await ctx.newPage();
+  await open(page, "/admin/", 1280);
+  const cw = page.getByTestId("contract-wizard");
+  await cw.getByLabel("1. Product").selectOption("SOY");
+  const month = cw.getByLabel(/2\. Contract month/);
+  const options = await month.locator("option").allTextContents();
+  const pick = options.filter((o) => o.includes("FX-SOY-")).at(-1)!; // the furthest month
+  const symbol = /FX-SOY-[A-Z]\d\d/.exec(pick)![0];
+  await month.selectOption(symbol);
+  const suggested = await cw.getByLabel(/3\. Opening settlement price/).inputValue();
+  await cw.getByRole("button", { name: `List ${symbol}` }).click();
+  await expect(cw.getByTestId("cw-notice")).toContainText(`${symbol} is listed and open for trading`);
+  await ctx.close();
+
+  const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; settlementCents: number; lastTradingDay: string }[];
+  const inst = all.find((i) => i.symbol === symbol)!;
+  expect(inst.settlementCents).toBe(Math.round(Number(suggested) * 100));
+  const tok = await session(request, `e2e-w-${run}`);
+  const r = await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${tok}` }, data: { symbol, side: "buy", type: "limit", tif: "gtc", priceCents: inst.settlementCents, qty: 1 } });
+  expect(r.status()).toBe(200);
+  const acct = (await (await request.get("/api/v1/account", { headers: { Authorization: `Bearer ${tok}` } })).json()).data;
+  expect(acct.initialMarginCents).toBeGreaterThan(0); // the risk engine margins the new contract
+});

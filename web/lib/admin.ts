@@ -217,3 +217,34 @@ export function getMarketMaker(token: string, f?: Fetch) {
 export function updateMarketMaker(token: string, s: MarketMakerSettings, f?: Fetch) {
   return call<MarketMakerStatus>("/api/v1/admin/market-maker", { method: "PUT", token, body: JSON.stringify(s) }, f);
 }
+
+// ---- contract wizard (server/internal/api/contracts.go) --------------------------------------------
+
+export interface ListableMonth {
+  symbol: string;
+  month: string;
+  lastTradingDay: string;
+  suggestedCents: number;
+}
+
+export interface ContractSpec {
+  product: string;
+  name: string;
+  size: number;
+  unit: string;
+  tickCents: number;
+  tickValueCents: number;
+  limitCents: number;
+  match: string;
+  settlement: string;
+  listed: string[];
+  listable: ListableMonth[];
+}
+
+export function getContractSpec(token: string, product: string, f?: Fetch) {
+  return call<ContractSpec>(`/api/v1/admin/contracts/${encodeURIComponent(product)}`, { token }, f);
+}
+
+export function listContract(token: string, symbol: string, openingCents: number, f?: Fetch) {
+  return call<ListableMonth>("/api/v1/admin/contracts", { method: "POST", token, body: JSON.stringify({ symbol, openingCents }) }, f);
+}

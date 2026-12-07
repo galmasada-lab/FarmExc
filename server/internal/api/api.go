@@ -58,6 +58,8 @@ type Server struct {
 	Limits *Limits
 	// MarketMaker, if set, is controlled from the operator desk.
 	MarketMaker MarketMaker
+	// Now is the clock for the contract wizard (nil = time.Now).
+	Now func() time.Time
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -143,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 	s.adminRoutes(m)
 	s.complianceRoutes(m)
 	s.marketMakerRoutes(m)
+	s.contractRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
