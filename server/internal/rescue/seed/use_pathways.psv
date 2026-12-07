@@ -1,0 +1,142 @@
+# FarmExc use-pathway map: what each product can become (surplus-rescue-engine.md §11).
+# Exported 2026-12-07 from Supabase project worldsift, schema farmexc, table use_pathways.
+# Regenerate with seed/export.sql. The engine's machine rules for its first products are in
+# catalog.go; catalog_test.go checks that every catalogue pathway is backed by a row here.
+# commodity|pathway|requirements|conversion_note|typical_buyers|source_url
+apples|feed_biogas|pomace fed fresh or ensiled||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+apples|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+apples|fresh|size/colour grade, firmness, controlled-atmosphere storage for long supply||wholesalers, retailers, importers|https://www.fao.org/3/v5030e/V5030E00.htm
+apples|juice_concentrate|sound fruit, any size/cosmetic grade||juice and concentrate plants|https://www.fao.org/3/v5030e/V5030E00.htm
+apples|puree_sauce_dried_cider|sound fruit; cider needs suitable varieties||puree, baby-food, dryers, cider makers|https://www.fao.org/3/v5030e/V5030E00.htm
+avocados|feed_biogas|limited; skin/seed toxic to some livestock; biogas||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+avocados|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+avocados|fresh|dry-matter/oil maturity standard, no skin damage, cold chain||importers, ripeners, retailers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+avocados|guacamole_pulp_oil|ripe sound fruit, cosmetic defects acceptable; HPP or freezing for pulp||guacamole/pulp processors, oil mills|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+bananas|dried_figs|ripe sound fruit||small dryers|https://www.fao.org/3/x5040e/x5040e00.htm
+bananas|feed_biogas|rejected green bananas and peels fed fresh or ensiled||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+bananas|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+bananas|fresh|green, unripe, hand/cluster grade, no latex stain; ripening rooms needed||importers, ripeners, retailers|https://www.fao.org/3/v5030e/V5030E00.htm
+bananas|puree_flour_chips|ripe fruit for puree; green fruit for flour and chips||puree, baby-food, flour and chip processors|https://www.fao.org/3/v5030e/V5030E00.htm
+barley|feed|most grades||feed mills, livestock farms|https://www.fao.org/3/i3273e/i3273e00.htm
+barley|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+barley|malting|germination >95%, protein range, malting varieties||maltsters, brewers|https://www.fao.org/4/x0039e/X0039E00.htm
+cabbages|dehydrated|sound heads||dehydration plants|https://www.fao.org/3/v5030e/V5030E00.htm
+cabbages|feed_biogas|fed fresh or ensiled to cattle/sheep||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+cabbages|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+cabbages|fresh|firm heads, trimmed outer leaves||wholesalers, retailers|https://www.fao.org/3/v5030e/V5030E00.htm
+cabbages|sauerkraut_kimchi|sound heads, any size||fermenters, picklers|https://www.fao.org/3/v5030e/V5030E00.htm
+carrots|dehydrated_powder|sound roots||dehydration plants|https://www.fao.org/3/v5030e/V5030E00.htm
+carrots|feed_biogas|culls fed fresh to cattle, horses||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+carrots|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+carrots|fresh|size/shape grade, no splits||wholesalers, retailers|https://www.fao.org/3/v5030e/V5030E00.htm
+carrots|juice_frozen_canned|misshapen/oversize acceptable; sound roots||juice, freezing, canning plants|https://www.fao.org/3/v5030e/V5030E00.htm
+cassava|feed_biogas|dried chips and peels for livestock after detoxification||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+cassava|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+cassava|fresh|must reach buyer within 1-3 days of harvest (rapid deterioration); waxing extends life||urban markets|https://www.fao.org/3/x5032e/x5032e00.htm
+cassava|gari_flour_chips|sound roots processed within 24-48 h; cyanide reduced by peeling, grating, fermenting, drying|~3-4 t roots per 1 t flour/gari|gari/fufu processors, HQCF flour mills|https://www.fao.org/3/x5032e/x5032e00.htm
+cassava|starch_ethanol|high starch content, delivered fresh|~4 t roots per 1 t starch|starch and ethanol plants|https://www.fao.org/3/x5032e/x5032e00.htm
+chillies_peppers|dried_powder_sauce|ripe red fruit for drying; sound fruit for sauce/paste||spice dryers, sauce makers|https://www.fao.org/3/x5040e/x5040e00.htm
+chillies_peppers|feed_biogas|compost/biogas||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+chillies_peppers|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+chillies_peppers|fresh|colour, firmness, no rot||wholesalers, importers|https://www.fao.org/3/v5030e/V5030E00.htm
+garlic|dehydrated_paste_oil|sound cloves, any size||dehydration, paste and oil processors|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+garlic|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+garlic|fresh_cured|cured bulbs, size grade, no sprouting||wholesalers, importers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+grapes|feed_biogas|pomace, also distillation||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+grapes|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+grapes|fresh_table|table varieties, bunch grade, SO2 pads/cold chain for export||importers, retailers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+grapes|raisins|seedless varieties suited to drying|~4 t fresh per 1 t raisins|raisin dryers/packers|https://www.fao.org/3/x5040e/x5040e00.htm
+grapes|wine_juice|wine/juice varieties; sugar content||wineries, juice plants|https://www.fao.org/3/v5030e/V5030E00.htm
+lemons_limes|feed_biogas|pulp for cattle||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+lemons_limes|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+lemons_limes|fresh|size/colour grade, no decay||wholesalers, importers|https://www.fao.org/3/v5030e/V5030E00.htm
+lemons_limes|juice_oil_pectin|juice content; peel for essential oil and pectin||juice, essential-oil and pectin plants|https://www.fao.org/3/v5030e/V5030E00.htm
+lemons_limes|pickles|any size||pickle makers|https://www.fao.org/3/x5040e/x5040e00.htm
+maize|feed_mills|moisture and mycotoxin limits less strict than food but still regulated||feed mills, livestock integrators|https://www.fao.org/3/i3273e/i3273e00.htm
+maize|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+maize|grain_trade|moisture ~13-14%, aflatoxin within limits, low broken/foreign matter||traders, millers, importers|https://www.fao.org/4/x0039e/X0039E00.htm
+maize|milling_flour|sound grain, aflatoxin compliance||maize millers|https://www.fao.org/4/x0039e/X0039E00.htm
+maize|starch_ethanol|most grades||wet millers, ethanol plants|https://www.fao.org/4/x0039e/X0039E00.htm
+mangoes|dried_chutney_pickle|green fruit for pickles/chutney, ripe for drying||dryers, pickle makers|https://www.fao.org/3/x5040e/x5040e00.htm
+mangoes|feed_biogas|peels and kernels after processing||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+mangoes|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+mangoes|fresh|maturity index, no sap burn/anthracnose; hot-water or vapour-heat treatment for many export markets||importers, retailers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+mangoes|pulp_juice_nectar|ripe sound fruit, varieties with good pulp yield|pulp yield varies by variety|pulp/juice processors|https://www.fao.org/3/v5030e/V5030E00.htm
+milk|cheese_butter|quality raw milk; cheese ~10 l milk per 1 kg|~10 l milk per 1 kg cheese|cheese and butter plants|https://www.fao.org/dairy-production-products/processing/en/
+milk|feed_biogas|surplus/whey fed to calves and pigs||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+milk|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+milk|fresh_liquid|cooled to <=4-6 C within hours, hygiene and antibiotic tests||dairies, retailers|https://www.fao.org/dairy-production-products/processing/en/
+milk|powder_uht|raw milk to drying/UHT plant; long shelf life output|~8 l milk per 1 kg whole milk powder|powder and UHT plants|https://www.fao.org/dairy-production-products/processing/en/
+onions|dehydrated_flakes_powder|high dry-matter (white) varieties preferred; sound bulbs|roughly 8-10 t fresh per 1 t dried|dehydration plants, spice/seasoning makers|https://www.fao.org/3/v5030e/V5030E00.htm
+onions|feed_biogas|limited rations only (toxic to ruminants in large amounts); biogas||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+onions|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+onions|fresh|cured, dry necks and skins, size grade, no sprouting/rot||wholesalers, importers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+onions|pickles_paste|small/irregular bulbs acceptable||pickle and sauce makers|https://www.fao.org/3/x5040e/x5040e00.htm
+oranges|feed_biogas|citrus pulp dried or ensiled for cattle||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+oranges|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+oranges|fresh|size/colour grade, no decay, fungicide/wax rules of destination||wholesalers, importers|https://www.fao.org/3/v5030e/V5030E00.htm
+oranges|juice_concentrate|juice content and Brix/acid ratio; any size, cosmetic defects acceptable|roughly 10-12 t fruit per 1 t frozen concentrate|juice and concentrate plants|https://www.fao.org/3/v5030e/V5030E00.htm
+oranges|marmalade_peel_oil|sound fruit; peel for essential oil and pectin||jam makers, essential-oil and pectin plants|https://www.fao.org/3/v5030e/V5030E00.htm
+papayas|feed_biogas|culls for pigs/poultry||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+papayas|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+papayas|fresh|colour break stage, no anthracnose; heat treatment for export||importers, retailers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+papayas|puree_dried_candied|ripe sound fruit; green fruit for papain and candied products||puree, dryers, papain extractors|https://www.fao.org/3/v5030e/V5030E00.htm
+pineapples|canned_juice|sound fruit, any size||canneries, juice plants|https://www.fao.org/3/v5030e/V5030E00.htm
+pineapples|dried|ripe sound fruit||dryers|https://www.fao.org/3/x5040e/x5040e00.htm
+pineapples|feed_biogas|peels, cores and crowns ensiled for cattle||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+pineapples|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+pineapples|fresh|shell colour/maturity, crown intact, no internal browning||importers, retailers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+potatoes|feed_biogas|anything left||livestock farms, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+potatoes|flakes_flour_starch|most grades and sizes|dry-matter based|dehydration and starch plants|https://www.fao.org/3/X5415E/X5415E00.htm
+potatoes|food_bank_humanitarian|safe, edible, shelf life covers distribution||food banks, WFP local tenders|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+potatoes|fresh|size/appearance grade, skin finish, phytosanitary|~100% minus grade-outs|wholesalers, importers, retailers|https://www.fao.org/3/X5415E/X5415E00.htm
+potatoes|fries_crisps|suitable varieties, high dry matter, low reducing sugars; cold-stored (low temp) lots usually rejected|plant-specific|fry and crisp processors|https://www.fao.org/3/X5415E/X5415E00.htm
+rapeseed|crushing_oil_meal|moisture, low erucic acid/glucosinolate (canola) for food oil|~40% oil|crushers, biodiesel plants|https://www.fao.org/3/a-al375e.pdf
+rapeseed|feed_biogas|rapeseed meal protein feed||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+rice|feed_biogas|broken rice and bran for poultry/pigs||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+rice|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+rice|paddy_milled_trade|moisture ~14%, head-rice yield, purity|~1.5 t paddy per 1 t milled rice|millers, traders, importers|https://www.fao.org/4/x0039e/X0039E00.htm
+rice|parboiling_flour|paddy of most grades||parboilers, flour and noodle makers|https://www.fao.org/4/x0039e/X0039E00.htm
+sorghum|feed_biogas|grain and stover for poultry and cattle||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+sorghum|flour_brewing|sound grain; malting quality for brewing||millers, breweries|https://www.fao.org/4/x0039e/X0039E00.htm
+sorghum|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+sorghum|grain_trade|moisture, low mould||traders|https://www.fao.org/4/x0039e/X0039E00.htm
+soybeans|crushing_oil_meal|sound beans|~18% oil, ~78% meal|oilseed crushers|https://www.fao.org/3/a-al375e.pdf
+soybeans|feed_biogas|meal is the main protein feed||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+soybeans|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+soybeans|food_soy|food-grade beans for tofu/soy milk||soy food makers|https://www.fao.org/4/x0039e/X0039E00.htm
+soybeans|grain_trade|moisture, oil and protein, foreign matter||traders, importers|https://www.fao.org/4/x0039e/X0039E00.htm
+strawberries|feed_biogas|very limited; compost/biogas||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+strawberries|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+strawberries|fresh|fast cooling, no mould, punnet grade||retailers|https://www.fao.org/3/v5030e/V5030E00.htm
+strawberries|frozen_jam_puree|sound fruit, any size; freeze quickly||freezers, jam and puree makers|https://www.fao.org/3/v5030e/V5030E00.htm
+sugar beet|ethanol_biogas|most grades||distilleries, biogas plants|https://www.fao.org/3/ae377e/ae377e.pdf
+sugar beet|feed_biogas|pulp (fresh/pressed/dried) and molasses for cattle||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+sugar beet|sugar_factory|sugar content (pol), clean roots, delivered within processing campaign|~6-7 t beet per 1 t sugar|sugar factories|https://www.fao.org/3/ae377e/ae377e.pdf
+sugar cane|ethanol_jaggery|cane juice or molasses; jaggery from small mills||distilleries, jaggery makers|https://www.fao.org/3/ae377e/ae377e.pdf
+sugar cane|feed_biogas|tops and bagasse for cattle; molasses in feed||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+sugar cane|sugar_mill|crushing within 24-48 h of cutting (sucrose loss); cleanliness|~10 t cane per 1 t sugar|sugar mills|https://www.fao.org/3/ae377e/ae377e.pdf
+sunflower seed|confectionery|large-seed confectionery types||snack packers|https://www.fao.org/3/a-al375e.pdf
+sunflower seed|crushing_oil_meal|moisture ~8-9%, oil content|~40% oil content in oil-type seed|oil mills, crushers|https://www.fao.org/3/a-al375e.pdf
+sunflower seed|feed_biogas|meal and hulls for ruminants||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+sweet potatoes|feed_biogas|roots and vines fed to pigs and cattle; silage||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+sweet potatoes|flour_chips_puree|sound roots, any size||flour, chip, puree and starch processors|https://www.fao.org/3/X5415E/X5415E00.htm
+sweet potatoes|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+sweet potatoes|fresh|cured roots, no rot or weevil damage||wholesalers, retailers|https://www.fao.org/3/X5415E/X5415E00.htm
+tomatoes|feed_biogas|culls and pomace fed fresh or ensiled||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+tomatoes|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+tomatoes|fresh|colour/size grade, firmness, no decay; phytosanitary for export||wholesalers, retailers, importers|https://www.fao.org/in-action/inpho/crop-compendium/fruits-vegetables/en/
+tomatoes|paste_puree_canning|processing varieties preferred; high soluble solids (Brix), red colour, sound fruit; delivered within hours of picking|~6 t fresh per 1 t of 28-30 Brix paste|tomato paste and canning plants|https://www.fao.org/3/v5030e/V5030E00.htm
+tomatoes|sun_dried_sauce_ketchup|ripe sound fruit, any size; drying needs low humidity||dryers, sauce makers|https://www.fao.org/3/x5040e/x5040e00.htm
+watermelons|feed_biogas|culls fed to cattle, pigs||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+watermelons|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+watermelons|fresh|maturity, no cracks||wholesalers, retailers|https://www.fao.org/3/v5030e/V5030E00.htm
+watermelons|juice_fresh_cut|sound ripe fruit||juice and fresh-cut processors|https://www.fao.org/3/v5030e/V5030E00.htm
+wheat|feed_grade|downgraded/sprouted wheat||feed mills|https://www.fao.org/3/i3273e/i3273e00.htm
+wheat|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+wheat|grain_trade|protein, test weight, moisture, falling number by class||traders, importers, millers|https://www.fao.org/4/x0039e/X0039E00.htm
+wheat|milling_flour|milling quality; sprouted/low falling number rejected|~1.35 t wheat per 1 t flour|flour mills|https://www.fao.org/4/x0039e/X0039E00.htm
+yams|feed_biogas|peels and culls for pigs||livestock farms, feed mills, biogas plants|https://www.fao.org/3/i3273e/i3273e00.htm
+yams|flour_chips|sound tubers, any size||flour/chip makers (amala, yam flour)|https://www.fao.org/3/X5415E/X5415E00.htm
+yams|food_bank_humanitarian|safe and edible; remaining shelf life covers collection and distribution; traceability and cold chain where perishable||food banks, WFP/NGO local procurement|https://food.ec.europa.eu/food-safety/food-waste/eu-actions-against-food-waste/food-donation_en
+yams|fresh|undamaged tubers, cured; good ventilation storage||wholesalers, exporters|https://www.fao.org/3/X5415E/X5415E00.htm

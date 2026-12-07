@@ -1,0 +1,205 @@
+# FarmExc rescue directory: candidate destinations (institutional only, public sources).
+# Exported 2026-12-07 from Supabase project worldsift, schema farmexc, table organizations
+# (org_type in processor, importer, food_bank, humanitarian, logistics; opted_out excluded).
+# No personal data; no e-mail or phone columns. Regenerate with seed/export.sql.
+# org_type|country_iso2|name|sectors|website
+processor|AE|Agthia Group|flour,feed,water,dates|https://www.agthia.com
+processor|AR|Aceitera General Deheza (AGD)|oilseeds,soy,grain_export|https://agd.com.ar
+processor|AR|Arcor|sugar,confectionery,fruit_vegetable_processing|https://www.arcor.com
+processor|AR|Molinos Río de la Plata|grains,pasta,edible_oil|https://www.molinos.com.ar
+processor|AU|Costa Group|fresh_produce,berries,citrus,mushrooms|https://costagroup.com.au
+processor|AU|GrainCorp|grains,oilseeds,storage,export|https://www.graincorp.com.au
+processor|AU|SunRice|rice|https://www.sunrice.com.au
+processor|BR|BRF|poultry,pork,processed_food|https://www.brf-global.com
+processor|BR|Citrosuco|citrus,orange_juice|https://www.citrosuco.com.br
+processor|BR|JBS|meat,poultry|https://jbs.com.br
+processor|BR|Raízen|sugarcane,sugar,ethanol|https://www.raizen.com.br
+processor|CA|Agropur Cooperative|dairy|https://www.agropur.com
+processor|CA|McCain Foods|potato,frozen_vegetables|https://www.mccain.com
+processor|CA|Richardson International|grains,oilseeds,canola,oats|https://www.richardson.ca
+processor|CA|Saputo|dairy|https://www.saputo.com
+processor|DE|BayWa|grain_trading,fruit,agri_inputs|https://www.baywa.com
+processor|DE|DMK Deutsches Milchkontor|dairy|https://www.dmk.de
+processor|DE|Südzucker|sugar_beet,fruit,starch|https://www.suedzucker.de
+processor|DE|Tönnies|meat,pork|https://www.toennies.de
+processor|EG|Edita Food Industries|bakery,snacks|https://www.edita.com.eg
+processor|EG|Juhayna Food Industries|dairy,juice|https://www.juhayna.com
+processor|ES|Calidad Pascual|dairy,beverages|https://www.calidadpascual.com
+processor|ES|Deoleo|olive_oil|https://www.deoleo.com
+processor|ES|Ebro Foods|rice,pasta|https://www.ebrofoods.es
+processor|FR|Bonduelle|vegetables,canned,frozen|https://www.bonduelle.com
+processor|FR|Groupe Avril|oilseeds,rapeseed,sunflower,feed|https://www.groupeavril.com
+processor|FR|Groupe Lactalis|dairy|https://www.lactalis.com
+processor|FR|Tereos|sugar_beet,starch,ethanol|https://www.tereos.com
+processor|GB|Arla Foods UK|dairy|https://www.arlafoods.co.uk
+processor|GB|Associated British Foods|sugar,grocery,ingredients|https://www.abf.co.uk
+processor|GB|Bakkavor|fresh_prepared_food,salads,vegetables|https://www.bakkavor.com
+processor|GB|Greencore|convenience_food|https://www.greencore.com
+processor|IL|Osem-Nestlé|packaged_food,grains|https://www.osem.co.il
+processor|IL|Strauss Group|dairy,coffee,snacks,fresh_salads|https://www.strauss-group.com
+processor|IL|Tnuva|dairy|https://www.tnuva.com
+processor|IN|AWL Agri Business (formerly Adani Wilmar)|edible_oil,rice,wheat,pulses|https://www.adaniwilmar.com
+processor|IN|Gujarat Cooperative Milk Marketing Federation (Amul)|dairy|https://amul.com
+processor|IN|ITC Limited (Agri Business)|wheat,spices,packaged_food,tobacco|https://www.itcportal.com
+processor|IN|Mother Dairy Fruit & Vegetable|dairy,fruit,vegetables|https://www.motherdairy.com
+processor|IT|Barilla Group|durum_wheat,pasta,bakery|https://www.barillagroup.com
+processor|IT|Conserve Italia|fruit,vegetables,tomato,juice|https://www.conserveitalia.it
+processor|IT|Ferrero|hazelnuts,cocoa,confectionery|https://www.ferrero.com
+processor|IT|Granarolo|dairy|https://www.granarolo.it
+processor|KE|Brookside Dairy|dairy|https://brookside.co.ke
+processor|KE|Kenya Tea Development Agency (KTDA)|tea|https://ktdateas.com
+processor|KE|New Kenya Co-operative Creameries (New KCC)|dairy|https://www.newkcc.co.ke
+processor|KE|Unga Group|maize_flour,wheat_flour,feed|https://www.unga-group.com
+processor|MA|Centrale Danone|dairy|https://www.centraledanone.ma
+processor|MA|Cosumar|sugar_beet,sugarcane|https://www.cosumar.co.ma
+processor|MA|Lesieur Cristal|edible_oil,olive_oil|https://www.lesieur-cristal.ma
+processor|MX|Gruma|maize_flour,tortillas|https://www.gruma.com
+processor|MX|Grupo Bimbo|wheat,bakery|https://www.grupobimbo.com
+processor|MX|Grupo Lala|dairy|https://www.lala.com.mx
+processor|MX|Sigma Alimentos|meat,dairy|https://www.sigma-alimentos.com
+processor|NG|Dangote Industries|sugar,flour,salt,tomato|https://www.dangote.com
+processor|NG|Flour Mills of Nigeria|wheat,sugar,edible_oil,feed|https://fmnplc.com
+processor|NG|Presco|palm_oil|https://www.presco-plc.com
+processor|NL|Aviko|potato|https://www.aviko.com
+processor|NL|Farm Frites|potato|https://www.farmfrites.com
+processor|NL|FrieslandCampina|dairy|https://www.frieslandcampina.com
+processor|NL|Royal Cosun|sugar_beet,potato,vegetables|https://www.cosun.com
+processor|SA|Almarai|dairy,poultry,bakery|https://www.almarai.com
+processor|TH|Charoen Pokphand Foods (CP Foods)|poultry,pork,feed,shrimp|https://www.cpfworldwide.com
+processor|TH|Thai Union Group|seafood,tuna|https://www.thaiunion.com
+processor|TR|Sütaş|dairy|https://www.sutas.com.tr
+processor|TR|Tat Gıda|tomato,canned_vegetables|https://www.tatgida.com.tr
+processor|TR|Ülker|confectionery,biscuits,grains|https://www.ulker.com.tr
+processor|UA|Astarta|sugar_beet,soy,dairy|https://astartaholding.com
+processor|UA|Kernel|sunflower_oil,grain_export|https://kernel.ua
+processor|UA|MHP|poultry,grains|https://mhp.com.ua
+processor|US|ADM (Archer Daniels Midland)|grains,oilseeds,corn_processing,trading|https://www.adm.com
+processor|US|Bunge|oilseeds,grains,trading|https://www.bunge.com
+processor|US|Cargill|grains,oilseeds,meat,trading|https://www.cargill.com
+processor|US|Lamb Weston|potato|https://www.lambweston.com
+processor|US|Tyson Foods|meat,poultry|https://www.tysonfoods.com
+importer|AE|Al Ghurair Foods|flour,edible_oil,grains|https://www.alghurairfoods.com
+importer|CN|COFCO|grains,oilseeds,sugar,trading|https://www.cofco.com
+importer|QA|Hassad Food|food_security,grains,livestock|https://www.hassad.com
+importer|SA|Saudi Agricultural and Livestock Investment Company (SALIC)|grains,livestock,food_security|https://www.salic.com
+importer|TR|Tiryaki Agro|grains,pulses,oilseeds,trading|https://www.tiryaki.com.tr
+food_bank|AL|Food Bank Albania|food_rescue|http://foodbank.al
+food_bank|AR|Red Bancos de Alimentos Argentina|food_rescue|https://www.redbda.org.ar/
+food_bank|AT|Die Tafel Österreich|food_rescue|https://tafel-oesterreich.at/
+food_bank|AU|Foodbank Australia|food_rescue|https://www.foodbank.org.au/
+food_bank|BE|Fédération Belge des Banques Alimentaires|food_rescue|http://www.foodbanks.be/
+food_bank|BG|Bulgarian Food Bank|food_rescue|http://www.bgfoodbank.org/en/
+food_bank|BR|Sesc Mesa Brasil|food_rescue|https://www.sesc.com.br/atuacoes/assistencia/sesc-mesa-brasil/
+food_bank|CA|Food Banks Canada|food_rescue|https://foodbankscanada.ca/
+food_bank|CH|Partage|food_rescue|https://www.partage.ch/
+food_bank|CR|Banco de Alimentos de Costa Rica|food_rescue|https://bancodealimentos.or.cr
+food_bank|CZ|Česká Federace Potravinových Bank|food_rescue|http://potravinovebanky.cz/
+food_bank|DE|Tafel Deutschland e.V.|food_rescue|https://www.tafel.de/
+food_bank|DK|FødevareBanken|food_rescue|https://foedevarebanken.dk/
+food_bank|DO|Banco de Alimentos República Dominicana|food_rescue|https://www.facebook.com/bancodealimentosrd
+food_bank|EE|Toidupank|food_rescue|http://www.toidupank.ee/
+food_bank|ES|Federación Española de Bancos de Alimentos (FESBAL)|food_rescue|https://www.fesbal.org/
+food_bank|FR|Fédération Française des Banques Alimentaires|food_rescue|https://www.banquealimentaire.org/
+food_bank|GB|Felix Project|food_rescue|https://felix.org/
+food_bank|GR|Food Bank Greece|food_rescue|https://www.foodbank.gr
+food_bank|HN|Banco de Alimentos Honduras|food_rescue|https://bahonduras.org
+food_bank|HU|Magyar Élelmiszerbank Egyesület|food_rescue|https://www.elelmiszerbank.hu/
+food_bank|IE|FoodCloud|food_rescue|https://food.cloud/
+food_bank|IL|Leket Israel|food_rescue|https://www.leket.org/
+food_bank|IN|India FoodBanking Network (IFBN)|food_rescue|https://www.indiafoodbanking.org
+food_bank|IT|Fondazione Banco Alimentare ETS|food_rescue|https://www.bancoalimentare.it/it
+food_bank|KE|Food Banking Kenya (FBK)|food_rescue|https://www.foodbankingkenya.org/
+food_bank|LB|Lebanese Food Bank|food_rescue|
+food_bank|LT|Maisto Bankas|food_rescue|http://www.maistobankas.lt/
+food_bank|LU|Banque Alimentaire Luxembourg a.s.b.l.|food_rescue|http://www.banquealimentaire.lu/
+food_bank|MA|Association Banque Alimentaire (Morocco)|food_rescue|https://banquealimentaire.ma/en
+food_bank|MD|Banca de Alimente|food_rescue|https://bancadealimente.md
+food_bank|MK|Banka Za Hrana Makedonija|food_rescue|https://www.bankazahrana.org
+food_bank|MX|Red de Bancos de Alimentos de México (BAMX)|food_rescue|https://bamx.org.mx/
+food_bank|NG|Lagos Food Bank Initiative|food_rescue|https://lagosfoodbank.org/
+food_bank|NL|Voedselbanken Nederland|food_rescue|https://www.voedselbankennederland.nl/
+food_bank|NO|Matsentralen Norge|food_rescue|https://www.matsentralen.no/
+food_bank|PA|Banco de Alimentos Panamá|food_rescue|https://banalimentospty.com
+food_bank|PL|Federacja Polskich Banków Żywności|food_rescue|https://bankizywnosci.pl/
+food_bank|PT|Federação Portuguesa dos Bancos Alimentares|food_rescue|https://www.bancoalimentar.pt/
+food_bank|RO|Federația Băncilor pentru Alimente din România|food_rescue|https://bancapentrualimente.ro/
+food_bank|RS|Food Bank Serbia|food_rescue|https://bankahrane.org
+food_bank|SK|Potravinová Banka Slovenska|food_rescue|https://foodbank.sk/
+food_bank|TR|TIDER (Tider Basic Needs Association)|food_rescue|https://www.tider.org/
+food_bank|UA|Ukrainian Food Banks Federation (UFBF)|food_rescue|https://www.uafoodbank.org/en
+food_bank|US|Feeding America|food_rescue|https://www.feedingamerica.org/
+humanitarian|AF|World Food Programme (WFP) – Afghanistan Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/afghanistan
+humanitarian|AM|World Food Programme (WFP) – Armenia Country Office|food_assistance,school_meals|https://www.wfp.org/countries/armenia
+humanitarian|BD|World Food Programme (WFP) – Bangladesh Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/bangladesh
+humanitarian|BF|World Food Programme (WFP) – Burkina Faso Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/burkina-faso
+humanitarian|BI|World Food Programme (WFP) – Burundi Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/burundi
+humanitarian|BJ|World Food Programme (WFP) – Benin Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/benin
+humanitarian|BO|World Food Programme (WFP) – Bolivia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/bolivia-plurinational-state
+humanitarian|BT|World Food Programme (WFP) – Bhutan Country Office|food_assistance,nutrition|https://www.wfp.org/countries/bhutan
+humanitarian|CD|World Food Programme (WFP) – DR Congo Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/democratic-republic-congo
+humanitarian|CI|World Food Programme (WFP) – Côte d'Ivoire Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/cote-divoire
+humanitarian|CM|World Food Programme (WFP) – Cameroon Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/cameroon
+humanitarian|CN|World Food Programme (WFP) – China Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/china
+humanitarian|CO|World Food Programme (WFP) – Colombia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/colombia
+humanitarian|CR|World Food Programme (WFP) – Costa Rica Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/costa-rica
+humanitarian|CU|World Food Programme (WFP) – Cuba Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/cuba
+humanitarian|DO|World Food Programme (WFP) – Dominican Republic Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/dominican-republic
+humanitarian|DZ|World Food Programme (WFP) – Algeria Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/algeria
+humanitarian|EC|World Food Programme (WFP) – Ecuador Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/ecuador
+humanitarian|EG|World Food Programme (WFP) – Egypt Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/egypt
+humanitarian|ET|World Food Programme (WFP) – Ethiopia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/ethiopia
+humanitarian|GH|World Food Programme (WFP) – Ghana Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/ghana
+humanitarian|GM|World Food Programme (WFP) – Gambia Country Office|food_assistance,school_meals|https://www.wfp.org/countries/gambia
+humanitarian|GN|World Food Programme (WFP) – Guinea Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/guinea
+humanitarian|GT|World Food Programme (WFP) – Guatemala Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/guatemala
+humanitarian|HN|World Food Programme (WFP) – Honduras Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/honduras
+humanitarian|HT|World Food Programme (WFP) – Haiti Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/haiti
+humanitarian|ID|World Food Programme (WFP) – Indonesia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/indonesia
+humanitarian|IN|World Food Programme (WFP) – India Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/india
+humanitarian|IQ|World Food Programme (WFP) – Iraq Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/iraq
+humanitarian|IR|World Food Programme (WFP) – Iran Country Office|food_assistance|https://www.wfp.org/countries/iran-islamic-republic
+humanitarian|IT|World Food Programme (WFP) – Headquarters Rome|food_assistance,procurement|https://www.wfp.org/
+humanitarian|JO|World Food Programme (WFP) – Jordan Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/jordan
+humanitarian|KE|World Food Programme (WFP) – Kenya Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/kenya
+humanitarian|KG|World Food Programme (WFP) – Kyrgyz Republic Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/kyrgyz-republic
+humanitarian|KH|World Food Programme (WFP) – Cambodia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/cambodia
+humanitarian|LA|World Food Programme (WFP) – Lao PDR Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/lao-peoples-democratic-republic
+humanitarian|LB|World Food Programme (WFP) – Lebanon Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/lebanon
+humanitarian|LK|World Food Programme (WFP) – Sri Lanka Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/sri-lanka
+humanitarian|LR|World Food Programme (WFP) – Liberia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/liberia
+humanitarian|LS|World Food Programme (WFP) – Lesotho Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/lesotho
+humanitarian|LY|World Food Programme (WFP) – Libya Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/libya
+humanitarian|MD|World Food Programme (WFP) – Moldova Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/moldova
+humanitarian|MG|World Food Programme (WFP) – Madagascar Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/madagascar
+humanitarian|ML|World Food Programme (WFP) – Mali Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/mali
+humanitarian|MW|World Food Programme (WFP) – Malawi Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/malawi
+humanitarian|MZ|World Food Programme (WFP) – Mozambique Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/mozambique
+humanitarian|NA|World Food Programme (WFP) – Namibia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/namibia
+humanitarian|NE|World Food Programme (WFP) – Niger Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/niger
+humanitarian|NG|World Food Programme (WFP) – Nigeria Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/nigeria
+humanitarian|NI|World Food Programme (WFP) – Nicaragua Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/nicaragua
+humanitarian|NP|World Food Programme (WFP) – Nepal Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/nepal
+humanitarian|PE|World Food Programme (WFP) – Peru Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/peru
+humanitarian|PH|World Food Programme (WFP) – Philippines Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/philippines
+humanitarian|PK|World Food Programme (WFP) – Pakistan Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/pakistan
+humanitarian|PS|World Food Programme (WFP) – Palestine Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/palestine
+humanitarian|RW|World Food Programme (WFP) – Rwanda Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/rwanda
+humanitarian|SD|World Food Programme (WFP) – Sudan Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/sudan
+humanitarian|SL|World Food Programme (WFP) – Sierra Leone Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/sierra-leone
+humanitarian|SN|World Food Programme (WFP) – Senegal Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/senegal
+humanitarian|SO|World Food Programme (WFP) – Somalia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/somalia
+humanitarian|SS|World Food Programme (WFP) – South Sudan Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/south-sudan
+humanitarian|SY|World Food Programme (WFP) – Syria Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/syrian-arab-republic
+humanitarian|SZ|World Food Programme (WFP) – Eswatini Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/eswatini
+humanitarian|TD|World Food Programme (WFP) – Chad Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/chad
+humanitarian|TG|World Food Programme (WFP) – Togo Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/togo
+humanitarian|TJ|World Food Programme (WFP) – Tajikistan Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/tajikistan
+humanitarian|TL|World Food Programme (WFP) – Timor-Leste Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/timor-leste
+humanitarian|TR|World Food Programme (WFP) – Türkiye Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/turkiye
+humanitarian|TZ|World Food Programme (WFP) – Tanzania Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/tanzania
+humanitarian|UA|World Food Programme (WFP) – Ukraine Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/ukraine
+humanitarian|UG|World Food Programme (WFP) – Uganda Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/uganda
+humanitarian|VE|World Food Programme (WFP) – Venezuela Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/venezuela
+humanitarian|ZM|World Food Programme (WFP) – Zambia Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/zambia
+humanitarian|ZW|World Food Programme (WFP) – Zimbabwe Country Office|food_assistance,local_procurement|https://www.wfp.org/countries/zimbabwe
+logistics|UA|Nibulon|grain_export,storage,river_logistics|https://www.nibulon.com
