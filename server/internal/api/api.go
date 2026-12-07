@@ -45,6 +45,10 @@ type Server struct {
 	Delivery *delivery.Service
 	// Fills, if set, serves the account's own trade history (GET /api/v1/fills).
 	Fills FillHistory
+	// Profiles, if set, serves participant profiles and the identity review queue.
+	Profiles Profiles
+	// Alerts, if set, serves surveillance alerts to the operator.
+	Alerts Alerts
 	// Log receives operator actions (nil = slog.Default()).
 	Log *slog.Logger
 }
@@ -130,6 +134,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/v1/fills", s.authed(s.fills))
 	s.deliveryRoutes(m)
 	s.adminRoutes(m)
+	s.complianceRoutes(m)
 	return recoverer(jsonErrors(m))
 }
 

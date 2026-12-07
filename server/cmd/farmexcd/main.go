@@ -41,6 +41,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
+	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
@@ -48,6 +49,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/risk"
 	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
+	"github.com/galmasada-lab/farmexc/server/internal/surveillance"
 )
 
 // InitialCashCents is the paper money each new account receives once ($1,000,000).
@@ -239,13 +241,26 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	hub := marketdata.NewHub(c.Shards)
 	poster := posting.New(l, c.Shards)
 	rk := risk.New(ledger.DefaultFees)
+	alerts := &surveillance.Store{DB: l.DB, Now: now, Log: log}
+	alerts.Start()
+	detector := surveillance.New(surveillance.Config{}, alerts.Raise)
+	profiles := &kyc.Service{DB: l.DB, Now: now, OnOwners: detector.SetOwners}
+	if owners, err := profiles.Owners(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("participant profiles: %w", err)
+	} else {
+		detector.SetOwners(owners)
+	}
 	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
 		poster.OnCommit(id, e, applied)
 		rk.OnCommit(id, e, applied)
 		hub.OnCommit(id, e, applied)
+		detector.OnCommit(id, e, applied)
 	}
 	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now, OnCommit: onCommit})
 	if err != nil {
+		alerts.Close()
 		l.Close()
 		return nil, nil, err
 	}
@@ -253,6 +268,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	fail := func(err error) (*http.Server, func() error, error) {
 		r.Close()
 		poster.Close(0)
+		alerts.Close()
 		l.Close()
 		return nil, nil, err
 	}
@@ -310,7 +326,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Fills: l, Log: log}).Handler(),
+		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Fills: l, Profiles: profiles, Alerts: alerts, Log: log}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -324,6 +340,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		if perr := poster.Close(10 * time.Second); perr != nil {
 			log.Warn("ledger posting incomplete at shutdown; it is replayed from the journal on next start", "err", perr)
 		}
+		alerts.Close() // after the shards: every alert they raised is written
 		l.Close()
 		return err
 	}

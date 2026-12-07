@@ -190,6 +190,80 @@ BEGIN
     END LOOP;
 END $$;
 
+-- Participant profiles and the operator's identity (KYC) review (ARCHITECTURE.md §8, D10).
+-- Simulated: no identity documents are collected. A profile holds the participant type and the
+-- beneficial owner that wash-trade surveillance groups accounts by; plan is the revenue tier
+-- (free by default, D10). The profile row is current state; kyc_events is the append-only history.
+CREATE TABLE IF NOT EXISTS kyc_profiles (
+    account          text   PRIMARY KEY CHECK (account ~ '^[a-z0-9_-]{3,32}$'),
+    account_type     text   NOT NULL CHECK (account_type IN ('farmer', 'trader', 'institution', 'broker')),
+    legal_name       text   NOT NULL,
+    country          text   NOT NULL CHECK (country ~ '^[A-Z]{2}$'),
+    organisation     text   NOT NULL DEFAULT '',
+    beneficial_owner text   NOT NULL,
+    owner_key        text   NOT NULL,
+    plan             text   NOT NULL DEFAULT 'free',
+    status           text   NOT NULL CHECK (status IN ('submitted', 'approved', 'rejected')),
+    submitted_ms     bigint NOT NULL,
+    decided_ms       bigint,
+    decided_by       text   NOT NULL DEFAULT '',
+    note             text   NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS kyc_profiles_status ON kyc_profiles (status, submitted_ms);
+CREATE INDEX IF NOT EXISTS kyc_profiles_owner ON kyc_profiles (owner_key) WHERE status = 'approved';
+
+CREATE TABLE IF NOT EXISTS kyc_events (
+    id      bigserial PRIMARY KEY,
+    account text   NOT NULL REFERENCES kyc_profiles (account),
+    ts_ms   bigint NOT NULL,
+    actor   text   NOT NULL,
+    action  text   NOT NULL CHECK (action IN ('submitted', 'approved', 'rejected')),
+    note    text   NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS kyc_events_account ON kyc_events (account);
+DROP TRIGGER IF EXISTS kyc_events_append_only ON kyc_events;
+CREATE TRIGGER kyc_events_append_only BEFORE UPDATE OR DELETE ON kyc_events
+    FOR EACH ROW EXECUTE FUNCTION farmexc_append_only();
+DROP TRIGGER IF EXISTS kyc_events_no_truncate ON kyc_events;
+CREATE TRIGGER kyc_events_no_truncate BEFORE TRUNCATE ON kyc_events
+    FOR EACH STATEMENT EXECUTE FUNCTION farmexc_append_only();
+
+-- Market surveillance alerts (ARCHITECTURE.md §8): raised by the detector from the engine's
+-- committed events, reviewed by the operator. ref makes raising idempotent. Only the review
+-- fields change, once (open → dismissed | escalated); alert_events keeps the history.
+CREATE TABLE IF NOT EXISTS surveillance_alerts (
+    id        bigserial PRIMARY KEY,
+    ref       text   NOT NULL UNIQUE,
+    kind      text   NOT NULL CHECK (kind IN ('wash_trade', 'spoofing', 'layering', 'order_to_trade')),
+    symbol    text   NOT NULL DEFAULT '',
+    accounts  text[] NOT NULL,
+    ts_ms     bigint NOT NULL,
+    summary   text   NOT NULL,
+    detail    jsonb  NOT NULL DEFAULT '{}',
+    status    text   NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'dismissed', 'escalated')),
+    closed_by text   NOT NULL DEFAULT '',
+    closed_ms bigint,
+    note      text   NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS surveillance_alerts_open ON surveillance_alerts (ts_ms) WHERE status = 'open';
+
+CREATE OR REPLACE FUNCTION farmexc_alert_review_once() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.status <> 'open' OR NEW.status = 'open'
+       OR (NEW.id, NEW.ref, NEW.kind, NEW.symbol, NEW.accounts, NEW.ts_ms, NEW.summary, NEW.detail)
+          IS DISTINCT FROM (OLD.id, OLD.ref, OLD.kind, OLD.symbol, OLD.accounts, OLD.ts_ms, OLD.summary, OLD.detail) THEN
+        RAISE EXCEPTION 'farmexc surveillance: an alert is reviewed once and its facts never change'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS surveillance_alerts_review_once ON surveillance_alerts;
+CREATE TRIGGER surveillance_alerts_review_once BEFORE UPDATE ON surveillance_alerts
+    FOR EACH ROW EXECUTE FUNCTION farmexc_alert_review_once();
+DROP TRIGGER IF EXISTS surveillance_alerts_no_delete ON surveillance_alerts;
+CREATE TRIGGER surveillance_alerts_no_delete BEFORE DELETE ON surveillance_alerts
+    FOR EACH ROW EXECUTE FUNCTION farmexc_append_only();
+
 -- Balances are written only by the postings trigger (pg_trigger_depth() > 0), never directly.
 CREATE OR REPLACE FUNCTION farmexc_balances_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
