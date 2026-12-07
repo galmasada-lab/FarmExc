@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 )
@@ -23,6 +24,7 @@ var schema string
 const (
 	LotOpen      = "open"
 	LotWithdrawn = "withdrawn"
+	LotSold      = "sold" // every kg sold through offers or standing orders
 )
 
 // Errors returned to callers (the API maps them to 4xx).
@@ -102,6 +104,7 @@ type LotInput struct {
 type LotView struct {
 	Lot
 	Status       string `json:"status"`
+	SoldKg       int64  `json:"soldKg"` // Kg is what is left to sell
 	CreatedMs    int64  `json:"createdMs"`
 	DaysLeft     int64  `json:"daysLeft"`     // ambient (no cold chain)
 	DaysLeftCold int64  `json:"daysLeftCold"` // in cold chain
@@ -231,8 +234,8 @@ func (s *Service) Submit(ctx context.Context, owner string, in LotInput) (LotVie
 	return s.Get(ctx, id)
 }
 
-const lotCols = `id, owner, product, variety, grade, kg, location, storage, storage_temp_c, harvested_ms, sell_by_ms,
-	floor_cents_t, status, created_ms`
+const lotCols = `id, owner, product, variety, grade, kg - sold_kg, location, storage, storage_temp_c, harvested_ms, sell_by_ms,
+	floor_cents_t, status, created_ms, sold_kg`
 
 type scanner interface{ Scan(...any) error }
 
@@ -242,7 +245,7 @@ func (s *Service) scanLot(r scanner) (LotView, error) {
 	var storage string
 	var harvested, sellBy int64
 	if err := r.Scan(&v.ID, &v.Owner, &v.Product, &v.Variety, &v.Grade, &v.Kg, &loc, &storage, &v.StorageTempC,
-		&harvested, &sellBy, &v.FloorCentsPerT, &v.Status, &v.CreatedMs); err != nil {
+		&harvested, &sellBy, &v.FloorCentsPerT, &v.Status, &v.CreatedMs, &v.SoldKg); err != nil {
 		return LotView{}, err
 	}
 	if err := json.Unmarshal(loc, &v.Location); err != nil {
@@ -337,7 +340,10 @@ func (s *Service) Options(ctx context.Context, owner, id string) (Valuation, err
 	if owner != "" && v.Owner != owner {
 		return Valuation{}, ErrNotFound
 	}
-	ds, err := s.Destinations(ctx)
+	if v.Kg <= 0 { // sold out: nothing left to value
+		return Valuation{Lot: v, Options: []Option{}, Rejections: []Rejection{}, Simulated: true}, nil
+	}
+	ds, err := s.marketDestinations(ctx)
 	if err != nil {
 		return Valuation{}, err
 	}
@@ -411,6 +417,9 @@ func (s *Service) ValidateDestination(d Destination) error {
 	if !kyc.ValidCountry(d.Location.Country) {
 		return invalid("country must be an ISO 3166 code")
 	}
+	if d.Account != "" && !auth.ValidAccount(d.Account, auth.RoleTrader) {
+		return invalid("account must be a participant account name")
+	}
 	if d.PriceCentsPerT < 0 || d.CapacityKg < 0 || d.RiskBps < 0 || d.RiskBps > 10000 || d.FeeBps < 0 || d.FeeBps > 10000 {
 		return invalid("price, capacity, risk and fee must be in range")
 	}
@@ -473,7 +482,7 @@ func (s *Service) RunPlan(ctx context.Context, operator string) (*Plan, Impact, 
 	for _, l := range ls {
 		lots = append(lots, l.Lot)
 	}
-	ds, err := s.Destinations(ctx)
+	ds, err := s.marketDestinations(ctx)
 	if err != nil {
 		return nil, Impact{}, err
 	}

@@ -1,0 +1,302 @@
+package rescue
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/galmasada-lab/farmexc/server/internal/logistics"
+	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
+)
+
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() time.Time      { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *clock) add(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unlock() }
+
+// openMarket is a store with the demo destinations, two of them on FarmExc with buyer accounts.
+func openMarket(t *testing.T) (*Service, *clock) {
+	t.Helper()
+	db, err := sql.Open("postgres", pgtest.DSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	c := &clock{t: bdNow}
+	s := NewService(db, c.now)
+	ctx := context.Background()
+	if err := s.Init(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Init(ctx, true); err != nil { // schema changes are idempotent
+		t.Fatal(err)
+	}
+	for _, d := range DemoDestinations() {
+		switch d.ID {
+		case "sim-my-importer-potato":
+			d.Account = "buyer-my"
+		case "sim-bd-crisps":
+			d.Account = "buyer-crisps"
+		default:
+			continue
+		}
+		if err := s.PutDestination(ctx, "op", d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bad := DemoDestinations()[0]
+	bad.Account = "Not An Account"
+	if err := s.PutDestination(ctx, "op", bad); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad account name: %v", err)
+	}
+	return s, c
+}
+
+func TestInstantOfferAndClockAuction(t *testing.T) {
+	s, c := openMarket(t)
+	ctx := context.Background()
+	lot, err := s.Submit(ctx, "farmer-a", bdInput("A", 52000, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateOffer(ctx, "farmer-b", lot.ID, OfferInput{Kind: KindInstant}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("only the owner offers: %v", err)
+	}
+	for _, in := range []OfferInput{{Kind: "auction"}, {Kind: KindInstant, Kg: 60000}, {Kind: KindInstant, TTLMinutes: 2},
+		{Kind: KindInstant, TopN: 11}, {Kind: KindClock, StartCentsPerT: -1}, {Kind: KindClock, Kg: -5}} {
+		if _, err := s.CreateOffer(ctx, "farmer-a", lot.ID, in); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: want invalid, got %v", in, err)
+		}
+	}
+
+	// Instant offer: only buyers on FarmExc that can take the lot (cold-stored at 3 °C keeps the
+	// crisps plant out; the importer qualifies).
+	o, err := s.CreateOffer(ctx, "farmer-a", lot.ID, OfferInput{Kind: KindInstant, Kg: 26000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.ID != "offer-1" || o.State != OfferOpen || o.Kg != 26000 || len(o.Buyers) != 1 || o.Buyers[0].DestID != "sim-my-importer-potato" ||
+		o.PriceCentsPerT != 29000 || !o.Simulated || o.Lot.ID != lot.ID {
+		t.Fatalf("offer %+v", o)
+	}
+	if bs, _ := s.OpenOffers(ctx, "buyer-my"); len(bs) != 1 || bs[0].PriceCentsPerT != 29000 || bs[0].Buyers != nil {
+		t.Fatalf("buyer view: %+v", bs)
+	}
+	for _, acc := range []string{"buyer-crisps", "farmer-a"} {
+		if bs, _ := s.OpenOffers(ctx, acc); len(bs) != 0 {
+			t.Fatalf("%s must not see the instant offer: %+v", acc, bs)
+		}
+	}
+	if _, err := s.Accept(ctx, "buyer-crisps", o.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("not offered: %v", err)
+	}
+	d, err := s.Accept(ctx, "buyer-my", o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Kg != 26000 || d.PriceCentsPerT != 29000 || d.Buyer != "buyer-my" || d.Shipment.State != logistics.Booked ||
+		d.Shipment.Farmer != "farmer-a" || d.Shipment.Quote.Mode != logistics.Ocean || !d.Shipment.Simulated {
+		t.Fatalf("deal %+v", d)
+	}
+	if _, err := s.Accept(ctx, "buyer-my", o.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("second accept: %v", err)
+	}
+	if l, _ := s.Get(ctx, lot.ID); l.Kg != 26000 || l.SoldKg != 26000 || l.Status != LotOpen {
+		t.Fatalf("lot after sale %+v", l)
+	}
+	if os, _ := s.LotOffers(ctx, "farmer-a", lot.ID); len(os) != 1 || os[0].State != OfferAccepted || os[0].Winner != "sim-my-importer-potato" {
+		t.Fatalf("lot offers %+v", os)
+	}
+
+	// Clock auction on the rest: anyone else may bid; the price falls with time; one winner.
+	ca, err := s.CreateOffer(ctx, "farmer-a", lot.ID, OfferInput{Kind: KindClock, TTLMinutes: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ca.Kg != 26000 || ca.FloorCents < 0 || ca.PriceCentsPerT <= ca.FloorCents {
+		t.Fatalf("clock %+v", ca)
+	}
+	start := ca.PriceCentsPerT
+	c.add(30 * time.Minute)
+	if bs, _ := s.OpenOffers(ctx, "farmer-b"); len(bs) != 1 || bs[0].PriceCentsPerT >= start || bs[0].FloorCents != 0 {
+		t.Fatalf("clock seen by others: %+v", bs)
+	}
+	var wg sync.WaitGroup
+	wins := make(chan Deal, 2)
+	errs := make(chan error, 2)
+	for _, b := range []string{"farmer-b", "buyer-crisps"} {
+		wg.Add(1)
+		go func(b string) {
+			defer wg.Done()
+			d, err := s.Accept(ctx, b, ca.ID)
+			if err != nil {
+				errs <- err
+				return
+			}
+			wins <- d
+		}(b)
+	}
+	wg.Wait()
+	close(wins)
+	close(errs)
+	if len(wins) != 1 || len(errs) != 1 {
+		t.Fatalf("exactly one bidder wins: %d wins, %d errors", len(wins), len(errs))
+	}
+	w := <-wins
+	if e := <-errs; !errors.Is(e, ErrState) {
+		t.Fatalf("loser: %v", e)
+	}
+	if w.PriceCentsPerT >= start || w.PriceCentsPerT < ca.FloorCents || w.Shipment.Carrier != "buyer collects" {
+		t.Fatalf("clock deal %+v", w)
+	}
+	if l, _ := s.Get(ctx, lot.ID); l.Kg != 0 || l.Status != LotSold {
+		t.Fatalf("sold out: %+v", l)
+	}
+	if _, err := s.CreateOffer(ctx, "farmer-a", lot.ID, OfferInput{Kind: KindInstant}); !errors.Is(err, ErrState) {
+		t.Fatalf("offer on a sold lot: %v", err)
+	}
+	if _, err := s.Withdraw(ctx, "farmer-a", lot.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("withdraw a sold lot: %v", err)
+	}
+	if f, _ := s.Feed(ctx, ""); len(f) != 0 {
+		t.Fatalf("sold lot in the feed: %+v", f)
+	}
+}
+
+func TestOfferExpiryAndWithdrawnLot(t *testing.T) {
+	s, c := openMarket(t)
+	ctx := context.Background()
+	lot, _ := s.Submit(ctx, "farmer-a", bdInput("A", 26000, 3))
+	o, err := s.CreateOffer(ctx, "farmer-a", lot.ID, OfferInput{Kind: KindInstant, TTLMinutes: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.add(6 * time.Minute)
+	if bs, _ := s.OpenOffers(ctx, "buyer-my"); len(bs) != 0 {
+		t.Fatal("expired offer listed")
+	}
+	if _, err := s.Accept(ctx, "buyer-my", o.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("expired: %v", err)
+	}
+	if os, _ := s.LotOffers(ctx, "farmer-a", lot.ID); os[0].State != OfferExpired {
+		t.Fatalf("%+v", os)
+	}
+	// A withdrawn lot closes its offers.
+	o2, _ := s.CreateOffer(ctx, "farmer-a", lot.ID, OfferInput{Kind: KindInstant})
+	if _, err := s.Withdraw(ctx, "farmer-a", lot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Accept(ctx, "buyer-my", o2.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("withdrawn lot: %v", err)
+	}
+	if os, _ := s.LotOffers(ctx, "farmer-a", lot.ID); os[0].State != OfferWithdrawn {
+		t.Fatalf("%+v", os)
+	}
+	if _, err := s.LotOffers(ctx, "farmer-b", lot.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatal("other farmer listed offers")
+	}
+	// No buyer on FarmExc for a grade C lot: honest refusal, the plan still routes it.
+	c3, _ := s.Submit(ctx, "farmer-c", bdInput("C", 10000, 3))
+	if _, err := s.CreateOffer(ctx, "farmer-c", c3.ID, OfferInput{Kind: KindInstant}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("no buyer: %v", err)
+	}
+}
+
+func TestStandingOrdersAndShipments(t *testing.T) {
+	s, _ := openMarket(t)
+	ctx := context.Background()
+	if _, err := s.PlaceStanding(ctx, "buyer-my", StandingInput{DestinationID: "sim-bd-crisps", Kg: 1000}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("someone else's destination: %v", err)
+	}
+	for _, in := range []StandingInput{{DestinationID: "sim-bd-crisps"}, {DestinationID: "sim-bd-crisps", Kg: 1, DiscountBps: 10000}} {
+		if _, err := s.PlaceStanding(ctx, "buyer-crisps", in); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%+v: %v", in, err)
+		}
+	}
+	so, err := s.PlaceStanding(ctx, "buyer-crisps", StandingInput{DestinationID: "sim-bd-crisps", DiscountBps: 500, Kg: 20000})
+	if err != nil || so.ID != "so-1" || !so.Active || so.RemainingKg != 20000 {
+		t.Fatalf("%+v %v", so, err)
+	}
+	lot, _ := s.Submit(ctx, "farmer-a", bdInput("A", 30000, 8)) // 8 °C store: crisps-fit
+	v, _ := s.Options(ctx, "farmer-a", lot.ID)
+	var opt *Option
+	for i := range v.Options {
+		if v.Options[i].DestID == "standing:so-1" {
+			opt = &v.Options[i]
+		}
+	}
+	if opt == nil || opt.PriceCentsPerT != 14*tk-14*tk*500/10000 {
+		t.Fatalf("standing order in the options: %+v", v.Options)
+	}
+	if _, err := s.SellToStanding(ctx, "farmer-a", lot.ID, SellInput{DestID: "sim-bd-crisps"}); !errors.Is(err, ErrInvalid) {
+		t.Fatal("not a standing order")
+	}
+	if _, err := s.SellToStanding(ctx, "farmer-b", lot.ID, SellInput{DestID: "standing:so-1"}); !errors.Is(err, ErrNotFound) {
+		t.Fatal("not the owner")
+	}
+	d, err := s.SellToStanding(ctx, "farmer-a", lot.ID, SellInput{DestID: "standing:so-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Kg != 20000 || d.Buyer != "buyer-crisps" || d.PriceCentsPerT != opt.PriceCentsPerT || d.Source != "so-1" {
+		t.Fatalf("deal %+v", d)
+	}
+	if sos, _ := s.MyStanding(ctx, "buyer-crisps"); len(sos) != 1 || sos[0].Active || sos[0].RemainingKg != 0 {
+		t.Fatalf("filled order %+v", sos)
+	}
+	if _, err := s.SellToStanding(ctx, "farmer-a", lot.ID, SellInput{DestID: "standing:so-1"}); err == nil {
+		t.Fatal("a filled order takes no more")
+	}
+	so2, _ := s.PlaceStanding(ctx, "buyer-crisps", StandingInput{DestinationID: "sim-bd-crisps", Kg: 5000})
+	if _, err := s.CancelStanding(ctx, "buyer-my", so2.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatal("cancel someone else's order")
+	}
+	if c, err := s.CancelStanding(ctx, "buyer-crisps", so2.ID); err != nil || c.Active {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if _, err := s.CancelStanding(ctx, "buyer-crisps", so2.ID); !errors.Is(err, ErrState) {
+		t.Fatal("cancel twice")
+	}
+
+	// Shipment: the operator records carrier milestones, the buyer alone the inspection.
+	id := d.Shipment.ID
+	if sh, _ := s.Shipments(ctx, "farmer-a"); len(sh) != 1 || sh[0].ID != id {
+		t.Fatalf("farmer shipments %+v", sh)
+	}
+	if sh, _ := s.Shipments(ctx, "buyer-my"); len(sh) != 0 {
+		t.Fatal("not a party")
+	}
+	if _, err := s.AdvanceShipment(ctx, "buyer-crisps", id, logistics.GoodsInTransit, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatal("buyer moved a carrier milestone")
+	}
+	if _, err := s.AdvanceShipment(ctx, "farmer-a", id, logistics.Inspected, ""); !errors.Is(err, ErrNotFound) {
+		t.Fatal("farmer inspected")
+	}
+	if _, err := s.AdvanceShipment(ctx, "", id, logistics.Inspected, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatal("operator inspected")
+	}
+	if _, err := s.AdvanceShipment(ctx, "", id, logistics.Arrived, ""); !errors.Is(err, ErrState) {
+		t.Fatal("skipped a state")
+	}
+	for _, to := range []string{logistics.GoodsInTransit, logistics.Arrived} {
+		if _, err := s.AdvanceShipment(ctx, "", id, to, "carrier event"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sh, err := s.AdvanceShipment(ctx, "buyer-crisps", id, logistics.Inspected, "quality ok")
+	if err != nil || sh.State != logistics.Inspected || len(sh.Events) != 4 {
+		t.Fatalf("%+v %v", sh, err)
+	}
+	if got, _ := s.Shipments(ctx, "buyer-crisps"); got[0].State != logistics.Inspected {
+		t.Fatal("state not stored")
+	}
+	if _, err := s.AdvanceShipment(ctx, "", "shp-404", logistics.Arrived, ""); !errors.Is(err, ErrNotFound) {
+		t.Fatal("unknown shipment")
+	}
+}
