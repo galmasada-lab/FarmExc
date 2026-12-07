@@ -15,6 +15,9 @@
 //	                    (default "postgres"), POSTGRES_PORT (5432), POSTGRES_USER, POSTGRES_PASSWORD
 //	                    and POSTGRES_DB, as written to /etc/farmexc/env by deploy/bootstrap.sh
 //	GOGC, GOMEMLIMIT    Go runtime settings; default 300 and 1.5 GiB (see tuneGC)
+//
+// `farmexcd admin-token [name]` prints a 12-hour operator token for the /admin/ page instead of
+// starting the server (needs only FARMEXC_JWT_SECRET).
 package main
 
 import (
@@ -307,7 +310,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Fills: l}).Handler(),
+		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Fills: l, Log: log}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -350,6 +353,13 @@ func tuneGC(getenv func(string) string) (gcPercent int, memLimit int64) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "admin-token" {
+		if err := adminToken(os.Args[2:], os.Getenv, time.Now, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "farmexcd admin-token:", err)
+			os.Exit(2)
+		}
+		return
+	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	tuneGC(os.Getenv)
 	cfg, err := LoadConfig(os.Getenv)

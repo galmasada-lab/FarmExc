@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -44,6 +45,8 @@ type Server struct {
 	Delivery *delivery.Service
 	// Fills, if set, serves the account's own trade history (GET /api/v1/fills).
 	Fills FillHistory
+	// Log receives operator actions (nil = slog.Default()).
+	Log *slog.Logger
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -126,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/v1/account", s.authed(s.account))
 	m.HandleFunc("GET /api/v1/fills", s.authed(s.fills))
 	s.deliveryRoutes(m)
+	s.adminRoutes(m)
 	return recoverer(jsonErrors(m))
 }
 

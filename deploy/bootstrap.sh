@@ -186,6 +186,16 @@ systemctl restart farmexc
 systemctl --no-pager status farmexc | head -5
 UPDATE
 chmod 0755 /usr/local/sbin/farmexc-update
+
+cat > /usr/local/sbin/farmexc-admin-token <<'ADMINTOKEN'
+#!/usr/bin/env bash
+# Print a 12-hour operator token for https://www.farmexc.com/admin/ .
+# Usage: sudo farmexc-admin-token [operator-name]
+set -euo pipefail
+cd /opt/farmexc/deploy
+exec docker compose --env-file /etc/farmexc/env exec -T farmexcd farmexcd admin-token "$@"
+ADMINTOKEN
+chmod 0755 /usr/local/sbin/farmexc-admin-token
 if [[ $SKIP_SYSTEMD != 1 ]]; then systemctl daemon-reload; fi
 
 log "7/7 Done"

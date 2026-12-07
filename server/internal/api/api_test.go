@@ -709,6 +709,24 @@ func TestDeliveryEndpoints(t *testing.T) {
 	if got.State != "released" || len(got.Events) != 3 || len(got.Inspections) != 1 {
 		t.Fatalf("final escrow: %s", r.Data)
 	}
+	for path, want := range map[string]int{"/api/v1/admin/escrows": 200, "/api/v1/admin/escrows?state=released": 200, "/api/v1/admin/escrows?state=bogus": 422} {
+		if r := e.call("GET", path, ops, nil); r.Status != want {
+			t.Fatalf("%s: %d", path, r.Status)
+		}
+	}
+	if r := e.call("GET", "/api/v1/admin/escrows", alice, nil); r.Status != 403 {
+		t.Fatalf("trader read the escrow queue: %d", r.Status)
+	}
+	r = e.call("GET", "/api/v1/admin/escrows?state=released", ops, nil)
+	var all []delivery.Escrow
+	json.Unmarshal(r.Data, &all)
+	if len(all) != 1 || all[0].ID != "s0:t7" {
+		t.Fatalf("queue: %s", r.Data)
+	}
+	r = e.call("GET", "/api/v1/admin/escrows?state=disputed", ops, nil)
+	if strings.TrimSpace(string(r.Data)) != "[]" {
+		t.Fatalf("empty queue: %s", r.Data)
+	}
 	r = e.call("GET", "/api/v1/receipts", alice, nil)
 	var rs []delivery.Receipt
 	json.Unmarshal(r.Data, &rs)
@@ -915,5 +933,72 @@ func TestFillsEndpoint(t *testing.T) {
 	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub}).Handler())
 	if r := e.call("GET", "/api/v1/fills", alice, nil); r.Status != 503 {
 		t.Fatalf("not configured: %d", r.Status)
+	}
+}
+
+func TestAdminBreakerOverride(t *testing.T) {
+	e := newEnv(t, t.TempDir())
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	ops := signerTok(t, signer, "ops")
+	adminTok, _, _ := signer.Issue("ops", auth.RoleAdmin)
+	trader := e.login("alice")
+	sym := "FX-WHT-H27"
+	status := func() string {
+		r := e.call("GET", "/api/v1/instruments", "", nil)
+		var list []Instrument
+		json.Unmarshal(r.Data, &list)
+		for _, i := range list {
+			if i.Symbol == sym {
+				return i.Status
+			}
+		}
+		return ""
+	}
+	for _, c := range []struct {
+		path, tok string
+		body      any
+		want      int
+	}{
+		{"/api/v1/admin/instruments/" + sym + "/halt", "", map[string]string{"reason": "test halt"}, 401},
+		{"/api/v1/admin/instruments/" + sym + "/halt", trader, map[string]string{"reason": "test halt"}, 403},
+		{"/api/v1/admin/instruments/" + sym + "/halt", ops, map[string]string{"reason": "test halt"}, 403},
+		{"/api/v1/admin/instruments/FX-XXX-H27/halt", adminTok, map[string]string{"reason": "test halt"}, 404},
+		{"/api/v1/admin/instruments/" + sym + "/halt", adminTok, map[string]string{"reason": "x"}, 422},
+		{"/api/v1/admin/instruments/" + sym + "/halt", adminTok, map[string]string{"reason": "<b>bad</b>"}, 422},
+		{"/api/v1/admin/instruments/" + sym + "/halt", adminTok, map[string]any{"reason": "ok", "extra": 1}, 400},
+	} {
+		if r := e.call("POST", c.path, c.tok, c.body); r.Status != c.want {
+			t.Fatalf("%s: %d %s, want %d", c.path, r.Status, r.Error, c.want)
+		}
+	}
+	if status() != "open" {
+		t.Fatal("refused calls changed the status")
+	}
+	r := e.call("POST", "/api/v1/admin/instruments/"+sym+"/halt", adminTok, map[string]string{"reason": "Weather emergency review"})
+	if r.Status != 200 || !strings.Contains(string(r.Data), `"status":"halted"`) || status() != "halted" {
+		t.Fatalf("halt: %d %s / %s", r.Status, r.Data, status())
+	}
+	st, ev := e.order(trader, OrderReq{Symbol: sym, Side: "buy", Type: "limit", TIF: "gtc", PriceCents: 23000, Qty: 1})
+	if st != 422 || len(ev) == 0 || ev[0].Type != "rejected" {
+		t.Fatalf("order on a halted market: %d %+v", st, ev)
+	}
+	// The halt is an engine command: it survives a restart (journal replay).
+	e.ts.Close()
+	e.r.Close()
+	e2 := newEnv(t, e.dir)
+	e = e2
+	if status() != "halted" {
+		t.Fatal("halt lost on restart")
+	}
+	r = e.call("POST", "/api/v1/admin/instruments/"+sym+"/resume", adminTok, nil)
+	if r.Status != 200 || status() != "open" {
+		t.Fatalf("resume: %d %s", r.Status, r.Data)
+	}
+	if st, _ := e.order(trader, OrderReq{Symbol: sym, Side: "buy", Type: "limit", TIF: "gtc", PriceCents: 23000, Qty: 1}); st != 200 {
+		t.Fatalf("order after resume: %d", st)
+	}
+	// Without a delivery service the escrow queue says so.
+	if r := e.call("GET", "/api/v1/admin/escrows", adminTok, nil); r.Status != 503 {
+		t.Fatalf("escrow queue without delivery: %d", r.Status)
 	}
 }

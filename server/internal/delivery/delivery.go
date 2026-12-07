@@ -181,6 +181,31 @@ func scanEscrow(r scanner) (Escrow, error) {
 	return e, err
 }
 
+// AllEscrows lists every escrow for the exchange operator, optionally in one state, oldest
+// deadline first (the work queue order), at most 500.
+func (s *Service) AllEscrows(ctx context.Context, state string) ([]Escrow, error) {
+	switch state {
+	case "", Funded, GoodsInTransit, Inspected, Disputed, Released, Refunded:
+	default:
+		return nil, fmt.Errorf("%w: unknown state %q", ErrInvalid, state)
+	}
+	rows, err := s.L.DB.QueryContext(ctx, `SELECT `+escrowCols+` FROM escrows WHERE $1 = '' OR state = $1
+		ORDER BY deadline, id LIMIT 500`, state)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Escrow{}
+	for rows.Next() {
+		e, err := scanEscrow(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 // Escrows lists escrows where account is buyer or seller, newest first (at most 200).
 func (s *Service) Escrows(ctx context.Context, account string) ([]Escrow, error) {
 	rows, err := s.L.DB.QueryContext(ctx, `SELECT `+escrowCols+` FROM escrows WHERE buyer = $1 OR seller = $1

@@ -66,7 +66,8 @@ jobs:
           mkdir -p /tmp/sc
           awk "/<<'GOLIVE'/{f=1;next}/^GOLIVE$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/golive.sh
           awk "/<<'UPDATE'/{f=1;next}/^UPDATE$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/update.sh
-          shellcheck -S warning /tmp/sc/golive.sh /tmp/sc/update.sh
+          awk "/<<'ADMINTOKEN'/{f=1;next}/^ADMINTOKEN$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/admintoken.sh
+          shellcheck -S warning /tmp/sc/golive.sh /tmp/sc/update.sh /tmp/sc/admintoken.sh
       - name: bootstrap runs twice cleanly
         run: |
           sudo SKIP_SYSTEMD=1 bash deploy/bootstrap.sh
@@ -75,6 +76,7 @@ jobs:
           sudo cmp /etc/farmexc/env /tmp/env1
           test "$(sudo iptables -S INPUT | grep -cE 'dport (80|443)')" = 3
           test -x /usr/local/sbin/farmexc-golive
+          test -x /usr/local/sbin/farmexc-admin-token
 
   web:
     runs-on: ubuntu-24.04
