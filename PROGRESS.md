@@ -139,7 +139,8 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
 - [ ] Add "No Harvest Wasted" to the main navigation and home page (deferred so as not to churn every screen baseline while Phase 3–4 screens are still changing)
 - [ ] Right after go-live, first in Phase 5: `BACKLOG.md` G3–G5 (verified badge, settlement prices and CSV, warehouse stock report); build G6 (liquidity dashboard) together with the automatic order-book opening rule below
   - [x] G6 backend (Phase 5 thread, 7 Dec): per-product active counterparties, deals and contracts per week, market-maker share, fill rate, median spread, median time to match (`GET /api/v1/admin/liquidity`)
-  - [ ] G6 operator-desk panel and the building/live badge on the markets screens (in progress, Phase 5 thread)
+  - [x] G6 operator-desk panel (`components/admin/Liquidity.tsx`): figures per product, what a building book still needs, run the rule now, override with a reason
+  - [ ] Building/live badge on the markets screens (in progress, Phase 5 thread)
 - [ ] Fold `BACKLOG.md` R1–R6 into the items above as they are built (plot traceability and co-op accounts → data model/intake; buyer tenders → offers; buyer alerts → rescue feed; inspection-gated escrow → shipment record; counterparty score → ranking)
 - [x] Automatic order-book opening rule per product (participant/volume threshold), with tests — `server/internal/liquidity`: a book is `live` with ≥5 real participants (traded or quoted; simulated market makers never count) and ≥3 real deals in 7 days, back to `building` below 2 participants after at least a week live; operator can force open/closed with a reason (append-only log); evaluated hourly; public `GET /api/v1/markets/status`. Screens do not show the building/live badge yet (comes with the G6 panel, to avoid baseline churn while Phase 1–4 screens change)
 

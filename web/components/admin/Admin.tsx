@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api";
 import { DeliveryDesk } from "./DeliveryDesk";
 import { IssueReceipt } from "./IssueReceipt";
 import { KycReview } from "./KycReview";
+import { Liquidity } from "./Liquidity";
 import { MarketControls } from "./MarketControls";
 import { MarketMaker } from "./MarketMaker";
 import { ContractWizard } from "./ContractWizard";
@@ -131,6 +132,7 @@ export function Admin() {
               <KycReview token={op.token} />
               <MarketControls token={op.token} />
               <MarketMaker token={op.token} />
+              <Liquidity token={op.token} />
               <ContractWizard token={op.token} />
             </div>
           </div>
