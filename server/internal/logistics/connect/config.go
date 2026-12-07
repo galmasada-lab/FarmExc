@@ -21,16 +21,18 @@ type Config struct {
 	Live bool // FARMEXC_PARTNERS=live; without it nothing below is used
 
 	SchedulesURL string // FARMEXC_DCSA_SCHEDULES_URL, a carrier's DCSA Commercial Schedules base URL
-	SchedulesKey string // FARMEXC_DCSA_SCHEDULES_KEY (sent as API-Key header when set)
+	SchedulesKey string // FARMEXC_DCSA_SCHEDULES_KEY
+	SchedulesHdr string // FARMEXC_DCSA_SCHEDULES_KEY_HEADER, header the key goes in (default API-Key)
 	TnTURL       string // FARMEXC_DCSA_TNT_URL, a carrier's DCSA Track & Trace base URL
 	TnTKey       string // FARMEXC_DCSA_TNT_KEY
+	TnTHdr       string // FARMEXC_DCSA_TNT_KEY_HEADER (Maersk: Consumer-Key)
 
-	MaerskClientID string // FARMEXC_MAERSK_CLIENT_ID (the app's Consumer Key)
-	MaerskSecret   string // FARMEXC_MAERSK_CLIENT_SECRET
+	MaerskClientID string // FARMEXC_MAERSK_CLIENT_ID, the Consumer Key of the spot-offers app
+	MaerskSecret   string // FARMEXC_MAERSK_CLIENT_SECRET, optional: with it a Bearer token is sent too
 	MaerskAPIURL   string // FARMEXC_MAERSK_API_URL, default https://api.maersk.com
 	MaerskTokenURL string // FARMEXC_MAERSK_TOKEN_URL, default https://api.maersk.com/customer-identity/oauth/v2/access_token
 
-	TrackingURL string // FARMEXC_TRACKING_URL, container-tracking provider (Terminal49-style JSON:API)
+	TrackingURL string // FARMEXC_TRACKING_URL, Terminal49 API, default https://api.terminal49.com/v2
 	TrackingKey string // FARMEXC_TRACKING_KEY
 }
 
@@ -41,8 +43,10 @@ func FromEnv(get func(string) string) Config {
 		Live:           v("FARMEXC_PARTNERS") == "live",
 		SchedulesURL:   v("FARMEXC_DCSA_SCHEDULES_URL"),
 		SchedulesKey:   v("FARMEXC_DCSA_SCHEDULES_KEY"),
+		SchedulesHdr:   v("FARMEXC_DCSA_SCHEDULES_KEY_HEADER"),
 		TnTURL:         v("FARMEXC_DCSA_TNT_URL"),
 		TnTKey:         v("FARMEXC_DCSA_TNT_KEY"),
+		TnTHdr:         v("FARMEXC_DCSA_TNT_KEY_HEADER"),
 		MaerskClientID: v("FARMEXC_MAERSK_CLIENT_ID"),
 		MaerskSecret:   v("FARMEXC_MAERSK_CLIENT_SECRET"),
 		MaerskAPIURL:   v("FARMEXC_MAERSK_API_URL"),
@@ -55,6 +59,9 @@ func FromEnv(get func(string) string) Config {
 	}
 	if c.MaerskTokenURL == "" {
 		c.MaerskTokenURL = "https://api.maersk.com/customer-identity/oauth/v2/access_token"
+	}
+	if c.TrackingURL == "" {
+		c.TrackingURL = "https://api.terminal49.com/v2"
 	}
 	return c
 }
@@ -77,16 +84,16 @@ func Build(c Config, hc *http.Client, now func() time.Time) Set {
 		hc = &http.Client{Timeout: 15 * time.Second}
 	}
 	if c.SchedulesURL != "" {
-		s.Schedules = &Schedules{BaseURL: c.SchedulesURL, Key: c.SchedulesKey, HTTP: hc}
+		s.Schedules = &Schedules{BaseURL: c.SchedulesURL, Key: c.SchedulesKey, KeyHeader: c.SchedulesHdr, HTTP: hc}
 	}
 	if c.TnTURL != "" {
-		s.TnT = &TnT{BaseURL: c.TnTURL, Key: c.TnTKey, HTTP: hc}
+		s.TnT = &TnT{BaseURL: c.TnTURL, Key: c.TnTKey, KeyHeader: c.TnTHdr, HTTP: hc}
 	}
-	if c.MaerskClientID != "" && c.MaerskSecret != "" {
+	if c.MaerskClientID != "" {
 		s.Maersk = &Maersk{BaseURL: c.MaerskAPIURL, TokenURL: c.MaerskTokenURL, ClientID: c.MaerskClientID,
 			Secret: c.MaerskSecret, HTTP: hc, Now: now}
 	}
-	if c.TrackingURL != "" && c.TrackingKey != "" {
+	if c.TrackingKey != "" {
 		s.Tracking = &Tracking{BaseURL: c.TrackingURL, Key: c.TrackingKey, HTTP: hc}
 	}
 	return s

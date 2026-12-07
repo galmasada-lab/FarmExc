@@ -19,9 +19,10 @@ import (
 
 // Schedules is a DCSA Commercial Schedules client.
 type Schedules struct {
-	BaseURL string
-	Key     string // sent as API-Key when set
-	HTTP    *http.Client
+	BaseURL   string
+	Key       string
+	KeyHeader string // default API-Key
+	HTTP      *http.Client
 }
 
 // Sailing is one point-to-point solution.
@@ -78,9 +79,7 @@ func (c *Schedules) PointToPoint(ctx context.Context, from, to string, departFro
 	if err != nil {
 		return nil, err
 	}
-	if c.Key != "" {
-		req.Header.Set("API-Key", c.Key)
-	}
+	setKey(req, c.KeyHeader, c.Key)
 	var routes []dcsaRoute
 	if err := doJSON(ctx, c.HTTP, req, &routes); err != nil {
 		return nil, err

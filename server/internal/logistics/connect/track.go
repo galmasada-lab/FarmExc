@@ -28,11 +28,13 @@ type Tracker interface {
 	Events(ctx context.Context, container string) ([]Event, error)
 }
 
-// TnT is a DCSA Track & Trace 2.2 client.
+// TnT is a DCSA Track & Trace 2.2 client. Maersk's is at
+// https://api.maersk.com/track-and-trace-private with the key in a Consumer-Key header.
 type TnT struct {
-	BaseURL string
-	Key     string
-	HTTP    *http.Client
+	BaseURL   string
+	Key       string
+	KeyHeader string // default API-Key
+	HTTP      *http.Client
 }
 
 type dcsaEvent struct {
@@ -63,9 +65,7 @@ func (c *TnT) Events(ctx context.Context, container string) ([]Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c.Key != "" {
-		req.Header.Set("API-Key", c.Key)
-	}
+	setKey(req, c.KeyHeader, c.Key)
 	var raw []dcsaEvent
 	if err := doJSON(ctx, c.HTTP, req, &raw); err != nil {
 		return nil, err
@@ -102,24 +102,31 @@ func sortEvents(es []Event) {
 	sort.SliceStable(es, func(i, j int) bool { return es[i].TS.Before(es[j].TS) })
 }
 
-// Tracking is a container-tracking provider using a Terminal49-style JSON:API: GET
-// {base}/containers/{number}/transport_events with a Token authorization header.
+// Tracking is the Terminal49 API (https://terminal49.com/docs): the container is looked up by
+// number (GET {base}/containers?filter[number]=...) and its transport events read from
+// GET {base}/containers/{id}/transport_events, with an "Authorization: Token <key>" header. The
+// container must already be tracked (a tracking request for its bill of lading); Terminal49's
+// free plan does not allow these reads, so this connector needs a paid plan (owner's decision).
 type Tracking struct {
 	BaseURL string
 	Key     string
 	HTTP    *http.Client
 }
 
-// Terminal49-style event names mapped to DCSA codes.
+// Terminal49 event names mapped to DCSA codes; names not listed (rail, availability, delivery)
+// do not move a shipment and are dropped.
 var trackingKinds = map[string]string{
-	"container.transport.empty_out":         "GTOT",
-	"container.transport.full_in":           "GTIN",
-	"container.transport.vessel_loaded":     "LOAD",
-	"container.transport.vessel_departed":   "DEPA",
-	"container.transport.vessel_arrived":    "ARRI",
-	"container.transport.vessel_discharged": "DISC",
-	"container.transport.full_out":          "GTOT",
-	"container.transport.empty_in":          "GTIN",
+	"container.transport.empty_out":                 "GTOT",
+	"container.transport.full_in":                   "GTIN",
+	"container.transport.vessel_loaded":             "LOAD",
+	"container.transport.vessel_departed":           "DEPA",
+	"container.transport.vessel_arrived":            "ARRI",
+	"container.transport.vessel_berthed":            "ARRI",
+	"container.transport.vessel_discharged":         "DISC",
+	"container.transport.full_out":                  "GTOT",
+	"container.transport.empty_in":                  "GTIN",
+	"container.transport.estimated.vessel_departed": "DEPA",
+	"container.transport.estimated.vessel_arrived":  "ARRI",
 }
 
 type jsonAPIEvents struct {
@@ -129,21 +136,34 @@ type jsonAPIEvents struct {
 			Event     string `json:"event"`
 			Timestamp string `json:"timestamp"`
 			Locode    string `json:"location_locode"`
-			Estimated bool   `json:"estimated"`
 		} `json:"attributes"`
 	} `json:"data"`
 }
 
-// Events implements Tracker.
-func (c *Tracking) Events(ctx context.Context, container string) ([]Event, error) {
-	u := strings.TrimRight(c.BaseURL, "/") + "/containers/" + url.PathEscape(container) + "/transport_events"
-	req, err := http.NewRequest(http.MethodGet, u, nil)
+func (c *Tracking) get(ctx context.Context, path string, out any) error {
+	req, err := http.NewRequest(http.MethodGet, strings.TrimRight(c.BaseURL, "/")+path, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("Authorization", "Token "+c.Key)
+	return doJSON(ctx, c.HTTP, req, out)
+}
+
+// Events implements Tracker.
+func (c *Tracking) Events(ctx context.Context, container string) ([]Event, error) {
+	var found struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := c.get(ctx, "/containers?"+url.Values{"filter[number]": {container}}.Encode(), &found); err != nil {
+		return nil, err
+	}
+	if len(found.Data) == 0 || found.Data[0].ID == "" {
+		return nil, ErrUnknownContainer
+	}
 	var raw jsonAPIEvents
-	if err := doJSON(ctx, c.HTTP, req, &raw); err != nil {
+	if err := c.get(ctx, "/containers/"+url.PathEscape(found.Data[0].ID)+"/transport_events", &raw); err != nil {
 		return nil, err
 	}
 	var out []Event
@@ -154,7 +174,7 @@ func (c *Tracking) Events(ctx context.Context, container string) ([]Event, error
 			continue
 		}
 		out = append(out, Event{ID: d.ID, TS: ts, Kind: kind, Location: d.Attributes.Locode,
-			Actual: !d.Attributes.Estimated, Container: container, Source: "tracking"})
+			Actual: !strings.Contains(d.Attributes.Event, ".estimated."), Container: container, Source: "terminal49"})
 	}
 	sortEvents(out)
 	return out, nil

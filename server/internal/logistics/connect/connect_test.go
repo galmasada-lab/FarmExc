@@ -42,6 +42,10 @@ func partner(t *testing.T, calls *int64) *httptest.Server {
 			}
 			w.Write(fixture(t, "dcsa_p2p.json"))
 		case r.URL.Path == "/tnt/events":
+			if r.Header.Get("Consumer-Key") != "ck" {
+				http.Error(w, "unauthorised", 401)
+				return
+			}
 			if q.Get("equipmentReference") != "SIMU1234567" {
 				http.Error(w, "[]", 404)
 				return
@@ -59,20 +63,25 @@ func partner(t *testing.T, calls *int64) *httptest.Server {
 			}
 			w.Write(fixture(t, "maersk_token.json"))
 		case strings.HasPrefix(r.URL.Path, "/maersk/offers/v2/offers/brand/MAEU/departuredate/2026-12-09"):
-			if r.Header.Get("Authorization") != "Bearer sim-token-1" || q.Get("originUnLocCode") != "BDCGP" || q.Get("destinationUnLocCode") != "MYPKG" {
+			auth := r.Header.Get("Authorization")
+			if r.Header.Get("Consumer-Key") != "cid" || (auth != "" && auth != "Bearer sim-token-1") || q.Get("originUnLocCode") != "BDCGP" || q.Get("destinationUnLocCode") != "MYPKG" {
 				http.Error(w, "unauthorised", 401)
 				return
 			}
-			if q.Get("containers") != "1x40DRYx26" && q.Get("containers") != "1x40REFx26" {
+			if q.Get("containers") != "1x40DRYx26" && q.Get("containers") != "1x40REEFx26" {
 				http.Error(w, "bad containers "+q.Get("containers"), 400)
 				return
 			}
 			w.Write(fixture(t, "maersk_offers.json"))
-		case r.URL.Path == "/t49/containers/SIMU1234567/transport_events":
-			if r.Header.Get("Authorization") != "Token tk" {
-				http.Error(w, "unauthorised", 401)
+		case strings.HasPrefix(r.URL.Path, "/t49/") && r.Header.Get("Authorization") != "Token tk":
+			http.Error(w, `{"errors":[{"status":"401"}]}`, 401)
+		case r.URL.Path == "/t49/containers":
+			if q.Get("filter[number]") != "SIMU1234567" {
+				w.Write([]byte(`{"data":[]}`))
 				return
 			}
+			w.Write(fixture(t, "t49_containers.json"))
+		case r.URL.Path == "/t49/containers/6f1c1b7e-0000-4000-8000-000000000001/transport_events":
 			w.Write(fixture(t, "tracking_events.json"))
 		default:
 			t.Errorf("unexpected partner call %s %s", r.Method, r.URL)
@@ -90,6 +99,8 @@ func liveSet(t *testing.T, calls *int64) Set {
 		"FARMEXC_DCSA_SCHEDULES_URL":   srv.URL + "/p2p",
 		"FARMEXC_DCSA_SCHEDULES_KEY":   "k1",
 		"FARMEXC_DCSA_TNT_URL":         srv.URL + "/tnt/",
+		"FARMEXC_DCSA_TNT_KEY":         "ck",
+		"FARMEXC_DCSA_TNT_KEY_HEADER":  "Consumer-Key",
 		"FARMEXC_MAERSK_CLIENT_ID":     "cid",
 		"FARMEXC_MAERSK_CLIENT_SECRET": "sec",
 		"FARMEXC_MAERSK_API_URL":       srv.URL + "/maersk",
@@ -102,7 +113,7 @@ func liveSet(t *testing.T, calls *int64) Set {
 
 func TestOffByDefault(t *testing.T) {
 	c := FromEnv(func(string) string { return "" })
-	if c.Live || c.MaerskAPIURL != "https://api.maersk.com" {
+	if c.Live || c.MaerskAPIURL != "https://api.maersk.com" || c.TrackingURL != "https://api.terminal49.com/v2" {
 		t.Fatalf("defaults: %+v", c)
 	}
 	s := Build(c, nil, time.Now)
@@ -120,6 +131,11 @@ func TestOffByDefault(t *testing.T) {
 	s = Build(FromEnv(func(k string) string { return keys[k] }), nil, time.Now)
 	if s.Maersk == nil || s.TnT == nil || s.Schedules != nil || s.Tracking != nil {
 		t.Fatalf("partial live set: %+v", s)
+	}
+	// The Maersk consumer key alone is enough (the secret is optional).
+	delete(keys, "FARMEXC_MAERSK_CLIENT_SECRET")
+	if s = Build(FromEnv(func(k string) string { return keys[k] }), nil, time.Now); s.Maersk == nil {
+		t.Fatal("Maersk with a consumer key only")
 	}
 }
 
@@ -181,6 +197,14 @@ func TestTrackAndApply(t *testing.T) {
 	if _, err := FirstAnswer(ctx, s.Trackers()[:1], "UNKNOWN0000"); err == nil {
 		t.Fatal("unknown container must fail")
 	}
+	if _, err := s.Tracking.Events(ctx, "UNKNOWN0000"); !errors.Is(err, ErrUnknownContainer) {
+		t.Fatalf("terminal49 unknown container: %v", err)
+	}
+	bad := &Tracking{BaseURL: s.Tracking.BaseURL, Key: "wrong", HTTP: s.Tracking.HTTP}
+	var he *HTTPError
+	if _, err := bad.Events(ctx, "SIMU1234567"); !errors.As(err, &he) || he.Status != 401 {
+		t.Fatalf("terminal49 bad key: %v", err)
+	}
 	es, err := FirstAnswer(ctx, []Tracker{Mock{}, s.Tracking}, "SIMU1234567")
 	if err != nil || len(es) != 4 || es[0].ID != "t1" {
 		t.Fatalf("fallthrough: %+v %v", es, err)
@@ -233,6 +257,12 @@ func TestMaerskLanes(t *testing.T) {
 	}
 	if atomic.LoadInt64(&calls) != before+1 {
 		t.Fatal("token must be reused while valid")
+	}
+	// Consumer key only: no token call, Consumer-Key header alone.
+	ck := &Maersk{BaseURL: s.Maersk.BaseURL, ClientID: "cid", HTTP: s.Maersk.HTTP, Now: s.Maersk.Now}
+	before = atomic.LoadInt64(&calls)
+	if ls, err := ck.Lanes(ctx, logistics.Ocean, "BDCGP", "MYPKG", false); err != nil || len(ls) != 1 || atomic.LoadInt64(&calls) != before+1 {
+		t.Fatalf("consumer key only: %+v %v", ls, err)
 	}
 	if ls, err := s.Maersk.Lanes(ctx, logistics.Air, "DAC", "KUL", false); err != nil || ls != nil {
 		t.Fatal("Maersk answers ocean only")
@@ -363,6 +393,10 @@ func TestBadResponses(t *testing.T) {
 			w.Write([]byte(`{"token_type":"Bearer"}`))
 			return
 		}
+		if r.URL.Path == "/containers" {
+			w.Write([]byte(`{"data":[{"id":"x"}]}`))
+			return
+		}
 		w.Write([]byte(`{not json`))
 	}))
 	defer srv.Close()
@@ -379,5 +413,49 @@ func TestBadResponses(t *testing.T) {
 	m := &Maersk{BaseURL: srv.URL, TokenURL: srv.URL + "/token", ClientID: "c", Secret: "s", HTTP: srv.Client()}
 	if _, err := m.Lanes(ctx, logistics.Ocean, "A", "B", false); !errors.Is(err, ErrBadResponse) {
 		t.Fatalf("maersk without token: %v", err)
+	}
+	m.Secret = ""
+	if _, err := m.Lanes(ctx, logistics.Ocean, "A", "B", false); !errors.Is(err, ErrBadResponse) {
+		t.Fatalf("maersk bad offers: %v", err)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/p2p/point-to-point-routes":
+			w.Write([]byte(`[]`))
+		case r.URL.Path == "/tnt/events":
+			http.Error(w, `{"message":"not found"}`, 404)
+		case strings.HasPrefix(r.URL.Path, "/maersk/"):
+			http.Error(w, `{"message":"bad key"}`, 401)
+		case r.URL.Path == "/t49/containers":
+			w.Write([]byte(`{"data":[]}`))
+		default:
+			http.Error(w, "?", 500)
+		}
+	}))
+	defer srv.Close()
+	env := map[string]string{"FARMEXC_PARTNERS": "live", "FARMEXC_DCSA_SCHEDULES_URL": srv.URL + "/p2p",
+		"FARMEXC_DCSA_TNT_URL": srv.URL + "/tnt", "FARMEXC_MAERSK_CLIENT_ID": "x", "FARMEXC_MAERSK_API_URL": srv.URL + "/maersk",
+		"FARMEXC_TRACKING_URL": srv.URL + "/t49", "FARMEXC_TRACKING_KEY": "k"}
+	s := Build(FromEnv(func(k string) string { return env[k] }), srv.Client(), func() time.Time { return t0 })
+	rs := s.Check(context.Background(), t0)
+	if len(rs) != 4 {
+		t.Fatalf("%+v", rs)
+	}
+	want := map[string]bool{"DCSA schedules": true, "DCSA track & trace": true, "Maersk spot offers": false, "Terminal49 tracking": true}
+	for _, r := range rs {
+		if want[r.Name] != r.OK {
+			t.Errorf("%s: %+v", r.Name, r)
+		}
+	}
+	var b strings.Builder
+	if PrintChecks(&b, rs) || !strings.Contains(b.String(), "FAILED Maersk spot offers") {
+		t.Fatalf("print: %s", b.String())
+	}
+	b.Reset()
+	if PrintChecks(&b, rs[:1]) != true || PrintChecks(&b, nil) {
+		t.Fatal("PrintChecks result")
 	}
 }

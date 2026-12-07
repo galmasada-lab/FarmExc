@@ -2,6 +2,7 @@ package connect
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -12,15 +13,16 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 )
 
-// Maersk reads spot ocean offers from the Maersk Product Offers API (developer.maersk.com) with
-// an OAuth2 client-credentials token. It only reads prices: booking stays simulated (D1). Spot
-// prices are kept in memory for CacheFor and never stored (the API terms treat them as
-// session-only).
+// Maersk reads spot ocean offers from the Maersk Product Offers API
+// (GET {base}/offers/v2/offers/brand/{scac}/departuredate/{date}). Access is by onboarding with
+// Maersk, which issues a Consumer Key (sent as Consumer-Key); when a secret is issued too, an
+// OAuth2 client-credentials token is sent as well. It only reads prices: booking stays simulated
+// (D1). Spot prices are kept in memory for CacheFor and never stored.
 type Maersk struct {
 	BaseURL  string
 	TokenURL string
-	ClientID string // also sent as the Consumer-Key header
-	Secret   string
+	ClientID string // the Consumer Key
+	Secret   string // optional
 	Brand    string // carrier brand SCAC, default MAEU
 	HTTP     *http.Client
 	Now      func() time.Time
@@ -86,17 +88,46 @@ type maerskOffers struct {
 	Offers []struct {
 		OfferID string `json:"offerId"`
 		Price   struct {
-			Total struct {
-				Amount   amount `json:"amount"`
-				Currency string `json:"currency"`
-			} `json:"total"`
+			Total    total  `json:"total"`
+			Currency string `json:"currency"`
 		} `json:"price"`
 		RouteSchedulesWithPrices []struct {
 			RouteScheduleFull struct {
-				TransitTime amount `json:"transitTime"` // days
+				TransitTime amount `json:"transitTime"` // minutes (published example "37980")
 			} `json:"routeScheduleFull"`
 		} `json:"routeSchedulesWithPrices"`
 	} `json:"offers"`
+}
+
+// total is price.total: a bare number (published example) or {amount, currency}.
+type total struct {
+	Amount   amount
+	Currency string
+}
+
+func (t *total) UnmarshalJSON(b []byte) error {
+	var obj struct {
+		Amount   amount `json:"amount"`
+		Currency string `json:"currency"`
+	}
+	if len(b) > 0 && b[0] == '{' {
+		if err := json.Unmarshal(b, &obj); err != nil {
+			return err
+		}
+		t.Amount, t.Currency = obj.Amount, obj.Currency
+		return nil
+	}
+	return json.Unmarshal(b, &t.Amount)
+}
+
+// transitDays reads a transit time in minutes, rounded up to whole days.
+func transitDays(a amount) int64 {
+	c, err := cents(string(a))
+	if err != nil || c <= 0 {
+		return 0
+	}
+	mins := (c + 99) / 100
+	return (mins + 24*60 - 1) / (24 * 60)
 }
 
 // Lanes implements logistics.LaneSource for ocean port pairs.
@@ -116,9 +147,12 @@ func (m *Maersk) Lanes(ctx context.Context, mode logistics.Mode, from, to string
 	}
 	m.mu.Unlock()
 
-	tok, err := m.accessToken(ctx)
-	if err != nil {
-		return nil, err
+	var tok string
+	if m.Secret != "" {
+		var err error
+		if tok, err = m.accessToken(ctx); err != nil {
+			return nil, err
+		}
 	}
 	brand := m.Brand
 	if brand == "" {
@@ -126,7 +160,7 @@ func (m *Maersk) Lanes(ctx context.Context, mode logistics.Mode, from, to string
 	}
 	equip := "40DRY"
 	if reefer {
-		equip = "40REF"
+		equip = "40REEF"
 	}
 	q := url.Values{}
 	q.Set("containers", fmt.Sprintf("1x%sx%d", equip, FortyFootKg/1000))
@@ -138,7 +172,9 @@ func (m *Maersk) Lanes(ctx context.Context, mode logistics.Mode, from, to string
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+tok)
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
 	req.Header.Set("Consumer-Key", m.ClientID)
 	var raw maerskOffers
 	if err := doJSON(ctx, m.HTTP, req, &raw); err != nil {
@@ -147,8 +183,12 @@ func (m *Maersk) Lanes(ctx context.Context, mode logistics.Mode, from, to string
 	var lane logistics.Lane
 	found := false
 	for _, o := range raw.Offers {
-		if o.Price.Total.Currency != "USD" {
-			continue // other currencies are skipped rather than converted with a guessed rate
+		cur := o.Price.Total.Currency
+		if cur == "" {
+			cur = o.Price.Currency
+		}
+		if cur != "USD" {
+			continue // other or unstated currencies are skipped, never converted with a guessed rate
 		}
 		c, err := cents(string(o.Price.Total.Amount))
 		if err != nil || c <= 0 {
@@ -156,9 +196,8 @@ func (m *Maersk) Lanes(ctx context.Context, mode logistics.Mode, from, to string
 		}
 		var days int64
 		for _, r := range o.RouteSchedulesWithPrices {
-			d, err := cents(string(r.RouteScheduleFull.TransitTime))
-			if err == nil && d > 0 && (days == 0 || d/100 < days) {
-				days = d / 100
+			if d := transitDays(r.RouteScheduleFull.TransitTime); d > 0 && (days == 0 || d < days) {
+				days = d
 			}
 		}
 		if days <= 0 {

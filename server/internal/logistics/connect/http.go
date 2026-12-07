@@ -107,3 +107,14 @@ func (a *amount) UnmarshalJSON(b []byte) error {
 	*a = amount(s)
 	return nil
 }
+
+// setKey puts an API key in header (default API-Key) when the key is set.
+func setKey(req *http.Request, header, key string) {
+	if key == "" {
+		return
+	}
+	if header == "" {
+		header = "API-Key"
+	}
+	req.Header.Set(header, key)
+}

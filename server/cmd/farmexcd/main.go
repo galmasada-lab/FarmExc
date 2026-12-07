@@ -462,6 +462,16 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "partners-check" {
+		// One read call per logistics partner connector that is on (farmexc-set-keys runs it).
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ok := connect.PrintChecks(os.Stdout, connect.Build(connect.FromEnv(os.Getenv), nil, time.Now).Check(ctx, time.Now()))
+		cancel()
+		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	tuneGC(os.Getenv)
 	cfg, err := LoadConfig(os.Getenv)
