@@ -23,6 +23,17 @@ type Rescue interface {
 	Destinations(ctx context.Context) ([]rescue.Destination, error)
 	PutDestination(ctx context.Context, operator string, d rescue.Destination) error
 	RunPlan(ctx context.Context, operator string) (*rescue.Plan, rescue.Impact, error)
+
+	CreateOffer(ctx context.Context, owner, lotID string, in rescue.OfferInput) (rescue.OfferView, error)
+	LotOffers(ctx context.Context, owner, lotID string) ([]rescue.OfferView, error)
+	OpenOffers(ctx context.Context, buyer string) ([]rescue.OfferView, error)
+	Accept(ctx context.Context, buyer, offerID string) (rescue.Deal, error)
+	PlaceStanding(ctx context.Context, buyer string, in rescue.StandingInput) (rescue.StandingView, error)
+	MyStanding(ctx context.Context, buyer string) ([]rescue.StandingView, error)
+	CancelStanding(ctx context.Context, buyer, id string) (rescue.StandingView, error)
+	SellToStanding(ctx context.Context, owner, lotID string, in rescue.SellInput) (rescue.Deal, error)
+	Shipments(ctx context.Context, account string) ([]rescue.ShipmentView, error)
+	AdvanceShipment(ctx context.Context, actor, id, to, note string) (rescue.ShipmentView, error)
 }
 
 // CatalogEntry is one product as the intake form needs it.
@@ -44,6 +55,130 @@ func (s *Server) rescueRoutes(m *http.ServeMux) {
 	m.HandleFunc("PUT /api/v1/admin/rescue/destinations/{id}", s.admin(s.rescuePutDestination))
 	m.HandleFunc("POST /api/v1/admin/rescue/plan", s.admin(s.rescuePlan))
 	m.HandleFunc("GET /api/v1/admin/rescue/lots/{id}/options", s.admin(s.rescueOptions))
+
+	// Fast sales and shipments (participants act for themselves only).
+	m.HandleFunc("POST /api/v1/rescue/lots/{id}/offers", s.authed(s.trader(s.rescueCreateOffer)))
+	m.HandleFunc("GET /api/v1/rescue/lots/{id}/offers", s.authed(s.rescueLotOffers))
+	m.HandleFunc("POST /api/v1/rescue/lots/{id}/sell", s.authed(s.trader(s.rescueSell)))
+	m.HandleFunc("GET /api/v1/rescue/offers", s.authed(s.rescueOpenOffers))
+	m.HandleFunc("POST /api/v1/rescue/offers/{id}/accept", s.authed(s.trader(s.rescueAccept)))
+	m.HandleFunc("GET /api/v1/rescue/standing-orders", s.authed(s.rescueMyStanding))
+	m.HandleFunc("POST /api/v1/rescue/standing-orders", s.authed(s.trader(s.rescuePlaceStanding)))
+	m.HandleFunc("POST /api/v1/rescue/standing-orders/{id}/cancel", s.authed(s.rescueCancelStanding))
+	m.HandleFunc("GET /api/v1/rescue/shipments", s.authed(s.rescueShipments))
+	m.HandleFunc("POST /api/v1/rescue/shipments/{id}/inspect", s.authed(s.rescueInspect))
+	m.HandleFunc("POST /api/v1/admin/rescue/shipments/{id}/advance", s.admin(s.rescueAdvance))
+}
+
+// trader limits a handler to participant accounts (operators and market makers do not trade
+// produce).
+func (s *Server) trader(h authedHandler) authedHandler {
+	return func(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+		if c.Role != auth.RoleTrader {
+			fail(w, http.StatusForbidden, "only participant accounts buy and sell produce")
+			return
+		}
+		h(w, r, c)
+	}
+}
+
+// rescueDo runs one service call and writes its result (status on success).
+func rescueDo[T any](s *Server, w http.ResponseWriter, status int, f func() (T, error)) {
+	if !s.rescueOK(w) {
+		return
+	}
+	v, err := f()
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, status, v, "")
+}
+
+func (s *Server) rescueCreateOffer(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.OfferInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.OfferView, error) {
+		return s.Rescue.CreateOffer(r.Context(), c.Sub, r.PathValue("id"), in)
+	})
+}
+
+func (s *Server) rescueLotOffers(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.OfferView, error) {
+		return s.Rescue.LotOffers(r.Context(), c.Sub, r.PathValue("id"))
+	})
+}
+
+func (s *Server) rescueSell(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.SellInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Deal, error) {
+		return s.Rescue.SellToStanding(r.Context(), c.Sub, r.PathValue("id"), in)
+	})
+}
+
+func (s *Server) rescueOpenOffers(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.OfferView, error) { return s.Rescue.OpenOffers(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueAccept(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Deal, error) {
+		return s.Rescue.Accept(r.Context(), c.Sub, r.PathValue("id"))
+	})
+}
+
+func (s *Server) rescueMyStanding(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.StandingView, error) { return s.Rescue.MyStanding(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescuePlaceStanding(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.StandingInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.StandingView, error) {
+		return s.Rescue.PlaceStanding(r.Context(), c.Sub, in)
+	})
+}
+
+func (s *Server) rescueCancelStanding(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.StandingView, error) {
+		return s.Rescue.CancelStanding(r.Context(), c.Sub, r.PathValue("id"))
+	})
+}
+
+func (s *Server) rescueShipments(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.ShipmentView, error) { return s.Rescue.Shipments(r.Context(), c.Sub) })
+}
+
+type shipmentNote struct {
+	State string `json:"state,omitempty"`
+	Note  string `json:"note"`
+}
+
+func (s *Server) rescueInspect(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in shipmentNote
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
+		return s.Rescue.AdvanceShipment(r.Context(), c.Sub, r.PathValue("id"), "inspected", in.Note)
+	})
+}
+
+func (s *Server) rescueAdvance(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in shipmentNote
+	if !decode(w, r, &in) {
+		return
+	}
+	s.logger().Info("operator rescue shipment", "operator", c.Sub, "id", r.PathValue("id"), "state", in.State)
+	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
+		return s.Rescue.AdvanceShipment(r.Context(), "", r.PathValue("id"), in.State, in.Note)
+	})
 }
 
 func (s *Server) rescueOK(w http.ResponseWriter) bool {
