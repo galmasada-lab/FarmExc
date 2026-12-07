@@ -247,9 +247,22 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow, participant profiles, surveillance)
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow, participant profiles, surveillance; rescue engine and logistics in internal/rescue and internal/logistics)
 web/             Next.js static site: public portal, trading screen, portfolio (with participant profile), operator desk (/admin/: surveillance, identity review, deliveries, receipts, market controls); Playwright checks in web/e2e
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers), docker-compose.yml, Caddyfiles, web.Dockerfile, rehearse.sh
 .github/         CI and the daily 10:00 progress report (Israel time)
 ```
+
+## 12. No Harvest Wasted engine and logistics (Phase 5, D11)
+
+Design: `docs/research/surplus-rescue-engine.md`, `docs/research/logistics-engine-blueprint.md`. Acceptance test: `docs/research/worked-example-bangladesh-potatoes.md` (`server/internal/rescue/bangladesh_test.go`).
+
+- **Packages.** `server/internal/rescue` (catalogue, clock, valuation, optimiser, offers, impact, seed data) and `server/internal/logistics` (rates, corridors, consolidation, hold, shipments, carrier auction). Pure Go, no new dependencies, no database access yet; the API and PostgreSQL tables wrap them later.
+- **Units.** Money in US cents, quantities in kg, days and °C as integers (D3, D8). Distances use float64 great-circle maths rounded to whole km before touching money (road km = 1.3 × great-circle).
+- **Clock.** Remaining days = product shelf life at the lot's storage − age; a cold-stored lot shipped without cold chain gets at most the ambient shelf life; `sell_by` (e.g. the new crop) caps both. A route qualifies only if it arrives with the pathway's minimum days left.
+- **Valuation (per tonne).** net = delivered price − prep (grading, bagging) − freight at the full-load rate + corridor fee − duty − spoilage (loss bps/day × transit days, halved in reefer) − risk (rejection bps) − FarmExc fee (default 0, D10). The best route per destination is kept; the farmer's floor applies to commercial and processor rungs only.
+- **Optimiser.** Min-cost flow (successive shortest paths, 1 t units) over lots → destinations → capacity, maximising total net; every lot has a local feed/compost fallback with unlimited capacity, so all kg are always placed. Lots on the same destination and route are pooled into loads (radius 80 km); groups whose real freight exceeds the full-load rate are charged the difference per tonne and re-solved (3 rounds, best plan kept). Remainders under 1 t go to the lot's best option with room left.
+- **Fast sale.** Instant offer to the top N options (first accept wins, timer), descending clock auction that stops at the floor, standing rescue orders priced from a reference price minus a discount and turned into destinations; split lots are simply several assignments of one lot. Everything is `simulated` (D1); no code accepts on a party's behalf.
+- **Logistics.** `RateSource` interface; v0 `Tables` quote road (domestic or where a corridor rule says there is a land border), and lane routes truck → port/airport → lane → truck with node charges, low/high ranges, all marked estimates. `Multi` merges sources and survives a failing one. Shipment states booked → goods_in_transit → arrived → inspected (cancel from booked), carrying the escrow id. Reverse auction: lowest bid plus up to 50% penalty for a weak partner score (on-time, temperature breaches, claims); new partners score 700/1000.
+- **Seed data.** `rescue/seed/*.psv` is exported from Supabase `worldsift.farmexc` with `seed/export.sql` (institutional rows only; no e-mail, phone or person columns; opted-out rows excluded) and embedded; a test checks every catalogue pathway is backed by a research row.

@@ -1,0 +1,213 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/rescue"
+)
+
+// No Harvest Wasted (ARCHITECTURE.md §12, D11). Simulation mode: every lot, option, plan and
+// impact figure is simulated; no goods or money move.
+
+// Rescue is the surplus rescue service (package rescue).
+type Rescue interface {
+	Submit(ctx context.Context, owner string, in rescue.LotInput) (rescue.LotView, error)
+	Mine(ctx context.Context, owner string) ([]rescue.LotView, error)
+	Withdraw(ctx context.Context, owner, id string) (rescue.LotView, error)
+	Options(ctx context.Context, owner, id string) (rescue.Valuation, error)
+	Feed(ctx context.Context, product string) ([]rescue.FeedItem, error)
+	LatestImpact(ctx context.Context) (rescue.PublicImpact, error)
+	Destinations(ctx context.Context) ([]rescue.Destination, error)
+	PutDestination(ctx context.Context, operator string, d rescue.Destination) error
+	RunPlan(ctx context.Context, operator string) (*rescue.Plan, rescue.Impact, error)
+}
+
+// CatalogEntry is one product as the intake form needs it.
+type CatalogEntry struct {
+	Code     string   `json:"code"`
+	Name     string   `json:"name"`
+	Pathways []string `json:"pathways"`
+}
+
+func (s *Server) rescueRoutes(m *http.ServeMux) {
+	m.HandleFunc("GET /api/v1/rescue/catalog", s.rescueCatalog)
+	m.HandleFunc("GET /api/v1/rescue/feed", s.rescueFeed)
+	m.HandleFunc("GET /api/v1/rescue/impact", s.rescueImpact)
+	m.HandleFunc("GET /api/v1/rescue/lots", s.authed(s.rescueMine))
+	m.HandleFunc("POST /api/v1/rescue/lots", s.authed(s.rescueSubmit))
+	m.HandleFunc("GET /api/v1/rescue/lots/{id}/options", s.authed(s.rescueOptions))
+	m.HandleFunc("POST /api/v1/rescue/lots/{id}/withdraw", s.authed(s.rescueWithdraw))
+	m.HandleFunc("GET /api/v1/admin/rescue/destinations", s.admin(s.rescueDestinations))
+	m.HandleFunc("PUT /api/v1/admin/rescue/destinations/{id}", s.admin(s.rescuePutDestination))
+	m.HandleFunc("POST /api/v1/admin/rescue/plan", s.admin(s.rescuePlan))
+	m.HandleFunc("GET /api/v1/admin/rescue/lots/{id}/options", s.admin(s.rescueOptions))
+}
+
+func (s *Server) rescueOK(w http.ResponseWriter) bool {
+	if s.Rescue == nil {
+		fail(w, http.StatusServiceUnavailable, "rescue service not configured")
+		return false
+	}
+	return true
+}
+
+func rescueFail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, rescue.ErrNotFound):
+		fail(w, http.StatusNotFound, "not found")
+	case errors.Is(err, rescue.ErrState):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, rescue.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+	default:
+		fail(w, http.StatusServiceUnavailable, "rescue service unavailable")
+	}
+}
+
+func (s *Server) rescueCatalog(w http.ResponseWriter, _ *http.Request) {
+	cat := rescue.DefaultCatalog()
+	out := []CatalogEntry{}
+	for _, code := range []string{"potato", "tomato", "onion", "citrus", "dates", "wheat", "maize", "rice"} {
+		p, ok := cat[code]
+		if !ok {
+			continue
+		}
+		e := CatalogEntry{Code: p.Code, Name: p.Name}
+		for _, pw := range p.Pathways {
+			e.Pathways = append(e.Pathways, pw.Kind.String()+":"+pw.Code)
+		}
+		out = append(out, e)
+	}
+	writeJSON(w, http.StatusOK, out, "")
+}
+
+func (s *Server) rescueFeed(w http.ResponseWriter, r *http.Request) {
+	if !s.rescueOK(w) {
+		return
+	}
+	f, err := s.Rescue.Feed(r.Context(), r.URL.Query().Get("product"))
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f, "")
+}
+
+func (s *Server) rescueImpact(w http.ResponseWriter, r *http.Request) {
+	if !s.rescueOK(w) {
+		return
+	}
+	im, err := s.Rescue.LatestImpact(r.Context())
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, im, "")
+}
+
+func (s *Server) rescueMine(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	if !s.rescueOK(w) {
+		return
+	}
+	ls, err := s.Rescue.Mine(r.Context(), c.Sub)
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ls, "")
+}
+
+func (s *Server) rescueSubmit(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	if c.Role != auth.RoleTrader {
+		fail(w, http.StatusForbidden, "only participant accounts report surplus")
+		return
+	}
+	var in rescue.LotInput
+	if !s.rescueOK(w) || !decode(w, r, &in) {
+		return
+	}
+	l, err := s.Rescue.Submit(r.Context(), c.Sub, in)
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, l, "")
+}
+
+func (s *Server) rescueOptions(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	if !s.rescueOK(w) {
+		return
+	}
+	owner := c.Sub
+	if c.Role == auth.RoleAdmin {
+		owner = ""
+	}
+	v, err := s.Rescue.Options(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v, "")
+}
+
+func (s *Server) rescueWithdraw(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	if !s.rescueOK(w) {
+		return
+	}
+	l, err := s.Rescue.Withdraw(r.Context(), c.Sub, r.PathValue("id"))
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, l, "")
+}
+
+func (s *Server) rescueDestinations(w http.ResponseWriter, r *http.Request, _ auth.Claims) {
+	if !s.rescueOK(w) {
+		return
+	}
+	ds, err := s.Rescue.Destinations(r.Context())
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ds, "")
+}
+
+func (s *Server) rescuePutDestination(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var d rescue.Destination
+	if !s.rescueOK(w) || !decode(w, r, &d) {
+		return
+	}
+	if d.ID != r.PathValue("id") {
+		fail(w, http.StatusBadRequest, "id in body must match the path")
+		return
+	}
+	if err := s.Rescue.PutDestination(r.Context(), c.Sub, d); err != nil {
+		rescueFail(w, err)
+		return
+	}
+	s.logger().Info("operator rescue destination", "operator", c.Sub, "id", d.ID)
+	writeJSON(w, http.StatusOK, d, "")
+}
+
+type planResp struct {
+	Plan   *rescue.Plan  `json:"plan"`
+	Impact rescue.Impact `json:"impact"`
+}
+
+func (s *Server) rescuePlan(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	if !s.rescueOK(w) {
+		return
+	}
+	p, im, err := s.Rescue.RunPlan(r.Context(), c.Sub)
+	if err != nil {
+		rescueFail(w, err)
+		return
+	}
+	s.logger().Info("operator rescue plan", "operator", c.Sub, "kg", p.TotalKg)
+	writeJSON(w, http.StatusOK, planResp{Plan: p, Impact: im}, "")
+}

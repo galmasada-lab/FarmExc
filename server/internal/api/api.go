@@ -49,6 +49,8 @@ type Server struct {
 	Profiles Profiles
 	// Alerts, if set, serves surveillance alerts to the operator.
 	Alerts Alerts
+	// Rescue, if set, serves the No Harvest Wasted sector (lot intake, feed, impact, plans).
+	Rescue Rescue
 	// Log receives operator actions (nil = slog.Default()).
 	Log *slog.Logger
 }
@@ -135,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 	s.deliveryRoutes(m)
 	s.adminRoutes(m)
 	s.complianceRoutes(m)
+	s.rescueRoutes(m)
 	return recoverer(jsonErrors(m))
 }
 
