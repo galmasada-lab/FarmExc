@@ -55,7 +55,7 @@ func TestEndToEndThroughput(t *testing.T) {
 	}
 	cmd := exec.Command(bin)
 	cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr,
-		"FARMEXC_DATA="+filepath.Join(tmp, "journal"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_SESSION_CLOSE=21:00", "FARMEXC_RATE_LIMITS=off")
+		"FARMEXC_DATA="+filepath.Join(tmp, "journal"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_SESSION_CLOSE=21:00", "FARMEXC_RATE_LIMITS=off", "FARMEXC_MARKET_MAKER=off")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

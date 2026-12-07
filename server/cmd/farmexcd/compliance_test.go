@@ -23,7 +23,7 @@ type node struct {
 
 func startNode(t *testing.T, data, db string) *node {
 	t.Helper()
-	srv, closeAll, err := Build(Config{Listen: "127.0.0.1:0", Data: data, Shards: 2, Secret: []byte(secret), Horizon: 3, DB: db, Close: 21 * time.Hour},
+	srv, closeAll, err := Build(Config{Listen: "127.0.0.1:0", Data: data, Shards: 2, Secret: []byte(secret), Horizon: 3, DB: db, Close: 21 * time.Hour, NoMarketMaker: true},
 		nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

@@ -91,7 +91,7 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	url := "http://" + addr
 	start := func() *exec.Cmd {
 		cmd := exec.Command(bin)
-		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn)
+		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_MARKET_MAKER=off")
 		cmd.Stderr = os.Stderr
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)

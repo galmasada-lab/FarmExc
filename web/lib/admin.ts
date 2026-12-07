@@ -168,3 +168,52 @@ export function haltReasonProblem(reason: string): string | null {
   if (/[<>\n\r]/.test(r)) return "Use plain text on one line.";
   return null;
 }
+
+// ---- simulated market maker (server/internal/marketmaker) ------------------------------------------
+
+export interface MarketMakerSettings {
+  enabled: boolean;
+  flow: boolean;
+  spreadBps: number;
+  levels: number;
+  sizeLots: number;
+  volPct: number;
+  maxPosLots: number;
+  paused: string[];
+}
+
+export interface MarketMakerBook {
+  symbol: string;
+  product: string;
+  quoting: boolean;
+  fairCents: number;
+  orders: number;
+  positionLots: number;
+}
+
+export interface MarketMakerStatus {
+  settings: MarketMakerSettings;
+  accounts: string[];
+  flowTrades: number;
+  lastTick?: string;
+  books: MarketMakerBook[] | null;
+}
+
+/** Same limits as the server's Settings.Validate; null when acceptable. */
+export function marketMakerProblem(s: MarketMakerSettings): string | null {
+  const whole = (n: number) => Number.isInteger(n);
+  if (!whole(s.spreadBps) || s.spreadBps < 2 || s.spreadBps > 2000) return "Spread must be a whole number from 2 to 2,000 basis points.";
+  if (!whole(s.levels) || s.levels < 1 || s.levels > 5) return "Levels must be 1 to 5.";
+  if (!whole(s.sizeLots) || s.sizeLots < 1 || s.sizeLots > 100) return "Size must be 1 to 100 lots.";
+  if (!whole(s.volPct) || s.volPct < 0 || s.volPct > 500) return "Volatility must be 0 to 500% of the seasonal default.";
+  if (!whole(s.maxPosLots) || s.maxPosLots < 1 || s.maxPosLots > 10_000) return "Position limit must be 1 to 10,000 lots.";
+  return null;
+}
+
+export function getMarketMaker(token: string, f?: Fetch) {
+  return call<MarketMakerStatus>("/api/v1/admin/market-maker", { token }, f);
+}
+
+export function updateMarketMaker(token: string, s: MarketMakerSettings, f?: Fetch) {
+  return call<MarketMakerStatus>("/api/v1/admin/market-maker", { method: "PUT", token, body: JSON.stringify(s) }, f);
+}

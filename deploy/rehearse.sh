@@ -115,6 +115,16 @@ expect "WebSocket upgrade through Caddy" "$(curl "${ws[@]}" -H "Origin: $B" "$B/
 expect "WebSocket from another site refused" "$(curl "${ws[@]}" -H 'Origin: https://evil.example' "$B/api/v1/stream" || true)" 403
 tok="$(dc exec -T farmexcd farmexcd admin-token rehearsal | head -1)"
 [[ $tok == ey* ]] && pass "farmexc-admin-token works in the container" || fail "admin token"
+fills() { curl -sk "${R[@]}" "$B/api/v1/fills" -H "Authorization: Bearer $t1" | jq '.data.fills // .data | length'; }
+myfills="$(fills)"
+[[ $myfills -ge 1 ]] && pass "the trade is in the buyer's own history ($myfills fill)" || fail "buyer has no fills"
+quoting=0
+for _ in $(seq 1 30); do
+  quoting="$(curl -sk "${R[@]}" "$B/api/v1/admin/market-maker" -H "Authorization: Bearer $tok" | jq '[.data.books[] | select(.quoting)] | length')"
+  [[ $quoting -ge 6 ]] && break
+  sleep 2
+done
+[[ $quoting -ge 6 ]] && pass "simulated market maker quoting ($quoting books so far)" || fail "market maker not quoting ($quoting)"
 
 echo "== Security on the production stack"
 expect "session without a password refused" \
@@ -132,8 +142,8 @@ expect "no CORS for other sites" \
 echo "== Restart: state survives (journal + database on the host)"
 dc restart >/dev/null 2>&1
 wait_healthy "$B/healthz" "${R[@]}" || fail "/healthz after restart"
-expect "trade still on the tape after restart" \
-  "$(curl -sk "${R[@]}" "$B/api/v1/instruments/$sym/trades" | jq '.data | length')" 1
+t1="$(curl -sk "${R[@]}" -X POST "$B/api/v1/session" -H "$J" -d "{\"account\":\"reh-buyer\",\"password\":\"$pw\"}" | jq -r .data.token)"
+expect "the buyer signs in again and still has its trade after restart" "$(fills)" "$myfills"
 expect "journal owned by the unprivileged farmexcd user" "$(stat -c %u "$work/data/journal")" 10001
 
 echo "== Shared-host mode (another web server owns 80/443; FarmExc on 127.0.0.1:8480)"
@@ -152,8 +162,8 @@ expect "shared mode serves the site over plain HTTP to the proxy" \
   "$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $www" http://127.0.0.1:8480/markets/)" 200
 expect "shared mode publishes nothing on public port 443" \
   "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' --max-time 3 "$B/healthz" || true)" 000
-expect "trade still there in shared mode" \
-  "$(curl -s -H "Host: $www" "http://127.0.0.1:8480/api/v1/instruments/$sym/trades" | jq '.data | length')" 1
+expect "trade history still there in shared mode" \
+  "$(curl -s -H "Host: $www" "http://127.0.0.1:8480/api/v1/fills" -H "Authorization: Bearer $t1" | jq '.data.fills // .data | length')" "$myfills"
 
 echo
 if [[ $failures -gt 0 ]]; then echo "Rehearsal FAILED: $failures check(s)."; exit 1; fi

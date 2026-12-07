@@ -7,6 +7,7 @@ import { DeliveryDesk } from "./DeliveryDesk";
 import { IssueReceipt } from "./IssueReceipt";
 import { KycReview } from "./KycReview";
 import { MarketControls } from "./MarketControls";
+import { MarketMaker } from "./MarketMaker";
 import { Surveillance } from "./Surveillance";
 import { btn, card, field, primary } from "./ui";
 
@@ -126,11 +127,11 @@ export function Admin() {
             <div className="min-w-0 space-y-4">
               <KycReview token={op.token} />
               <MarketControls token={op.token} />
+              <MarketMaker token={op.token} />
             </div>
           </div>
           <p className="text-xs text-muted" data-testid="admin-next">
-            Coming to this desk: a contract wizard and market-maker controls (with the simulated market maker). Every action here works on
-            paper money only.
+            Coming to this desk: a contract wizard. Every action here works on paper money only.
           </p>
         </>
       )}

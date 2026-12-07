@@ -36,6 +36,7 @@ FARMEXC_DATA="$work/journal" \
 FARMEXC_JWT_SECRET="$secret" \
 FARMEXC_DATABASE_URL="$db_url" \
 FARMEXC_RATE_LIMITS=off \
+FARMEXC_MARKET_MAKER=off \
   "$work/farmexcd" >"$work/farmexcd.log" 2>&1 &
 pid=$!
 

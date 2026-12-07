@@ -14,6 +14,9 @@
 //	FARMEXC_DATABASE_URL PostgreSQL DSN of the ledger; if unset it is built from POSTGRES_HOST
 //	                    (default "postgres"), POSTGRES_PORT (5432), POSTGRES_USER, POSTGRES_PASSWORD
 //	                    and POSTGRES_DB, as written to /etc/farmexc/env by deploy/bootstrap.sh
+//	FARMEXC_MARKET_MAKER "on" (default) or "off": the simulated market maker (mm-sim-* accounts)
+//	                    that quotes every product and sends small simulated customer orders
+//	FARMEXC_MM_INTERVAL market maker tick (default 5s)
 //	FARMEXC_RATE_LIMITS "on" (default) or "off": per-address and per-account API rate limits
 //	                    (api.DefaultLimits); "off" only for load tests
 //	GOGC, GOMEMLIMIT    Go runtime settings; default 300 and 1.5 GiB (see tuneGC)
@@ -32,6 +35,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"sync"
@@ -47,6 +51,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
+	"github.com/galmasada-lab/farmexc/server/internal/marketmaker"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/rescue"
@@ -70,6 +75,10 @@ type Config struct {
 	Close   time.Duration // daily session close, offset from midnight UTC
 	// NoRateLimits turns the API rate limits off (FARMEXC_RATE_LIMITS=off; load tests only).
 	NoRateLimits bool
+	// NoMarketMaker turns the simulated market maker off (FARMEXC_MARKET_MAKER=off).
+	NoMarketMaker bool
+	// MMInterval is the market maker's tick (default 5 s).
+	MMInterval time.Duration
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -107,6 +116,21 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		c.NoRateLimits = true
 	default:
 		return c, fmt.Errorf("FARMEXC_RATE_LIMITS=%q: must be on or off", v)
+	}
+	switch v := getenv("FARMEXC_MARKET_MAKER"); v {
+	case "", "on":
+	case "off":
+		c.NoMarketMaker = true
+	default:
+		return c, fmt.Errorf("FARMEXC_MARKET_MAKER=%q: must be on or off", v)
+	}
+	c.MMInterval = 5 * time.Second
+	if v := getenv("FARMEXC_MM_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 50*time.Millisecond || d > time.Hour {
+			return c, errors.New("FARMEXC_MM_INTERVAL must be a duration from 50ms to 1h")
+		}
+		c.MMInterval = d
 	}
 	c.Secret = []byte(getenv("FARMEXC_JWT_SECRET"))
 	if len(c.Secret) < 32 {
@@ -328,8 +352,30 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	dv := &delivery.Service{L: l, Now: now, OnMoney: func(m delivery.Movement) {
 		rk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
 	}}
+	var mm *marketmaker.Bot
+	if !c.NoMarketMaker {
+		for _, acct := range []string{marketmaker.Maker, marketmaker.Flow} {
+			if issued, err := l.Fund(ctx, acct, marketmaker.FundingCents, "initial:"+acct); err != nil {
+				return fail(fmt.Errorf("market maker funding: %w", err))
+			} else if issued {
+				rk.Deposit(acct, marketmaker.FundingCents)
+			}
+		}
+		mm = marketmaker.New(marketmaker.RouterExchange{Router: r, Horizon: c.Horizon}, marketmaker.RiskLedger{Risk: rk}, uint64(now().UnixNano()))
+		mm.Now, mm.Log, mm.File = now, log, filepath.Join(c.Data, "marketmaker.json")
+		if c.MMInterval <= 0 {
+			c.MMInterval = 5 * time.Second
+		}
+		if err := mm.Load(); err != nil {
+			return fail(err)
+		}
+	}
 	stopSched := make(chan struct{})
 	var bg sync.WaitGroup
+	if mm != nil {
+		bg.Add(1)
+		go func() { defer bg.Done(); mm.Run(stopSched, c.MMInterval) }()
+	}
 	bg.Add(3)
 	go func() { defer bg.Done(); runSched(sched, stopSched, log) }()
 	go func() { defer bg.Done(); runLiquidator(rk, r, l, now, stopSched, log) }()
@@ -350,6 +396,9 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits}
+	if mm != nil {
+		gw.MarketMaker = mm
+	}
 	srv := &http.Server{
 		Addr:              c.Listen,
 		Handler:           gw.Handler(),
