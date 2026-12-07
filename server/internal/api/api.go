@@ -47,6 +47,8 @@ type Server struct {
 	Fills FillHistory
 	// Profiles, if set, serves participant profiles and the identity review queue.
 	Profiles Profiles
+	// Waitlist, if set, serves the public launch waitlist form and its operator list.
+	Waitlist Waitlist
 	// Alerts, if set, serves surveillance alerts to the operator.
 	Alerts Alerts
 	// Rescue, if set, serves the No Harvest Wasted sector (lot intake, feed, impact, plans).
@@ -149,6 +151,7 @@ func (s *Server) Handler() http.Handler {
 	s.marketMakerRoutes(m)
 	s.contractRoutes(m)
 	s.rescueRoutes(m)
+	s.waitlistRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 

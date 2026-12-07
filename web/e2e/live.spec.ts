@@ -489,3 +489,48 @@ test("contract wizard on the real exchange: list a long-dated month, then trade 
   const acct = (await (await request.get("/api/v1/account", { headers: { Authorization: `Bearer ${tok}` } })).json()).data;
   expect(acct.initialMarginCents).toBeGreaterThan(0); // the risk engine margins the new contract
 });
+
+test("launch waitlist on the real server: a person joins from the form, a repeat changes nothing, the operator lists and removes it", async ({ browser, request }) => {
+  const opToken = process.env.FARMEXC_E2E_ADMIN_TOKEN;
+  expect(opToken, "live-e2e.sh exports an operator token").toBeTruthy();
+  const email = `grower-${run}@example.org`;
+  const page = await browser.newPage();
+  await open(page, "/join/", 375);
+  const form = page.getByTestId("waitlist-form");
+  await form.getByLabel("Email", { exact: true }).fill(email.toUpperCase());
+  await form.getByLabel("Name").fill("Live Grower");
+  await form.getByLabel("Country").selectOption("IL");
+  await form.getByLabel("What describes you best?").selectOption("farmer");
+  await form.getByLabel(/What do you grow/).fill("avocados, dates");
+  await form.getByLabel(/Email me once/).check();
+  await form.getByRole("button", { name: "Join the launch list" }).click();
+  await expect(page.getByTestId("waitlist-done")).toContainText(email);
+
+  // The same answer for a repeat and for a bot; the server's own rules refuse bad input.
+  const again = await request.post("/api/v1/waitlist", { data: { email, name: "Someone Else", country: "US", role: "buyer", produce: "", consent: true, website: "" } });
+  expect(again.status()).toBe(202);
+  const bot = await request.post("/api/v1/waitlist", { data: { email: `bot-${run}@spam.example`, name: "Bot", country: "US", role: "buyer", produce: "", consent: true, website: "http://spam" } });
+  expect(bot.status()).toBe(202);
+  const noConsent = await request.post("/api/v1/waitlist", { data: { email: `x-${run}@example.org`, name: "No Consent", country: "US", role: "buyer", produce: "", consent: false, website: "" } });
+  expect(noConsent.status()).toBe(422);
+
+  const list = async () => (await (await request.get("/api/v1/admin/waitlist", { headers: { Authorization: `Bearer ${opToken}` } })).json()).data as {
+    signups: { id: number; email: string; name: string; country: string }[];
+  };
+  const mine = (await list()).signups.filter((x) => x.email === email);
+  expect(mine).toHaveLength(1);
+  expect(mine[0]).toMatchObject({ name: "Live Grower", country: "IL" }); // the repeat did not overwrite it
+  expect((await list()).signups.some((x) => x.email.startsWith(`bot-${run}`))).toBe(false);
+
+  // The operator removes it from the desk.
+  const ops = await browser.newPage();
+  await ops.addInitScript((t) => sessionStorage.setItem("farmexc-operator", t), opToken!);
+  await open(ops, "/admin/", 1280);
+  const panel = ops.getByTestId("admin-waitlist");
+  await panel.getByRole("button", { name: `Remove ${email} on request` }).click();
+  await panel.getByRole("button", { name: `Remove ${email}`, exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText(`${email} removed from the list.`);
+  expect((await list()).signups.some((x) => x.email === email)).toBe(false);
+  await page.close();
+  await ops.close();
+});
