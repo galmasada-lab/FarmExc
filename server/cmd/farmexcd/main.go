@@ -50,6 +50,8 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
+	"github.com/galmasada-lab/farmexc/server/internal/logistics"
+	"github.com/galmasada-lab/farmexc/server/internal/logistics/connect"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/marketmaker"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
@@ -287,6 +289,14 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		alerts.Close()
 		l.Close()
 		return nil, nil, fmt.Errorf("rescue: %w", err)
+	}
+	// Logistics partner connectors: off unless FARMEXC_PARTNERS=live and keys are set (DEPLOYMENT.md
+	// Part C). They only read prices and events; bookings stay simulated (D1).
+	if lanes := connect.Build(connect.FromEnv(os.Getenv), nil, now).Lanes(); len(lanes) > 0 {
+		if t, ok := rescueSvc.Rates.(*logistics.Tables); ok {
+			t.Live = lanes
+			log.Info("live logistics partner rates on", "sources", len(lanes))
+		}
 	}
 	if owners, err := profiles.Owners(ctx); err != nil {
 		alerts.Close()

@@ -1,0 +1,12 @@
+{
+  "offers": [
+    {"offerId": "sim-offer-1", "price": {"total": {"amount": "2450.50", "currency": "USD"}},
+     "routeSchedulesWithPrices": [{"routeScheduleFull": {"transitTime": "13"}}]},
+    {"offerId": "sim-offer-2", "price": {"total": {"amount": 2890, "currency": "USD"}},
+     "routeSchedulesWithPrices": [{"routeScheduleFull": {"transitTime": 11}}, {"routeScheduleFull": {"transitTime": "16"}}]},
+    {"offerId": "sim-offer-3", "price": {"total": {"amount": "2100.00", "currency": "EUR"}},
+     "routeSchedulesWithPrices": [{"routeScheduleFull": {"transitTime": "12"}}]},
+    {"offerId": "sim-offer-4", "price": {"total": {"amount": "1999.00", "currency": "USD"}},
+     "routeSchedulesWithPrices": []}
+  ]
+}

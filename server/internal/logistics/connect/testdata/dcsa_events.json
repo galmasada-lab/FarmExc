@@ -1,0 +1,16 @@
+[
+  {"eventID": "e1", "eventType": "EQUIPMENT", "eventClassifierCode": "ACT", "eventDateTime": "2026-12-11T09:00:00Z",
+   "equipmentEventTypeCode": "GTIN", "equipmentReference": "SIMU1234567", "emptyIndicatorCode": "LADEN",
+   "eventLocation": {"UNLocationCode": "BDCGP"}},
+  {"eventID": "e2", "eventType": "EQUIPMENT", "eventClassifierCode": "ACT", "eventDateTime": "2026-12-12T03:00:00Z",
+   "equipmentEventTypeCode": "LOAD", "equipmentReference": "SIMU1234567",
+   "transportCall": {"UNLocationCode": "BDCGP"}},
+  {"eventID": "e3", "eventType": "TRANSPORT", "eventClassifierCode": "ACT", "eventDateTime": "2026-12-12T06:30:00Z",
+   "transportEventTypeCode": "DEPA", "transportCall": {"location": {"UNLocationCode": "BDCGP"}}},
+  {"eventID": "e4", "eventType": "TRANSPORT", "eventClassifierCode": "EST", "eventDateTime": "2026-12-23T06:00:00Z",
+   "transportEventTypeCode": "ARRI", "transportCall": {"UNLocationCode": "MYPKG"}},
+  {"eventID": "e5", "eventType": "EQUIPMENT", "eventClassifierCode": "ACT", "eventDateTime": "2026-12-23T14:00:00Z",
+   "equipmentEventTypeCode": "DISC", "equipmentReference": "SIMU1234567", "eventLocation": {"UNLocationCode": "MYPKG"}},
+  {"eventID": "e6", "eventType": "EQUIPMENT", "eventClassifierCode": "ACT", "eventDateTime": "bad-date",
+   "equipmentEventTypeCode": "GTOT", "equipmentReference": "SIMU1234567"}
+]
