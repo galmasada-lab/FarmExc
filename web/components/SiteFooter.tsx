@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { NAV } from "@/lib/nav";
+import { NAV, POLICIES } from "@/lib/nav";
 
 export function SiteFooter() {
   return (
@@ -14,18 +14,32 @@ export function SiteFooter() {
             are not market quotes.
           </p>
         </div>
-        <nav aria-label="Footer" className="md:justify-self-end">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">FarmExc</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {NAV.map((n) => (
-              <li key={n.href}>
-                <Link href={n.href} className="text-muted hover:text-fg">
-                  {n.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="flex flex-wrap gap-x-16 gap-y-8 md:justify-self-end">
+          <nav aria-label="Footer">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">FarmExc</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {NAV.map((n) => (
+                <li key={n.href}>
+                  <Link href={n.href} className="text-muted hover:text-fg">
+                    {n.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Policies">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Policies</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {POLICIES.map((n) => (
+                <li key={n.href}>
+                  <Link href={n.href} className="text-muted hover:text-fg">
+                    {n.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
       </div>
       <div className="border-t border-line">
         <p className="mx-auto max-w-page px-4 py-4 text-xs text-muted">

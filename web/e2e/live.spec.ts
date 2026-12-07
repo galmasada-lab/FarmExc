@@ -534,3 +534,32 @@ test("launch waitlist on the real server: a person joins from the form, a repeat
   await page.close();
   await ops.close();
 });
+
+test("fees and data choices on the real server: the fee page shows what the ledger charged, choices are kept", async ({ page, request }) => {
+  const me = `e2e-f-${run}`;
+  const s = (await (await signIn(request, me)).json()).data;
+  const other = await session(request, `e2e-g-${run}`);
+  const sym = "FX-CRN-SPOT";
+  const crn = ((await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; settlementCents: number }[]).find((i) => i.symbol === sym)!;
+  // The other account rests an offer; this account takes it: this account pays the taker fee, the other the maker fee.
+  expect((await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${other}` }, data: { symbol: sym, side: "sell", type: "limit", tif: "gtc", priceCents: crn.settlementCents, qty: 1 } })).status()).toBe(200);
+  expect((await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${s.token}` }, data: { symbol: sym, side: "buy", type: "limit", tif: "ioc", priceCents: crn.settlementCents, qty: 1 } })).status()).toBe(200);
+  const fee = async (tok: string) => (await (await request.get("/api/v1/fills", { headers: { Authorization: `Bearer ${tok}` } })).json()).data.fills[0].feeCents as number;
+  const usd = (c: number) => `$${(c / 100).toFixed(2)} per contract`;
+
+  await open(page, "/fees/", 1280);
+  const rows = page.getByTestId("fee-row");
+  await expect(rows.nth(1)).toContainText(usd(await fee(s.token)));
+  await expect(rows.nth(2)).toContainText(usd(await fee(other)));
+
+  await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(s));
+  await open(page, "/portfolio/", 1280);
+  const share = page.getByTestId("data-choices").getByRole("checkbox", { name: /Show buyers who is selling/ });
+  await expect(share).not.toBeChecked();
+  await share.check();
+  await expect(page.getByTestId("dc-saved")).toHaveText("Show buyers who is selling: on. Saved.");
+  const stored = (await (await request.get("/api/v1/profile/consent", { headers: { Authorization: `Bearer ${s.token}` } })).json()).data;
+  expect(stored).toMatchObject({ shareWithBuyers: true, contactByPartners: false });
+  await page.reload();
+  await expect(page.getByTestId("data-choices").getByRole("checkbox", { name: /Show buyers who is selling/ })).toBeChecked();
+});

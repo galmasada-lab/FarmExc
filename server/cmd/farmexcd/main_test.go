@@ -199,8 +199,30 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	if !strings.Contains(tapeBefore, "22975") {
 		t.Fatalf("trade not on tape: %s", tapeBefore)
 	}
+	// Data choices: off by default, saved, kept across the restart below.
+	if c := get("/api/v1/profile/consent", tok)["data"].(map[string]any); c["shareWithBuyers"] != false || c["contactByPartners"] != false {
+		t.Fatalf("data choices not off by default: %v", c)
+	}
+	creq, _ := http.NewRequest("PUT", url+"/api/v1/profile/consent", strings.NewReader(`{"shareWithBuyers":false,"contactByPartners":true}`))
+	creq.Header.Set("Authorization", "Bearer "+tok)
+	creq.Header.Set("Content-Type", "application/json")
+	if resp, err := http.DefaultClient.Do(creq); err != nil || resp.StatusCode != 200 {
+		t.Fatalf("save data choices: %v %v", resp, err)
+	}
 	stop(cmd)
 	cmd = start()
+	if c := get("/api/v1/profile/consent", tok)["data"].(map[string]any); c["shareWithBuyers"] != false || c["contactByPartners"] != true {
+		t.Fatalf("data choices after restart: %v", c)
+	}
+	// The public fee page shows exactly what the ledger charged on this trade (BACKLOG G2).
+	fees := get("/api/v1/fees", "")["data"].(map[string]any)
+	charged := func(t2 string) any {
+		fs := get("/api/v1/fills", t2)["data"].(map[string]any)["fills"].([]any)
+		return fs[0].(map[string]any)["feeCents"]
+	}
+	if fees["makerCents"] != charged(tok) || fees["takerCents"] != charged(other) || fees["membershipCents"] != float64(0) {
+		t.Fatalf("fee page %v; charged maker %v, taker %v", fees, charged(tok), charged(other))
+	}
 	if after := book(); after != before {
 		t.Fatalf("book changed across restart: %s vs %s", before, after)
 	}

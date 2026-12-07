@@ -46,6 +46,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/consent"
 	"github.com/galmasada-lab/farmexc/server/internal/credentials"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
@@ -275,13 +276,14 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	l, err := ledger.Open(ctx, c.DB, ledger.DefaultFees)
+	fees := ledger.DefaultFees // one schedule for the ledger, the risk engine and the public fee page
+	l, err := ledger.Open(ctx, c.DB, fees)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ledger: %w", err)
 	}
 	hub := marketdata.NewHub(c.Shards)
 	poster := posting.New(l, c.Shards)
-	rk := risk.New(ledger.DefaultFees)
+	rk := risk.New(fees)
 	alerts := &surveillance.Store{DB: l.DB, Now: now, Log: log}
 	alerts.Start()
 	detector := surveillance.New(surveillance.Config{}, alerts.Raise)
@@ -419,7 +421,8 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		limits = nil
 	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
-		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now}, Log: log,
+		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
+		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now}
 	if mm != nil {
 		gw.MarketMaker = mm

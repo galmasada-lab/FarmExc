@@ -347,3 +347,26 @@ CREATE TABLE IF NOT EXISTS waitlist_signups (
     produce    text   NOT NULL DEFAULT '' CHECK (length(produce) <= 120),
     created_ms bigint NOT NULL
 );
+
+-- Data consent (BACKLOG G1, /data/ page): two opt-in choices per account, off unless the account
+-- turns them on. Every change is kept in consent_events (append-only).
+CREATE TABLE IF NOT EXISTS data_consents (
+    account             text    PRIMARY KEY CHECK (account ~ '^[a-z0-9][a-z0-9_-]{2,31}$'),
+    share_with_buyers   boolean NOT NULL DEFAULT false,
+    contact_by_partners boolean NOT NULL DEFAULT false,
+    updated_ms          bigint  NOT NULL
+);
+CREATE TABLE IF NOT EXISTS consent_events (
+    id                  bigserial PRIMARY KEY,
+    account             text    NOT NULL,
+    ts_ms               bigint  NOT NULL,
+    share_with_buyers   boolean NOT NULL,
+    contact_by_partners boolean NOT NULL
+);
+CREATE INDEX IF NOT EXISTS consent_events_account ON consent_events (account, ts_ms);
+DROP TRIGGER IF EXISTS consent_events_append_only ON consent_events;
+DROP TRIGGER IF EXISTS consent_events_no_truncate ON consent_events;
+CREATE TRIGGER consent_events_append_only BEFORE UPDATE OR DELETE ON consent_events
+    FOR EACH ROW EXECUTE FUNCTION farmexc_append_only();
+CREATE TRIGGER consent_events_no_truncate BEFORE TRUNCATE ON consent_events
+    FOR EACH STATEMENT EXECUTE FUNCTION farmexc_append_only();

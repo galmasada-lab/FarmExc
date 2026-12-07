@@ -12,6 +12,8 @@ export const PAGES = [
   { name: "trade", path: "/trade/" },
   { name: "portfolio", path: "/portfolio/" },
   { name: "join", path: "/join/" },
+  { name: "data", path: "/data/" },
+  { name: "fees", path: "/fees/" },
   { name: "simulation", path: "/simulation/" },
   { name: "admin", path: "/admin/" },
   { name: "rescue", path: "/rescue/" },
