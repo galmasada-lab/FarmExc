@@ -843,3 +843,77 @@ func TestPreviewWithoutRiskView(t *testing.T) {
 		t.Fatalf("preview without risk: %d", r.Status)
 	}
 }
+
+func TestFillsEndpoint(t *testing.T) {
+	ctx := context.Background()
+	l, err := ledger.Open(ctx, pgtest.DSN(t), ledger.DefaultFees)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	e := newEnv(t, t.TempDir())
+	e.ts.Close()
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub, Fills: l}).Handler())
+	alice := signerTok(t, signer, "alice")
+	base := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC).UnixNano()
+	var fs []ledger.Fill
+	for i := uint64(1); i <= 5; i++ {
+		sym := "FX-WHT-Z26"
+		if i == 5 {
+			sym = "FX-WHT-SPOT"
+		}
+		fs = append(fs, ledger.Fill{Shard: 0, TradeID: i, Seq: i, TSNanos: base + int64(i)*1e9, Symbol: sym, PriceCents: 23000, Qty: int64(i),
+			Taker: "alice", Maker: "bob", TakerSide: "buy", NotionalCents: 23000 * 50 * int64(i), Spot: i == 5})
+	}
+	if err := l.PostTrades(ctx, 0, 5, fs); err != nil {
+		t.Fatal(err)
+	}
+	r := e.call("GET", "/api/v1/fills?limit=2", alice, nil)
+	var p FillsPage
+	if err := json.Unmarshal(r.Data, &p); err != nil || r.Status != 200 {
+		t.Fatalf("fills: %d %s %v", r.Status, r.Data, err)
+	}
+	if len(p.Fills) != 2 || p.Fills[0].ID != "s0:t5" || p.Fills[0].Side != "buy" || p.Fills[0].Liquidity != "taker" ||
+		p.Fills[0].FeeCents != 5*150 || p.Fills[0].NotionalCents != 23000*50*5 || p.Fills[0].TimeMs != (base+5e9)/1e6 || p.Next == "" {
+		t.Fatalf("first page: %s", r.Data)
+	}
+	if strings.Contains(string(r.Data), "bob") {
+		t.Fatalf("counterparty disclosed: %s", r.Data)
+	}
+	r = e.call("GET", "/api/v1/fills?limit=2&before="+p.Next, alice, nil)
+	json.Unmarshal(r.Data, &p)
+	if len(p.Fills) != 2 || p.Fills[0].ID != "s0:t3" || p.Next == "" {
+		t.Fatalf("second page: %s", r.Data)
+	}
+	r = e.call("GET", "/api/v1/fills?symbol=FX-WHT-SPOT", signerTok(t, signer, "bob"), nil)
+	p = FillsPage{}
+	json.Unmarshal(r.Data, &p)
+	if len(p.Fills) != 1 || p.Fills[0].Side != "sell" || p.Fills[0].Liquidity != "maker" || p.Fills[0].FeeCents != 5*50 || p.Next != "" {
+		t.Fatalf("bob's spot fills: %s", r.Data)
+	}
+	r = e.call("GET", "/api/v1/fills", signerTok(t, signer, "carol"), nil)
+	if r.Status != 200 || strings.TrimSpace(string(r.Data)) != `{"fills":[]}` {
+		t.Fatalf("empty history: %d %s", r.Status, r.Data)
+	}
+	for path, want := range map[string]int{
+		"/api/v1/fills?limit=0":           400,
+		"/api/v1/fills?limit=501":         400,
+		"/api/v1/fills?limit=x":           400,
+		"/api/v1/fills?symbol=FX-XXX-Z26": 400,
+		"/api/v1/fills?before=1.2":        400,
+		"/api/v1/fills?before=1.0.1":      200,
+	} {
+		if r := e.call("GET", path, alice, nil); r.Status != want {
+			t.Fatalf("%s: %d %s, want %d", path, r.Status, r.Error, want)
+		}
+	}
+	if r := e.call("GET", "/api/v1/fills", "", nil); r.Status != 401 {
+		t.Fatalf("no token: %d", r.Status)
+	}
+	e.ts.Close()
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub}).Handler())
+	if r := e.call("GET", "/api/v1/fills", alice, nil); r.Status != 503 {
+		t.Fatalf("not configured: %d", r.Status)
+	}
+}

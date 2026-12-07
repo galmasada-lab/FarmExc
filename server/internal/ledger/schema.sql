@@ -61,6 +61,9 @@ CREATE TABLE IF NOT EXISTS trades (
     PRIMARY KEY (shard, trade_id)
 );
 CREATE INDEX IF NOT EXISTS trades_symbol_ts ON trades (symbol, ts_ns);
+-- An account's own trade history (GET /api/v1/fills), newest first.
+CREATE INDEX IF NOT EXISTS trades_buyer_ts ON trades (buyer, ts_ns);
+CREATE INDEX IF NOT EXISTS trades_seller_ts ON trades (seller, ts_ns);
 
 -- Daily variation settlement (futures). One marker per settled session end, and per account the
 -- cost-basis adjustment that moved its unrealised P&L into cash (cost := position × settlement).
