@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import type { Instrument } from "../lib/api";
 import { PRODUCTS } from "../lib/products";
 import { MockExchange, routeStream } from "./exchange";
+import { RescueMock } from "./rescue-mock";
 
 /** Browser clock for screens that depend on the date (contract expiry), so baselines never drift. */
 export const FIXED_NOW = new Date("2026-12-04T12:00:00Z");
@@ -143,6 +144,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
   const instruments = opts.instruments ?? fixtureInstruments();
   const accounts = new Set<string>();
   const exchange = new MockExchange(Array.isArray(instruments) ? instruments : fixtureInstruments());
+  const rescue = new RescueMock();
   await routeStream(page, exchange);
   if (opts.signedIn) {
     accounts.add(opts.signedIn);
@@ -178,6 +180,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
       });
     }
     const bearer = route.request().headers()["authorization"]?.replace("Bearer ", "") ?? "";
+    const who = bearer.replace(/^tok-/, "");
+    if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (url.pathname.startsWith("/api/v1/admin/")) {
       if (await exchange.handleAdmin(route, exchange.operators.has(bearer) ? bearer : null, bearer)) return;
     }
