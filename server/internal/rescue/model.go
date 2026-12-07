@@ -16,12 +16,12 @@ type Lot struct {
 	Kg           int64              `json:"kg"`
 	Location     logistics.Location `json:"location"`
 	Storage      Storage            `json:"storage"`
-	StorageTempC int64              `json:"storage_temp_c"`
-	HarvestedAt  time.Time          `json:"harvested_at"`
+	StorageTempC int64              `json:"storageTempC"`
+	HarvestedAt  time.Time          `json:"harvestedAt"`
 	// SellBy closes the market window before the product itself spoils, e.g. when the new crop
 	// arrives. Zero means no window.
-	SellBy         time.Time `json:"sell_by,omitempty"`
-	FloorCentsPerT int64     `json:"floor_cents_per_t"` // farmer's floor for commercial rungs; 0 = none
+	SellBy         time.Time `json:"sellBy,omitempty"`
+	FloorCentsPerT int64     `json:"floorCentsPerT"` // farmer's floor for commercial rungs; 0 = none
 	Photos         []string  `json:"photos,omitempty"`
 }
 
@@ -35,13 +35,13 @@ type Destination struct {
 	Pathway  string             `json:"pathway"`
 	Location logistics.Location `json:"location"`
 	// Delivered price per tonne of the lot as received (processors quote per input tonne).
-	PriceCentsPerT int64    `json:"price_cents_per_t"`
-	CapacityKg     int64    `json:"capacity_kg"` // 0 = unlimited
+	PriceCentsPerT int64    `json:"priceCentsPerT"`
+	CapacityKg     int64    `json:"capacityKg"` // 0 = unlimited
 	Grades         []string `json:"grades,omitempty"`
-	RiskBps        int64    `json:"risk_bps"` // expected rejection / counterparty loss on revenue
+	RiskBps        int64    `json:"riskBps"` // expected rejection / counterparty loss on revenue
 	// FarmExc's fee charged to the seller. Default 0: farmers are founding members, free for the
 	// first year (D10); fees are configurable per destination for later.
-	FeeBps    int64 `json:"fee_bps"`
+	FeeBps    int64 `json:"feeBps"`
 	Simulated bool  `json:"simulated"`
 }
 

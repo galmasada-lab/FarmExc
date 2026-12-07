@@ -13,11 +13,11 @@ type CorridorRule struct {
 	From, To        string   `json:"-"`
 	Product         string   `json:"-"` // "" = every product
 	Status          string   `json:"status"`
-	TariffBps       int64    `json:"tariff_bps"`         // import duty on the delivered price
-	FeeCentsPerLoad int64    `json:"fee_cents_per_load"` // permits, inspections
-	Phyto           bool     `json:"phyto"`              // phytosanitary certificate required
+	TariffBps       int64    `json:"tariffBps"`       // import duty on the delivered price
+	FeeCentsPerLoad int64    `json:"feeCentsPerLoad"` // permits, inspections
+	Phyto           bool     `json:"phyto"`           // phytosanitary certificate required
 	Documents       []string `json:"documents,omitempty"`
-	LandBorder      bool     `json:"land_border"` // trucks can cross directly
+	LandBorder      bool     `json:"landBorder"` // trucks can cross directly
 	Note            string   `json:"note,omitempty"`
 }
 

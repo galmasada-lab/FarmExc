@@ -13,8 +13,8 @@ import "math"
 
 // Point is a location in integer micro-degrees (1e-6°).
 type Point struct {
-	LatE6 int64 `json:"lat_e6"`
-	LonE6 int64 `json:"lon_e6"`
+	LatE6 int64 `json:"latE6"`
+	LonE6 int64 `json:"lonE6"`
 }
 
 // Location is a pick-up or delivery place.

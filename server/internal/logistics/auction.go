@@ -28,15 +28,15 @@ func (r PartnerRecord) Score() int64 {
 // Bid is a carrier's price for a consolidated load on a lane and date.
 type Bid struct {
 	Carrier      string `json:"carrier"`
-	CentsPerLoad int64  `json:"cents_per_load"`
-	PickupDay    int64  `json:"pickup_day"` // days from now
+	CentsPerLoad int64  `json:"centsPerLoad"`
+	PickupDay    int64  `json:"pickupDay"` // days from now
 }
 
 // AuctionResult is the winning bid with its score-adjusted price.
 type AuctionResult struct {
 	Winner         Bid   `json:"winner"`
 	Score          int64 `json:"score"`
-	EffectiveCents int64 `json:"effective_cents"`
+	EffectiveCents int64 `json:"effectiveCents"`
 }
 
 // ErrNoBid means no bid met the ceiling and the pick-up deadline.

@@ -35,7 +35,7 @@ type Leg struct {
 	To           string `json:"to"`
 	Km           int64  `json:"km,omitempty"`
 	Days         int64  `json:"days"`
-	CentsPerLoad int64  `json:"cents_per_load"` // scaled to the quote's load size
+	CentsPerLoad int64  `json:"centsPerLoad"` // scaled to the quote's load size
 }
 
 // Quote is one priced route. Costs are per full load of LoadKg; partial loads pay a full load
@@ -45,10 +45,10 @@ type Quote struct {
 	Route        string `json:"route"` // e.g. "truck+ocean+truck"
 	Mode         Mode   `json:"mode"`  // main-haul mode
 	Legs         []Leg  `json:"legs"`
-	LoadKg       int64  `json:"load_kg"`
-	CentsPerLoad int64  `json:"cents_per_load"`
-	CentsLow     int64  `json:"cents_low"`
-	CentsHigh    int64  `json:"cents_high"`
+	LoadKg       int64  `json:"loadKg"`
+	CentsPerLoad int64  `json:"centsPerLoad"`
+	CentsLow     int64  `json:"centsLow"`
+	CentsHigh    int64  `json:"centsHigh"`
 	Days         int64  `json:"days"`
 	Reefer       bool   `json:"reefer"`
 	Estimate     bool   `json:"estimate"` // true: from rate tables, not a live partner quote

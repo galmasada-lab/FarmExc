@@ -11,23 +11,23 @@ import (
 // Option is one valued way to sell a lot: a destination, a route and the per-tonne breakdown of
 // what the farmer nets (§3 layer 2). Every figure is integer cents per tonne of the lot.
 type Option struct {
-	LotID       string          `json:"lot_id"`
-	DestID      string          `json:"dest_id"`
-	DestName    string          `json:"dest_name"`
+	LotID       string          `json:"lotId"`
+	DestID      string          `json:"destId"`
+	DestName    string          `json:"destName"`
 	Kind        Kind            `json:"kind"`
 	Pathway     string          `json:"pathway"`
 	Quote       logistics.Quote `json:"quote"`
-	ArrivalDays int64           `json:"arrival_days"`
-	DaysLeft    int64           `json:"days_left_at_arrival"`
+	ArrivalDays int64           `json:"arrivalDays"`
+	DaysLeft    int64           `json:"daysLeftAtArrival"`
 
-	PriceCentsPerT    int64 `json:"price_cents_per_t"`
-	PrepCentsPerT     int64 `json:"prep_cents_per_t"`
-	FreightCentsPerT  int64 `json:"freight_cents_per_t"` // full-load rate; consolidation settles the real figure
-	DutyCentsPerT     int64 `json:"duty_cents_per_t"`
-	SpoilageCentsPerT int64 `json:"spoilage_cents_per_t"`
-	RiskCentsPerT     int64 `json:"risk_cents_per_t"`
-	FeeCentsPerT      int64 `json:"fee_cents_per_t"`
-	NetCentsPerT      int64 `json:"net_cents_per_t"`
+	PriceCentsPerT    int64 `json:"priceCentsPerT"`
+	PrepCentsPerT     int64 `json:"prepCentsPerT"`
+	FreightCentsPerT  int64 `json:"freightCentsPerT"` // full-load rate; consolidation settles the real figure
+	DutyCentsPerT     int64 `json:"dutyCentsPerT"`
+	SpoilageCentsPerT int64 `json:"spoilageCentsPerT"`
+	RiskCentsPerT     int64 `json:"riskCentsPerT"`
+	FeeCentsPerT      int64 `json:"feeCentsPerT"`
+	NetCentsPerT      int64 `json:"netCentsPerT"`
 
 	Corridor  string   `json:"corridor"` // allowed | flagged
 	Documents []string `json:"documents,omitempty"`
@@ -39,7 +39,7 @@ type Option struct {
 
 // Rejection says why a destination cannot take a lot.
 type Rejection struct {
-	DestID string `json:"dest_id"`
+	DestID string `json:"destId"`
 	Reason string `json:"reason"`
 }
 

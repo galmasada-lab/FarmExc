@@ -10,6 +10,8 @@
 // bookings are simulated until licensed partners handle real money.
 package rescue
 
+import "fmt"
+
 // Kind is a rung of the rescue ladder; lower is preferred when net values tie.
 type Kind int
 
@@ -29,6 +31,17 @@ func (k Kind) String() string { return kindNames[k] }
 // MarshalText implements encoding.TextMarshaler.
 func (k Kind) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (k *Kind) UnmarshalText(b []byte) error {
+	for v, n := range kindNames {
+		if n == string(b) {
+			*k = v
+			return nil
+		}
+	}
+	return fmt.Errorf("rescue: unknown kind %q", b)
+}
+
 // Storage is how a lot is kept now.
 type Storage string
 
@@ -46,19 +59,19 @@ type Pathway struct {
 	// Lots kept in cold storage below this temperature are rejected (potatoes accumulate sugars
 	// below ~7–8 °C and brown when fried). Only checked when CheckColdTemp is set.
 	CheckColdTemp    bool  `json:"-"`
-	MinColdStoreC    int64 `json:"min_cold_store_c,omitempty"`
-	MinDaysAtArrival int64 `json:"min_days_at_arrival"` // shelf life that must remain on delivery
-	PrepCentsPerT    int64 `json:"prep_cents_per_t"`    // sorting, grading, bagging borne by the seller
-	YieldPermille    int64 `json:"yield_permille"`      // output per input tonne (impact figures)
+	MinColdStoreC    int64 `json:"minColdStoreC,omitempty"`
+	MinDaysAtArrival int64 `json:"minDaysAtArrival"` // shelf life that must remain on delivery
+	PrepCentsPerT    int64 `json:"prepCentsPerT"`    // sorting, grading, bagging borne by the seller
+	YieldPermille    int64 `json:"yieldPermille"`    // output per input tonne (impact figures)
 }
 
 // Product holds the engine's machine rules for one product.
 type Product struct {
 	Code          string            `json:"code"`
 	Name          string            `json:"name"`
-	SeedCommodity string            `json:"seed_commodity,omitempty"` // row key in seed/use_pathways.psv
-	ShelfDays     map[Storage]int64 `json:"shelf_days"`               // from harvest (or outturn) at that storage
-	LossBpsPerDay int64             `json:"loss_bps_per_day"`         // expected weight/quality loss in transit
+	SeedCommodity string            `json:"seedCommodity,omitempty"` // row key in seed/use_pathways.psv
+	ShelfDays     map[Storage]int64 `json:"shelfDays"`               // from harvest (or outturn) at that storage
+	LossBpsPerDay int64             `json:"lossBpsPerDay"`           // expected weight/quality loss in transit
 	Pathways      []Pathway         `json:"pathways"`
 }
 

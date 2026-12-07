@@ -109,8 +109,10 @@ Verified autonomously, no manual review gate (Gal, 2026-11-30): every screen get
 Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build after Phase 4 tasks, in this order:
 - [x] Data model (engine, in memory; `server/internal/rescue`): lots (product, variety, grade, qty, location, storage temp, harvest date, photos), shelf-life clock per product × storage with market window, use-pathway map (potato, tomato, onion, citrus, dates, wheat, maize, rice), destination profiles with specs and capacity
 - [x] Research seed data: Supabase `farmexc` buyer directory (processors, importers, food banks, humanitarian) and the 137-row use-pathway map checked in under `server/internal/rescue/seed/` (institutional data only, `export.sql` regenerates them; no run-time Supabase dependency); research docs incl. the Bangladesh worked example copied to `docs/research/`
-- [ ] Persistence: PostgreSQL tables for lots, destinations, standing orders, offers and shipments (append-only events like `kyc_events`), loading the seed directory
-- [ ] Lot intake screen and API (web form now; WhatsApp/voice intake is a later stage); API exposes `rescue.Evaluate`/`rescue.Optimise` results
+- [x] Persistence: PostgreSQL tables `rescue_lots`, `rescue_destinations`, append-only `rescue_events` (lot submitted/withdrawn, destination changes, plans), created by `rescue.Service.Init`; simulated demo destinations from the Bangladesh example loaded when empty
+- [ ] Persistence for offers, standing orders and shipments (with the offers API)
+- [x] Lot intake API: `POST/GET /api/v1/rescue/lots`, `GET …/lots/{id}/options` (owner or operator), `POST …/withdraw`; public `GET /api/v1/rescue/feed` (no owner or exact location), `/impact`, `/catalog`; operator `GET/PUT /api/v1/admin/rescue/destinations`, `POST /api/v1/admin/rescue/plan`
+- [ ] Lot intake screen (web form now; WhatsApp/voice intake is a later stage)
 - [x] Net-value ranking per lot × qualifying pathway × destination (integer money; freight entered or from a simple distance-based estimate until partner quotes exist)
 - [x] Optimiser v1 (dependency-free min-cost flow, checked against brute force) with consolidation and guaranteed fallback destinations
 - [x] Offers (engine; API/screens with the intake item): instant offer with timer, clock auction with farmer floor, split lots, standing rescue orders; all marked simulated

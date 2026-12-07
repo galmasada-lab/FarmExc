@@ -19,7 +19,7 @@ type Piece struct {
 type Load struct {
 	Pieces []Piece `json:"pieces"`
 	Kg     int64   `json:"kg"`
-	Km     int64   `json:"pickup_km"` // road km between the stops, first stop to last
+	Km     int64   `json:"pickupKm"` // road km between the stops, first stop to last
 }
 
 // Consolidate pools pickups bound for the same destination into full loads (blueprint §3 module

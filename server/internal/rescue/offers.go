@@ -29,10 +29,10 @@ var (
 // before the timer runs out.
 type InstantOffer struct {
 	ID        string           `json:"id"`
-	LotID     string           `json:"lot_id"`
+	LotID     string           `json:"lotId"`
 	Kg        int64            `json:"kg"`
 	Prices    map[string]int64 `json:"prices"` // buyer destination id → offered delivered price per tonne
-	ExpiresAt time.Time        `json:"expires_at"`
+	ExpiresAt time.Time        `json:"expiresAt"`
 	State     string           `json:"state"`
 	Winner    string           `json:"winner,omitempty"`
 	Simulated bool             `json:"simulated"`
@@ -81,16 +81,16 @@ func (o *InstantOffer) Tick(now time.Time) {
 // back to the optimiser's fallback rungs.
 type ClockAuction struct {
 	ID         string        `json:"id"`
-	LotID      string        `json:"lot_id"`
+	LotID      string        `json:"lotId"`
 	Kg         int64         `json:"kg"`
-	StartCents int64         `json:"start_cents_per_t"`
-	FloorCents int64         `json:"floor_cents_per_t"`
+	StartCents int64         `json:"startCentsPerT"`
+	FloorCents int64         `json:"floorCentsPerT"`
 	Begin      time.Time     `json:"begin"`
 	End        time.Time     `json:"end"`
 	Step       time.Duration `json:"step"`
 	State      string        `json:"state"`
 	Winner     string        `json:"winner,omitempty"`
-	SoldCents  int64         `json:"sold_cents_per_t,omitempty"`
+	SoldCents  int64         `json:"soldCentsPerT,omitempty"`
 	Simulated  bool          `json:"simulated"`
 }
 
@@ -138,8 +138,8 @@ func (a *ClockAuction) Bid(buyer string, now time.Time) (int64, error) {
 type StandingOrder struct {
 	ID          string      `json:"id"`
 	Buyer       Destination `json:"buyer"` // where, which pathway, grades; price comes from the formula
-	DiscountBps int64       `json:"discount_bps"`
-	RemainingKg int64       `json:"remaining_kg"`
+	DiscountBps int64       `json:"discountBps"`
+	RemainingKg int64       `json:"remainingKg"`
 	Active      bool        `json:"active"`
 }
 
