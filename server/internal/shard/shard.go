@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -217,6 +218,7 @@ func (s *Shard) Read(fn func(*book.Engine)) error {
 type Router struct {
 	Shards []*Shard
 	Layout *Layout
+	mu     sync.RWMutex // guards bySym (List adds contracts while the server runs)
 	bySym  map[string]*Shard
 	lock   *os.File
 }
@@ -384,6 +386,8 @@ func Open(dir string, n int, listed []contracts.Contract, opening func(contracts
 
 // For returns the shard that owns symbol.
 func (r *Router) For(symbol string) (*Shard, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	if s := r.bySym[symbol]; s != nil {
 		return s, nil
 	}
@@ -392,11 +396,45 @@ func (r *Router) For(symbol string) (*Shard, error) {
 
 // Symbols lists every instrument known to the router.
 func (r *Router) Symbols() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	out := make([]string, 0, len(r.bySym))
 	for s := range r.bySym {
 		out = append(out, s)
 	}
 	return out
+}
+
+// ErrListed: the contract is already listed.
+var ErrListed = errors.New("contract already listed")
+
+// List adds a contract while the server runs (the operator's contract wizard). The listing is an
+// engine command, journalled like every order, so it survives restarts. The product must already
+// be assigned to a shard (every product is, from the first start).
+func (r *Router) List(c contracts.Contract, settlementCents int64) error {
+	spec, err := c.Spec(settlementCents)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.bySym[c.Symbol] != nil {
+		return ErrListed
+	}
+	idx, ok := r.Layout.Products[c.Product.Code]
+	if !ok || idx < 0 || idx >= len(r.Shards) {
+		return fmt.Errorf("product %s has no shard", c.Product.Code)
+	}
+	s := r.Shards[idx]
+	ev, err := s.Submit(book.Command{Kind: book.CmdAddInstrument, Symbol: c.Symbol, Spec: &spec})
+	if err != nil {
+		return err
+	}
+	if len(ev) != 1 || ev[0].Type != book.EvInstrumentAdded {
+		return fmt.Errorf("listing %s: %+v", c.Symbol, ev)
+	}
+	r.bySym[c.Symbol] = s
+	return nil
 }
 
 // Close stops every shard, checkpointing each, and returns the first error.

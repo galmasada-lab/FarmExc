@@ -477,6 +477,13 @@ export class MockExchange {
     { symbol: "FX-KCA-SPOT", product: "KCA", fairCents: 851_000, positionLots: 3 },
   ];
   readonly mmUpdates: unknown[] = [];
+  /** Months the contract wizard offers (beyond the standing listing), and what it listed. */
+  readonly wizardMonths = [
+    { symbol: "FX-WHT-H28", month: "2028-03", lastTradingDay: "2028-03-14" },
+    { symbol: "FX-WHT-K28", month: "2028-05", lastTradingDay: "2028-05-12" },
+    { symbol: "FX-WHT-Z28", month: "2028-12", lastTradingDay: "2028-12-14" },
+  ];
+  readonly listed: { symbol: string; openingCents: number }[] = [];
 
   async handleAdmin(route: Route, operator: string | null, bearer: string): Promise<boolean> {
     const req = route.request();
@@ -488,6 +495,45 @@ export class MockExchange {
       return true;
     }
     const body = JSON.parse(req.postData() || "{}");
+    const cw = /^\/api\/v1\/admin\/contracts\/([A-Z0-9]+)$/.exec(url.pathname);
+    if (cw) {
+      const code = cw[1]!;
+      const listed = this.instruments.filter((i) => i.product === code).map((i) => i.symbol).sort();
+      const spotOnly = code === "DTE" || code === "H2O";
+      const spot = this.bySymbol.get(`FX-${code}-SPOT`);
+      const listable = spotOnly
+        ? []
+        : this.wizardMonths.filter((m) => m.symbol.startsWith(`FX-${code}-`) && !listed.includes(m.symbol));
+      await json(200, {
+        mode: "simulation",
+        data: {
+          product: code,
+          name: code === "WHT" ? "Milling wheat" : code === "DTE" ? "Medjool dates" : code,
+          size: 50,
+          unit: "t",
+          tickCents: 25,
+          tickValueCents: 1250,
+          limitCents: 2500,
+          match: "fifo",
+          settlement: spotOnly ? "Spot only, T+2 physical" : "Physical, warehouse receipt",
+          listed,
+          listable: listable.map((m) => ({ ...m, suggestedCents: spot?.settlementCents ?? 23_000 })),
+        },
+      });
+      return true;
+    }
+    if (url.pathname === "/api/v1/admin/contracts" && req.method() === "POST") {
+      const m = this.wizardMonths.find((x) => x.symbol === body.symbol);
+      if (!m) return json(422, { mode: "simulation", error: "this month cannot be listed" }).then(() => true);
+      if (this.bySymbol.has(m.symbol)) return json(409, { mode: "simulation", error: "already listed" }).then(() => true);
+      const spot = this.bySymbol.get(m.symbol.replace(/-[A-Z]\d\d$/, "-SPOT"))!;
+      const inst = { ...spot, symbol: m.symbol, month: m.month, lastTradingDay: m.lastTradingDay, settlementCents: body.openingCents, lastCents: undefined, bidCents: undefined, askCents: undefined };
+      this.instruments.push(inst);
+      this.bySymbol.set(inst.symbol, inst);
+      this.listed.push({ symbol: m.symbol, openingCents: body.openingCents });
+      await json(200, { mode: "simulation", data: { ...m, suggestedCents: spot.settlementCents } });
+      return true;
+    }
     if (url.pathname === "/api/v1/admin/market-maker") {
       if (req.method() === "PUT") {
         const sp = body.spreadBps;

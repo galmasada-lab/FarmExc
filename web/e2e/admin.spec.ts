@@ -315,3 +315,34 @@ test("market maker: summary, switch off and on, invalid spread explained, pause 
     expect(await layoutProblems(page)).toEqual([]);
   }
 });
+
+test("contract wizard: product, month, opening price checks, list, then it trades in the directory", async ({ page }) => {
+  const ex = await mockApi(page);
+  await signInOperator(page, ex);
+  await open(page, "/admin/", 768);
+  const cw = page.getByTestId("contract-wizard");
+  await cw.getByLabel("1. Product").selectOption("DTE");
+  await expect(cw.getByTestId("cw-none")).toContainText("trades spot only");
+  await cw.getByLabel("1. Product").selectOption("WHT");
+  await expect(cw.getByTestId("cw-spec")).toContainText("50 t");
+  await expect(cw.getByTestId("cw-spec")).toContainText("FIFO");
+  await cw.getByLabel(/2\. Contract month/).selectOption("FX-WHT-Z28");
+  const price = cw.getByLabel(/3\. Opening settlement price/);
+  await expect(price).toHaveValue("230.00");
+  await price.fill("230.10");
+  await expect(cw.getByRole("alert")).toContainText("tick");
+  await expect(cw.getByRole("button", { name: "List FX-WHT-Z28" })).toBeDisabled();
+  await price.fill("600");
+  await expect(cw.getByRole("alert")).toHaveText("Stay within half and double the suggested price.");
+  await price.fill("232.25");
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+  await cw.getByRole("button", { name: "List FX-WHT-Z28" }).click();
+  await expect(cw.getByTestId("cw-notice")).toHaveText("FX-WHT-Z28 is listed and open for trading at an opening price of 232.25.");
+  expect(ex.listed).toEqual([{ symbol: "FX-WHT-Z28", openingCents: 23_225 }]);
+  // No longer offered.
+  await expect(cw.getByLabel(/2\. Contract month/).locator("option", { hasText: "FX-WHT-Z28" })).toHaveCount(0);
+  // And the public directory shows it.
+  await open(page, "/markets/#WHT", 1280);
+  await expect(page.getByText("FX-WHT-Z28").first()).toBeVisible();
+});

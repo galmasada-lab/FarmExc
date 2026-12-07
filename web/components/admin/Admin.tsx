@@ -8,6 +8,7 @@ import { IssueReceipt } from "./IssueReceipt";
 import { KycReview } from "./KycReview";
 import { MarketControls } from "./MarketControls";
 import { MarketMaker } from "./MarketMaker";
+import { ContractWizard } from "./ContractWizard";
 import { Surveillance } from "./Surveillance";
 import { btn, card, field, primary } from "./ui";
 
@@ -128,10 +129,11 @@ export function Admin() {
               <KycReview token={op.token} />
               <MarketControls token={op.token} />
               <MarketMaker token={op.token} />
+              <ContractWizard token={op.token} />
             </div>
           </div>
           <p className="text-xs text-muted" data-testid="admin-next">
-            Coming to this desk: a contract wizard. Every action here works on paper money only.
+            Every action on this desk works on paper money only.
           </p>
         </>
       )}
