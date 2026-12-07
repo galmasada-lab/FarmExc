@@ -49,6 +49,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
+	"github.com/galmasada-lab/farmexc/server/internal/rescue"
 	"github.com/galmasada-lab/farmexc/server/internal/risk"
 	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
@@ -257,6 +258,12 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	alerts.Start()
 	detector := surveillance.New(surveillance.Config{}, alerts.Raise)
 	profiles := &kyc.Service{DB: l.DB, Now: now, OnOwners: detector.SetOwners}
+	rescueSvc := rescue.NewService(l.DB, now)
+	if err := rescueSvc.Init(ctx, true); err != nil { // simulated demo destinations (D1)
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("rescue: %w", err)
+	}
 	if owners, err := profiles.Owners(ctx); err != nil {
 		alerts.Close()
 		l.Close()
@@ -341,7 +348,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		limits = nil
 	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
-		Fills: l, Profiles: profiles, Alerts: alerts, Log: log,
+		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits}
 	srv := &http.Server{
 		Addr:              c.Listen,
