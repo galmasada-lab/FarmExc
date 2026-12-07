@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockApi } from "./fixtures";
+import { mockApi, rescueOf } from "./fixtures";
 import { WIDTHS, axeViolations, expectBannerOnScreen, layoutProblems, open } from "./checks";
 
 // The "I have surplus" flow: report a lot, see its ranked destinations, withdraw it.
@@ -71,3 +71,107 @@ test("signed out visitors are sent to open an account", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Open a free paper account" })).toHaveAttribute("href", "/start/");
   await expect(page.getByTestId("surplus-form")).toHaveCount(0);
 });
+
+// Selling fast: an offer to the top buyers, then the whole lot to a standing order at once.
+test("farmer sells a lot fast and sees the shipment", async ({ page }) => {
+  const ex = await mockApi(page, { signedIn: "farmer-a" });
+  const rescue = rescueOf.get(ex)!;
+  rescue.standingOption = true;
+  rescue.seedLot("farmer-a");
+  await open(page, "/rescue/", 1280);
+  await expect(page.getByTestId("not-a-buyer")).toBeVisible();
+  await expect(page.getByTestId("shipments")).toContainText("No shipments yet");
+
+  const card = page.getByTestId("lot-card");
+  await card.getByRole("button", { name: "Show best destinations" }).click();
+  const sell = card.getByTestId("sell-fast");
+  await expect(sell.getByTestId("standing-option")).toHaveCount(1);
+
+  await sell.getByLabel("Tonnes (empty = all)").fill("60");
+  await sell.getByRole("button", { name: "Send offer" }).click();
+  await expect(sell.getByRole("alert")).toContainText("Only 52,000 kg");
+  await sell.getByLabel("Tonnes (empty = all)").fill("20");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/lots/lot-50/offers") && r.method() === "POST");
+  await sell.getByRole("button", { name: "Send offer" }).click();
+  expect((await sent).postDataJSON()).toEqual({ kind: "instant", kg: 20000, ttlMinutes: 60 });
+  await expect(sell.getByRole("status")).toContainText("Offered 20 t to 3 buyers");
+  await expect(sell.getByTestId("lot-offer")).toHaveCount(1);
+  await expect(sell.getByTestId("lot-offer")).toContainText("1 h");
+
+  await sell.getByLabel("Clock auction (price falls to your floor)").check();
+  await expect(sell.getByRole("button", { name: "Start auction" })).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await sell.getByTestId("standing-option").getByRole("button", { name: "Sell now" }).click();
+  await expect(card).toContainText("Sold");
+  await expect(card.getByTestId("sell-fast")).toHaveCount(0);
+  const ship = page.getByTestId("shipment");
+  await expect(ship).toHaveCount(1);
+  await expect(ship).toContainText("you are the seller");
+  await expect(ship.getByTestId("shipment-state")).toHaveText("Booked");
+  await expect(ship.getByRole("button", { name: "Record inspection" })).toHaveCount(0);
+});
+
+// The buyer side: a lost race, a won offer, a standing order and the arrival inspection.
+test("buyer accepts an offer, places a standing order and inspects an arrival", async ({ page }) => {
+  const ex = await mockApi(page, { signedIn: "buyer-b" });
+  const rescue = rescueOf.get(ex)!;
+  await open(page, "/rescue/", 1280);
+  const desk = page.getByTestId("buyer-desk");
+  await expect(desk).toContainText("You act for Simulated importer, Port Klang (Malaysia) (commercial buyer");
+  const offers = desk.getByTestId("buyer-offer");
+  await expect(offers).toHaveCount(2);
+  await expect(offers.first()).toContainText("45 min");
+  await expect(offers.last()).toContainText("2 h 5 min");
+  await expect(offers.last()).toContainText("clock auction, ex-farm");
+  await expect(page.getByTestId("shipment")).toHaveCount(2);
+
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page).toHaveScreenshot("rescue-buyer-1280.png", { fullPage: true });
+
+  // Someone else accepted the auction first.
+  rescue.offers.find((o) => o.id === "offer-2")!.state = "accepted";
+  await offers.last().getByRole("button", { name: "Accept" }).click();
+  await expect(desk.getByTestId("buyer-offers").getByRole("alert")).toContainText("no longer open");
+  await expect(offers).toHaveCount(1);
+
+  await offers.first().getByRole("button", { name: "Accept" }).click();
+  await expect(desk.getByTestId("buyer-offers").getByRole("status")).toContainText("You bought 52 t of potato");
+  await expect(desk.getByTestId("buyer-offers")).toContainText("No open offers");
+  await expect(page.getByTestId("shipment")).toHaveCount(3);
+
+  const standing = desk.getByTestId("standing-orders");
+  await expect(standing).toContainText("No live standing orders");
+  await standing.getByRole("button", { name: "Place order" }).click();
+  await expect(standing.getByRole("alert")).toContainText("how many tonnes");
+  await standing.getByLabel("Tonnes").fill("30");
+  await standing.getByLabel("Discount %").fill("12.5");
+  const placed = page.waitForRequest((r) => r.url().endsWith("/standing-orders") && r.method() === "POST");
+  await standing.getByRole("button", { name: "Place order" }).click();
+  expect((await placed).postDataJSON()).toEqual({ destinationId: "my", kg: 30000, discountBps: 1250 });
+  await expect(standing.getByTestId("standing-order")).toContainText("30 t left · 12.5% off");
+  await standing.getByRole("button", { name: "Cancel" }).click();
+  await expect(standing).toContainText("No live standing orders");
+
+  const arrived = page.getByTestId("shipment").filter({ hasText: "shp-arrived" });
+  await expect(arrived).toContainText("1 temperature breach reported");
+  await arrived.getByLabel("Inspection note (optional)").fill("2% soft tubers, accepted");
+  await arrived.getByRole("button", { name: "Record inspection" }).click();
+  await expect(arrived.getByTestId("shipment-state")).toHaveText("Inspected");
+  await expect(arrived).toContainText("Latest note: 2% soft tubers, accepted");
+  await expect(arrived.getByRole("button", { name: "Record inspection" })).toHaveCount(0);
+});
+
+for (const width of WIDTHS) {
+  test(`rescue buyer desk and shipments, ${width}px`, async ({ page }) => {
+    await mockApi(page, { signedIn: "buyer-b" });
+    await open(page, "/rescue/", width);
+    await expect(page.getByTestId("buyer-offer")).toHaveCount(2);
+    await expect(page.getByTestId("shipment")).toHaveCount(2);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+}

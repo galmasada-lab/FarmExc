@@ -7,6 +7,7 @@ import { countryName } from "@/lib/compliance";
 import { getFeed, getImpact, getMyLots, type FeedItem, type Lot, type PublicImpact } from "@/lib/rescue";
 import { formatDollars, formatKg } from "@/lib/rescue";
 import { loadSession } from "@/lib/session";
+import { BuyerDesk, Shipments } from "./BuyerDesk";
 import { LotCard } from "./LotCard";
 import { SurplusForm } from "./SurplusForm";
 
@@ -105,7 +106,7 @@ function Feed() {
   );
 }
 
-function MyLots({ session, reloadKey }: { session: Session; reloadKey: number }) {
+function MyLots({ session, reloadKey, onDeal }: { session: Session; reloadKey: number; onDeal: () => void }) {
   const [lots, setLots] = useState<Lot[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -135,7 +136,15 @@ function MyLots({ session, reloadKey }: { session: Session; reloadKey: number })
       ) : (
         <div className="mt-3 space-y-3">
           {lots.map((l) => (
-            <LotCard key={l.id} session={session} lot={l} onChanged={load} />
+            <LotCard
+              key={l.id}
+              session={session}
+              lot={l}
+              onChanged={() => {
+                void load();
+                onDeal();
+              }}
+            />
           ))}
         </div>
       )}
@@ -147,6 +156,8 @@ function MyLots({ session, reloadKey }: { session: Session; reloadKey: number })
 export function Rescue() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [reloadKey, setReloadKey] = useState(0);
+  const [dealKey, setDealKey] = useState(0);
+  const onDeal = useCallback(() => setDealKey((k) => k + 1), []);
   useEffect(() => setSession(loadSession()), []);
   return (
     <div className="mx-auto max-w-page space-y-6 px-4 py-8 md:py-10">
@@ -177,7 +188,7 @@ export function Rescue() {
           ) : (
             <>
               <SurplusForm session={session} onSubmitted={() => setReloadKey((k) => k + 1)} />
-              <MyLots session={session} reloadKey={reloadKey} />
+              <MyLots session={session} reloadKey={reloadKey} onDeal={onDeal} />
             </>
           )}
         </section>
@@ -204,6 +215,12 @@ export function Rescue() {
           </section>
         </div>
       </div>
+      {session && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <BuyerDesk session={session} onDeal={onDeal} />
+          <Shipments session={session} reloadKey={dealKey} />
+        </div>
+      )}
     </div>
   );
 }
