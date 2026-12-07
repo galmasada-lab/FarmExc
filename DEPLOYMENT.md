@@ -1,4 +1,4 @@
-# FarmExc — Deployment (Hetzner, Gal's existing account)
+# FarmExc — Deployment (Oracle Cloud Always Free, or Hetzner)
 
 Goal: **go-live in under 15 minutes**, with as little typing as possible. Everything runs from one public repository (no keys to add), and every command below is copy-paste; replace only `SERVER_IP`.
 
@@ -15,8 +15,29 @@ The site always runs in **simulation mode** (paper money) — see ARCHITECTURE.m
 
 | Option | Extra cost | Notes |
 |---|---|---|
-| **A-1. Gal's existing Hetzner server** (recommended) | **€0** | FarmExc keeps to its own folders, containers, database and secrets (`/opt/farmexc`, `/etc/farmexc`, `/var/lib/farmexc`) and does not upgrade or restart the other project's software. Needs about **3 GB free memory** and 10 GB disk. If another web server already uses ports 80/443, FarmExc runs behind it (shared-host mode, below). |
+| **A-0. Oracle Cloud Always Free** (first choice once Gal's account is open) | **€0** | Arm Ampere A1 VM (up to 4 OCPU / 24 GB free; 2 OCPU / 12 GB is plenty) with the **Canonical Ubuntu 24.04** image. Steps in A-0 below. |
+| A-1. Gal's existing Hetzner server** (recommended) | **€0** | FarmExc keeps to its own folders, containers, database and secrets (`/opt/farmexc`, `/etc/farmexc`, `/var/lib/farmexc`) and does not upgrade or restart the other project's software. Needs about **3 GB free memory** and 10 GB disk. If another web server already uses ports 80/443, FarmExc runs behind it (shared-host mode, below). |
 | A-2. A new server in a separate Hetzner project `farmexc` | about **€6/month** excl. VAT: **CX23** (x86, 2 vCPU, 4 GB) €5.49 or **CAX11** (Arm, 2 vCPU, 4 GB) €5.99 (prices since 15 Jun 2026), plus the public IPv4 address (about €0.50) | Fully separate machine, billed hourly from creation. Do not add backups, volumes or load balancers (each costs extra). |
+
+### A-0. Oracle Cloud Always Free (10 min)
+Oracle Cloud console → **Compute → Instances → Create instance**:
+
+| Setting | Value |
+|---|---|
+| Name | `farmexc-1` |
+| Image | **Change image → Ubuntu → Canonical Ubuntu 24.04** (not Oracle Linux; the scripts expect Ubuntu) |
+| Shape | **Change shape → Ampere → VM.Standard.A1.Flex**, 2 OCPU, 12 GB memory (shows "Always Free-eligible") |
+| Networking | Create a new virtual cloud network and public subnet; **Assign a public IPv4 address: yes** |
+| SSH keys | Upload your Mac's public key (`~/.ssh/id_ed25519.pub`) |
+| Advanced options → Management → Initialization script | **Paste cloud-init script**: exactly the 3-line `#cloud-config` block shown in A-2 below |
+
+**Create**, then copy the **Public IP address** (`SERVER_IP`). Then open the web ports in Oracle's network firewall (once, 2 min): instance page → **Subnet** link → **Security Lists** → *Default Security List* → **Add Ingress Rules**: Source CIDR `0.0.0.0/0`, IP protocol **TCP**, destination port **80,443** → Add; then one more rule with protocol **UDP**, port **443**. (Ubuntu's own firewall on Oracle images, which blocks these ports, is opened by `bootstrap.sh`.)
+
+On Oracle the login user is `ubuntu`, not `root`, so the go-live command in B2 is:
+```bash
+ssh -t ubuntu@SERVER_IP sudo farmexc-golive
+```
+If "Out of capacity" appears for the Ampere shape, try another availability domain or try again later; it is free capacity, not a billing problem.
 
 ### A-1. Existing server: check room (1 min)
 ```bash

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# FarmExc server bootstrap (Ubuntu 24.04, Hetzner Cloud or any other host; arm64 or amd64).
+# FarmExc server bootstrap (Ubuntu 24.04 on Oracle Cloud Always Free Ampere, Hetzner or any other
+# host; arm64 or amd64). Oracle's Ubuntu images block ports 80/443 in iptables; step 2 opens them.
 #
 # Ways to run it (all idempotent, safe to run again):
 #   1. New server, Hetzner "Cloud config":
@@ -28,7 +29,7 @@ log() { printf '\n==> %s\n' "$*"; }
 
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0"; exit 1; }
 . /etc/os-release
-[[ "${ID:-}" == "ubuntu" ]] || { echo "This script expects Ubuntu (found ${ID:-unknown})."; exit 1; }
+[[ "${ID:-}" == "ubuntu" ]] || { echo "This script expects Ubuntu 24.04 (found ${ID:-unknown}). On Oracle Cloud choose the Canonical Ubuntu 24.04 image, not Oracle Linux."; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 
 log "1/7 Base tools"
