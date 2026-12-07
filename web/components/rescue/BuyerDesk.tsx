@@ -98,6 +98,7 @@ function OffersForYou({ session, onDeal }: { session: Session; onDeal: () => voi
                 <span className="text-muted"> · grade {o.lot.grade}</span>
                 <span className="block text-xs text-muted">
                   {formatKg(o.kg)} · {countryName(o.lot.country)} · {o.lot.daysLeft} days left · {o.kind === "clock" ? "clock auction, ex-farm" : "delivered"}
+                  {o.lot.traceable ? " · traceable to the farm" : ""}
                 </span>
               </span>
               <span className="flex items-center gap-3">
@@ -403,6 +404,21 @@ export function Shipments({ session, reloadKey }: { session: Session; reloadKey:
                   </p>
                 )}
                 {last?.note && <p className="mt-1 text-xs text-muted">Latest note: {last.note}</p>}
+                {s.trace && (s.trace.farmId || s.trace.plot?.length || s.trace.memberId) && (
+                  <p className="mt-1 text-xs" data-testid="shipment-trace">
+                    Traceability:{" "}
+                    {[
+                      s.trace.farmId && `farm ${s.trace.farmId}`,
+                      s.trace.plot?.length &&
+                        (s.trace.plot.length === 1
+                          ? `plot at ${(s.trace.plot[0]!.latE6 / 1e6).toFixed(4)}, ${(s.trace.plot[0]!.lonE6 / 1e6).toFixed(4)}`
+                          : `plot polygon of ${s.trace.plot.length} points`),
+                      s.trace.memberId && `co-op member ${s.trace.memberId}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
                 <p className={`mt-1 text-xs ${s.escrow.state === "disputed" ? "font-semibold text-down" : ""}`} data-testid="escrow">
                   {formatDollars(s.escrow.amountCents)} · {ESCROW_LABEL[s.escrow.state]}
                   {s.escrow.inspection?.reason ? ` (${s.escrow.inspection.reason})` : ""}

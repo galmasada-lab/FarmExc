@@ -102,6 +102,7 @@ type ShipmentView struct {
 	PriceCentsPerT int64  `json:"priceCentsPerT"`
 	CreatedMs      int64  `json:"createdMs"`
 	Escrow         Escrow `json:"escrow"`
+	Trace          *Trace `json:"trace,omitempty"` // the lot's trace, for the buyer and the farmer (R1)
 }
 
 // marketDestinations is the active destinations plus every live standing order, priced from its
@@ -352,7 +353,8 @@ func sortBuyers(bs []OfferBuyer) {
 
 func feedItem(l LotView) FeedItem {
 	return FeedItem{ID: l.ID, Product: l.Product, Variety: l.Variety, Grade: l.Grade, Kg: l.Kg, Country: l.Location.Country,
-		Port: l.Location.Port, Storage: l.Storage, DaysLeft: max(l.DaysLeft, l.DaysLeftCold), CreatedMs: l.CreatedMs, Simulated: true}
+		Port: l.Location.Port, Storage: l.Storage, DaysLeft: max(l.DaysLeft, l.DaysLeftCold), CreatedMs: l.CreatedMs,
+		Traceable: l.Trace.Traceable(), Simulated: true}
 }
 
 // offer returns one offer as viewer sees it: its lot's owner, a buyer it was made to, or (clock
@@ -474,13 +476,19 @@ func (s *Service) sell(ctx context.Context, tx *sql.Tx, lot LotView, source, buy
 	b, _ := json.Marshal(sh)
 	esc := newEscrow(kg, price, lot.Grade)
 	e, _ := json.Marshal(esc)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO rescue_shipments (seq, id, lot_id, source, farmer, buyer, kg, price_cents_t, state, data, created_ms, escrow, escrow_state)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, seq, id, lot.ID, source, lot.Owner, buyer, kg, price, sh.State, b, now.UnixMilli(), e, esc.State); err != nil {
+	var trace *Trace
+	if !lot.Trace.empty() {
+		t := lot.Trace
+		trace = &t
+	}
+	tr, _ := json.Marshal(trace)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO rescue_shipments (seq, id, lot_id, source, farmer, buyer, kg, price_cents_t, state, data, created_ms, escrow, escrow_state, trace)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, seq, id, lot.ID, source, lot.Owner, buyer, kg, price, sh.State, b, now.UnixMilli(), e, esc.State, tr); err != nil {
 		return Deal{}, err
 	}
 	d := Deal{Source: source, LotID: lot.ID, Buyer: buyer, Kg: kg, PriceCentsPerT: price, Simulated: true,
 		Shipment: ShipmentView{Shipment: *sh, LotID: lot.ID, Source: source, Farmer: lot.Owner, Buyer: buyer, Kg: kg,
-			PriceCentsPerT: price, CreatedMs: now.UnixMilli(), Escrow: esc}}
+			PriceCentsPerT: price, CreatedMs: now.UnixMilli(), Escrow: esc, Trace: trace}}
 	return d, s.event(ctx, tx, buyer, "sale", lot.ID, d)
 }
 
@@ -768,12 +776,15 @@ func (s *Service) SellToStanding(ctx context.Context, owner, lotID string, in Se
 	return d, tx.Commit()
 }
 
-const shipCols = `id, lot_id, source, farmer, buyer, kg, price_cents_t, data, created_ms, escrow`
+const shipCols = `id, lot_id, source, farmer, buyer, kg, price_cents_t, data, created_ms, escrow, trace`
 
 func scanShipment(r scanner) (ShipmentView, error) {
 	var v ShipmentView
-	var b, e []byte
-	if err := r.Scan(&v.ID, &v.LotID, &v.Source, &v.Farmer, &v.Buyer, &v.Kg, &v.PriceCentsPerT, &b, &v.CreatedMs, &e); err != nil {
+	var b, e, tr []byte
+	if err := r.Scan(&v.ID, &v.LotID, &v.Source, &v.Farmer, &v.Buyer, &v.Kg, &v.PriceCentsPerT, &b, &v.CreatedMs, &e, &tr); err != nil {
+		return v, err
+	}
+	if err := json.Unmarshal(tr, &v.Trace); err != nil {
 		return v, err
 	}
 	if err := json.Unmarshal(e, &v.Escrow); err != nil {

@@ -4,7 +4,7 @@
 import { call, type Fetch } from "./api";
 import { COUNTRIES } from "./countries";
 
-export type AccountType = "farmer" | "trader" | "institution" | "broker";
+export type AccountType = "farmer" | "cooperative" | "trader" | "institution" | "broker";
 export type ProfileStatus = "none" | "submitted" | "approved" | "rejected";
 
 export interface Profile {
@@ -49,8 +49,9 @@ export interface Alert {
 
 export const ACCOUNT_TYPES: { value: AccountType; label: string; hint: string }[] = [
   { value: "farmer", label: "Farmer or producer", hint: "You grow crops or raise livestock and sell what you produce." },
+  { value: "cooperative", label: "Cooperative or aggregator", hint: "You sell for member farmers and register lots on their behalf." },
   { value: "trader", label: "Buyer or trader", hint: "You buy, process, export or trade agricultural products." },
-  { value: "institution", label: "Institution", hint: "Cooperative, bank, food bank, NGO, government or research body." },
+  { value: "institution", label: "Institution", hint: "Bank, food bank, NGO, government or research body." },
   { value: "broker", label: "Broker", hint: "You arrange trades for clients." },
 ];
 

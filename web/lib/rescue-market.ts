@@ -1,5 +1,5 @@
 import { call, type Fetch } from "./api";
-import type { FeedItem, Kind, Quote } from "./rescue";
+import type { FeedItem, Kind, Quote, Trace } from "./rescue";
 
 // Fast sales and shipments (server/internal/api/rescue.go, rescue/market.go). Everything is
 // simulated: no goods or money move and no carrier is booked.
@@ -90,6 +90,7 @@ export interface Shipment {
   quote: Quote;
   tempBreaches: number;
   escrow: Escrow;
+  trace?: Trace;
   simulated: boolean;
 }
 
@@ -141,6 +142,20 @@ export const cancelStanding = (token: string, id: string, f?: Fetch) =>
 export const getShipments = (token: string, f?: Fetch) => call<Shipment[]>("/api/v1/rescue/shipments", { token }, f);
 export const inspectShipment = (token: string, id: string, in_: InspectionInput, f?: Fetch) =>
   call<Shipment>(`/api/v1/rescue/shipments/${encodeURIComponent(id)}/inspect`, { token, method: "POST", body: JSON.stringify(in_) }, f);
+export interface Member {
+  id: string;
+  name: string;
+  village?: string;
+  active: boolean;
+  createdMs: number;
+}
+
+export const getMembers = (token: string, f?: Fetch) => call<Member[]>("/api/v1/rescue/members", { token }, f);
+export const putMember = (token: string, m: { id: string; name: string; village: string }, f?: Fetch) =>
+  call<Member>("/api/v1/rescue/members", { token, method: "POST", body: JSON.stringify(m) }, f);
+export const removeMember = (token: string, id: string, f?: Fetch) =>
+  call<Member>(`/api/v1/rescue/members/${encodeURIComponent(id)}/remove`, { token, method: "POST" }, f);
+
 export const getMyScore = (token: string, f?: Fetch) => call<Score>("/api/v1/rescue/my-score", { token }, f);
 export const getDisputes = (token: string, f?: Fetch) => call<Shipment[]>("/api/v1/admin/rescue/disputes", { token }, f);
 export const resolveDispute = (token: string, id: string, release: boolean, note: string, f?: Fetch) =>

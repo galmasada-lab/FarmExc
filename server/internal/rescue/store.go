@@ -98,6 +98,7 @@ type LotInput struct {
 	HarvestedOn    string             `json:"harvestedOn"`      // YYYY-MM-DD
 	SellBy         string             `json:"sellBy,omitempty"` // YYYY-MM-DD, optional
 	FloorCentsPerT int64              `json:"floorCentsPerT"`
+	Trace          Trace              `json:"trace"` // optional farm ID, plot and co-op member
 }
 
 // LotView is a stored lot with its status and clock.
@@ -173,6 +174,9 @@ func (s *Service) Validate(in LotInput) (Lot, error) {
 	}
 	l := Lot{Product: in.Product, Variety: strings.TrimSpace(in.Variety), Grade: strings.TrimSpace(in.Grade), Kg: in.Kg,
 		Location: in.Location, Storage: in.Storage, StorageTempC: in.StorageTempC, HarvestedAt: h, FloorCentsPerT: in.FloorCentsPerT}
+	if l.Trace, err = validTrace(in.Trace); err != nil {
+		return Lot{}, err
+	}
 	if in.SellBy != "" {
 		sb, err := day("sell-by date", in.SellBy)
 		if err != nil {
@@ -217,11 +221,15 @@ func (s *Service) Submit(ctx context.Context, owner string, in LotInput) (LotVie
 		return LotView{}, err
 	}
 	id := fmt.Sprintf("lot-%d", seq)
+	if err := s.checkMember(ctx, tx, owner, l.Trace.MemberID); err != nil {
+		return LotView{}, err
+	}
+	trace, _ := json.Marshal(l.Trace)
 	_, err = tx.ExecContext(ctx, `INSERT INTO rescue_lots (seq, id, owner, product, variety, grade, kg, location, country,
-		storage, storage_temp_c, harvested_ms, sell_by_ms, floor_cents_t, created_ms)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+		storage, storage_temp_c, harvested_ms, sell_by_ms, floor_cents_t, created_ms, trace)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
 		seq, id, owner, l.Product, l.Variety, l.Grade, l.Kg, loc, l.Location.Country, string(l.Storage), l.StorageTempC,
-		l.HarvestedAt.UnixMilli(), sellBy, l.FloorCentsPerT, s.now().UnixMilli())
+		l.HarvestedAt.UnixMilli(), sellBy, l.FloorCentsPerT, s.now().UnixMilli(), trace)
 	if err != nil {
 		return LotView{}, err
 	}
@@ -235,17 +243,20 @@ func (s *Service) Submit(ctx context.Context, owner string, in LotInput) (LotVie
 }
 
 const lotCols = `id, owner, product, variety, grade, kg - sold_kg, location, storage, storage_temp_c, harvested_ms, sell_by_ms,
-	floor_cents_t, status, created_ms, sold_kg`
+	floor_cents_t, status, created_ms, sold_kg, trace`
 
 type scanner interface{ Scan(...any) error }
 
 func (s *Service) scanLot(r scanner) (LotView, error) {
 	var v LotView
-	var loc []byte
+	var loc, trace []byte
 	var storage string
 	var harvested, sellBy int64
 	if err := r.Scan(&v.ID, &v.Owner, &v.Product, &v.Variety, &v.Grade, &v.Kg, &loc, &storage, &v.StorageTempC,
-		&harvested, &sellBy, &v.FloorCentsPerT, &v.Status, &v.CreatedMs, &v.SoldKg); err != nil {
+		&harvested, &sellBy, &v.FloorCentsPerT, &v.Status, &v.CreatedMs, &v.SoldKg, &trace); err != nil {
+		return LotView{}, err
+	}
+	if err := json.Unmarshal(trace, &v.Trace); err != nil {
 		return LotView{}, err
 	}
 	if err := json.Unmarshal(loc, &v.Location); err != nil {
@@ -370,6 +381,7 @@ type FeedItem struct {
 	Storage   Storage `json:"storage"`
 	DaysLeft  int64   `json:"daysLeft"`
 	CreatedMs int64   `json:"createdMs"`
+	Traceable bool    `json:"traceable"` // the lot carries a farm ID or plot; buyers see it after buying
 	Simulated bool    `json:"simulated"`
 }
 
@@ -389,8 +401,7 @@ func (s *Service) Feed(ctx context.Context, product string) ([]FeedItem, error) 
 		if left <= 0 {
 			continue
 		}
-		out = append(out, FeedItem{ID: l.ID, Product: l.Product, Variety: l.Variety, Grade: l.Grade, Kg: l.Kg,
-			Country: l.Location.Country, Port: l.Location.Port, Storage: l.Storage, DaysLeft: left, CreatedMs: l.CreatedMs, Simulated: true})
+		out = append(out, feedItem(l))
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].DaysLeft < out[j].DaysLeft })
 	return out, nil

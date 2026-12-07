@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLot, formatDollars, formatKg, formatPerKg, type LotForm } from "./rescue";
+import { checkLot, formatDollars, formatKg, formatPerKg, parsePlot, type LotForm } from "./rescue";
 
 const ok: LotForm = {
   product: "potato",
@@ -61,5 +61,15 @@ describe("rescue", () => {
     const { lot } = checkLot({ ...ok, floorPerKg: "", sellBy: "" }, "2026-12-04");
     expect(lot!.floorCentsPerT).toBe(0);
     expect(lot).not.toHaveProperty("sellBy");
+  });
+});
+
+describe("traceability", () => {
+  it("parses a plot", () => {
+    expect(parsePlot("24.85, 89.37")).toEqual([{ latE6: 24850000, lonE6: 89370000 }]);
+    expect(parsePlot("1 2;3,4\n5, 6")).toHaveLength(3);
+    expect(parsePlot("1,2;3,4")).toMatch(/3 to 200/);
+    expect(parsePlot("91, 2")).toMatch(/not a latitude/);
+    expect(parsePlot("north")).toMatch(/not a latitude/);
   });
 });

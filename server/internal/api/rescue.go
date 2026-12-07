@@ -38,6 +38,9 @@ type Rescue interface {
 	Resolve(ctx context.Context, operator, id string, release bool, note string) (rescue.ShipmentView, error)
 	Disputes(ctx context.Context) ([]rescue.ShipmentView, error)
 	MyScore(ctx context.Context, account string) (rescue.Score, error)
+	Members(ctx context.Context, coop string) ([]rescue.Member, error)
+	PutMember(ctx context.Context, coop string, in rescue.MemberInput) (rescue.Member, error)
+	RemoveMember(ctx context.Context, coop, id string) (rescue.Member, error)
 	MyDestinations(ctx context.Context, account string) ([]rescue.Destination, error)
 }
 
@@ -73,6 +76,9 @@ func (s *Server) rescueRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/rescue/standing-orders/{id}/cancel", s.authed(s.rescueCancelStanding))
 	m.HandleFunc("GET /api/v1/rescue/shipments", s.authed(s.rescueShipments))
 	m.HandleFunc("GET /api/v1/rescue/my-score", s.authed(s.rescueMyScore))
+	m.HandleFunc("GET /api/v1/rescue/members", s.authed(s.coop(s.rescueMembers)))
+	m.HandleFunc("POST /api/v1/rescue/members", s.authed(s.coop(s.rescuePutMember)))
+	m.HandleFunc("POST /api/v1/rescue/members/{id}/remove", s.authed(s.coop(s.rescueRemoveMember)))
 	m.HandleFunc("POST /api/v1/rescue/shipments/{id}/inspect", s.authed(s.rescueInspect))
 	m.HandleFunc("POST /api/v1/admin/rescue/shipments/{id}/advance", s.admin(s.rescueAdvance))
 	m.HandleFunc("GET /api/v1/admin/rescue/disputes", s.admin(s.rescueDisputes))
@@ -181,6 +187,43 @@ func (s *Server) rescueInspect(w http.ResponseWriter, r *http.Request, c auth.Cl
 	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
 		return s.Rescue.Inspect(r.Context(), c.Sub, r.PathValue("id"), in)
 	})
+}
+
+// coop limits a handler to accounts whose participant profile says "cooperative" (R2).
+func (s *Server) coop(h func(http.ResponseWriter, *http.Request, auth.Claims)) func(http.ResponseWriter, *http.Request, auth.Claims) {
+	return func(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+		if s.Profiles == nil {
+			fail(w, http.StatusServiceUnavailable, "participant profiles not configured")
+			return
+		}
+		p, err := s.Profiles.Get(r.Context(), c.Sub)
+		if err != nil {
+			s.logger().Error("profile for co-op check", "account", c.Sub, "err", err)
+			fail(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		if p.AccountType != "cooperative" {
+			fail(w, http.StatusForbidden, "only cooperative accounts keep a member list; choose Cooperative in your participant profile")
+			return
+		}
+		h(w, r, c)
+	}
+}
+
+func (s *Server) rescueMembers(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Member, error) { return s.Rescue.Members(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescuePutMember(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.MemberInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusOK, func() (rescue.Member, error) { return s.Rescue.PutMember(r.Context(), c.Sub, in) })
+}
+
+func (s *Server) rescueRemoveMember(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Member, error) { return s.Rescue.RemoveMember(r.Context(), c.Sub, r.PathValue("id")) })
 }
 
 func (s *Server) rescueMyScore(w http.ResponseWriter, r *http.Request, c auth.Claims) {

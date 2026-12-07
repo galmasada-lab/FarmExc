@@ -196,7 +196,7 @@ END $$;
 -- (free by default, D10). The profile row is current state; kyc_events is the append-only history.
 CREATE TABLE IF NOT EXISTS kyc_profiles (
     account          text   PRIMARY KEY CHECK (account ~ '^[a-z0-9_-]{3,32}$'),
-    account_type     text   NOT NULL CHECK (account_type IN ('farmer', 'trader', 'institution', 'broker')),
+    account_type     text   NOT NULL CHECK (account_type IN ('farmer', 'cooperative', 'trader', 'institution', 'broker')),
     legal_name       text   NOT NULL,
     country          text   NOT NULL CHECK (country ~ '^[A-Z]{2}$'),
     organisation     text   NOT NULL DEFAULT '',
@@ -209,6 +209,10 @@ CREATE TABLE IF NOT EXISTS kyc_profiles (
     decided_by       text   NOT NULL DEFAULT '',
     note             text   NOT NULL DEFAULT ''
 );
+-- Cooperatives (BACKLOG R2) register lots for member farmers.
+ALTER TABLE kyc_profiles DROP CONSTRAINT IF EXISTS kyc_profiles_account_type_check;
+ALTER TABLE kyc_profiles ADD CONSTRAINT kyc_profiles_account_type_check
+    CHECK (account_type IN ('farmer', 'cooperative', 'trader', 'institution', 'broker'));
 CREATE INDEX IF NOT EXISTS kyc_profiles_status ON kyc_profiles (status, submitted_ms);
 CREATE INDEX IF NOT EXISTS kyc_profiles_owner ON kyc_profiles (owner_key) WHERE status = 'approved';
 

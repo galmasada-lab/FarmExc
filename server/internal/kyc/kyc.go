@@ -30,7 +30,7 @@ const (
 )
 
 // Types are the participant types (D10: every account is typed).
-var Types = []string{"farmer", "trader", "institution", "broker"}
+var Types = []string{"farmer", "cooperative", "trader", "institution", "broker"}
 
 // Errors the API maps to 4xx.
 var (

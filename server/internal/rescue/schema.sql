@@ -98,3 +98,16 @@ CREATE INDEX IF NOT EXISTS rescue_shipments_buyer ON rescue_shipments (buyer, se
 ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS escrow jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS escrow_state text NOT NULL DEFAULT 'held';
 CREATE INDEX IF NOT EXISTS rescue_shipments_escrow ON rescue_shipments (escrow_state, seq);
+
+-- R1: farm-level traceability, carried from lot to shipment. R2: cooperative members.
+ALTER TABLE rescue_lots ADD COLUMN IF NOT EXISTS trace jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS trace jsonb NOT NULL DEFAULT 'null';
+CREATE TABLE IF NOT EXISTS rescue_coop_members (
+    coop       text    NOT NULL,
+    id         text    NOT NULL,
+    name       text    NOT NULL,
+    village    text    NOT NULL DEFAULT '',
+    active     boolean NOT NULL DEFAULT true,
+    created_ms bigint  NOT NULL,
+    PRIMARY KEY (coop, id)
+);

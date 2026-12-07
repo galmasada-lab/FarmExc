@@ -7,7 +7,10 @@ import { countryName } from "@/lib/compliance";
 import { getFeed, getImpact, getMyLots, type FeedItem, type Lot, type PublicImpact } from "@/lib/rescue";
 import { formatDollars, formatKg } from "@/lib/rescue";
 import { loadSession } from "@/lib/session";
+import { ApiError } from "@/lib/api";
+import { getMembers, type Member } from "@/lib/rescue-market";
 import { BuyerDesk, Shipments } from "./BuyerDesk";
+import { CoopMembers } from "./CoopMembers";
 import { LotCard } from "./LotCard";
 import { SurplusForm } from "./SurplusForm";
 
@@ -92,6 +95,7 @@ function Feed() {
                 <span className="text-muted"> · grade {it.grade}</span>
                 <span className="block text-xs text-muted">
                   {countryName(it.country)} · {it.storage === "cold" ? "cold store" : "ambient"}
+                  {it.traceable ? " · traceable to the farm" : ""}
                 </span>
               </span>
               <span className="flex gap-4 font-mono">
@@ -158,6 +162,19 @@ export function Rescue() {
   const [reloadKey, setReloadKey] = useState(0);
   const [dealKey, setDealKey] = useState(0);
   const onDeal = useCallback(() => setDealKey((k) => k + 1), []);
+  // Cooperatives keep a member list; for any other account the server answers 403 and it stays null.
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const loadMembers = useCallback(async (s: Session) => {
+    try {
+      setMembers(await getMembers(s.token));
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 403)) console.warn("members", e);
+      setMembers(null);
+    }
+  }, []);
+  useEffect(() => {
+    if (session) void loadMembers(session);
+  }, [session, loadMembers]);
   useEffect(() => setSession(loadSession()), []);
   return (
     <div className="mx-auto max-w-page space-y-6 px-4 py-8 md:py-10">
@@ -187,7 +204,8 @@ export function Rescue() {
             </p>
           ) : (
             <>
-              <SurplusForm session={session} onSubmitted={() => setReloadKey((k) => k + 1)} />
+              <SurplusForm session={session} members={members} onSubmitted={() => setReloadKey((k) => k + 1)} />
+              {members && <CoopMembers session={session} members={members} onChanged={() => void loadMembers(session)} />}
               <MyLots session={session} reloadKey={reloadKey} onDeal={onDeal} />
             </>
           )}

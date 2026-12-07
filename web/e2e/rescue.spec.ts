@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockApi, rescueOf } from "./fixtures";
+import { COOP } from "./rescue-mock";
 import { WIDTHS, axeViolations, expectBannerOnScreen, layoutProblems, open } from "./checks";
 
 // The "I have surplus" flow: report a lot, see its ranked destinations, withdraw it.
@@ -125,6 +126,10 @@ test("buyer accepts an offer, places a standing order and inspects an arrival", 
   const offers = desk.getByTestId("buyer-offer");
   await expect(offers).toHaveCount(2);
   await expect(offers.first()).toContainText("45 min");
+  await expect(offers.first()).toContainText("traceable to the farm");
+  await expect(page.getByTestId("shipment").filter({ hasText: "shp-sea" }).getByTestId("shipment-trace")).toHaveText(
+    "Traceability: farm BD-BOG-0042 · plot at 24.8500, 89.3700 · co-op member m-1",
+  );
   await expect(offers.last()).toContainText("2 h 5 min");
   await expect(offers.last()).toContainText("clock auction, ex-farm");
   await expect(page.getByTestId("shipment")).toHaveCount(2);
@@ -191,3 +196,59 @@ for (const width of WIDTHS) {
     expect(await axeViolations(page)).toEqual([]);
   });
 }
+
+// R1 + R2: a cooperative keeps its member list and reports a member's lot with farm ID and plot;
+// the buyer gets the trace with the shipment.
+test("cooperative reports a traceable lot for a member", async ({ page }) => {
+  const ex = await mockApi(page, { signedIn: COOP });
+  const rescue = rescueOf.get(ex)!;
+  rescue.standingOption = true;
+  await open(page, "/rescue/", 1280);
+  const coop = page.getByTestId("coop-members");
+  await expect(coop.getByTestId("coop-member")).toHaveCount(1);
+  await coop.getByRole("button", { name: "Add member" }).click();
+  await expect(coop.getByRole("alert")).toContainText("Member ID");
+  await coop.getByLabel("Member ID").fill("m-2");
+  await coop.getByLabel("Name").fill("Karima Begum");
+  await coop.getByRole("button", { name: "Add member" }).click();
+  await expect(coop.getByTestId("coop-member")).toHaveCount(2);
+  await coop.getByRole("button", { name: "Remove Karima Begum" }).click();
+  await expect(coop.getByTestId("coop-member")).toHaveCount(1);
+
+  const form = page.getByTestId("surplus-form");
+  await form.getByLabel("Product").selectOption("potato");
+  await form.getByLabel("Grade").fill("A");
+  await form.getByLabel("Quantity in tonnes").fill("9");
+  await form.getByLabel("Where it is").fill("Shibganj store");
+  await form.getByLabel("Country").selectOption("BD");
+  await form.getByLabel("Latitude").fill("24.85");
+  await form.getByLabel("Longitude").fill("89.37");
+  await form.getByLabel("Cold store").check();
+  await form.getByLabel("Storage temperature (°C)").fill("8");
+  await form.getByLabel("Harvest date").fill("2026-03-15");
+  await form.getByLabel("Member farmer").selectOption("m-1");
+  await form.getByTestId("trace-fields").locator("summary").click();
+  await form.getByLabel("Farm ID").fill("BD-BOG-0042");
+  await form.getByLabel(/Field plot/).fill("24.850, 89.370; 24.851, 89.370");
+  await form.getByRole("button", { name: "Find destinations" }).click();
+  await expect(form.getByText("Give one point, or a polygon of 3 to 200 points.")).toBeVisible();
+  await form.getByLabel(/Field plot/).fill("24.850, 89.370; 24.851, 89.370; 24.851, 89.371");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/v1/rescue/lots") && r.method() === "POST");
+  await form.getByRole("button", { name: "Find destinations" }).click();
+  expect((await sent).postDataJSON().trace).toEqual({
+    farmId: "BD-BOG-0042",
+    memberId: "m-1",
+    plot: [
+      { latE6: 24850000, lonE6: 89370000 },
+      { latE6: 24851000, lonE6: 89370000 },
+      { latE6: 24851000, lonE6: 89371000 },
+    ],
+  });
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+
+  const card = page.getByTestId("lot-card");
+  await card.getByRole("button", { name: "Show best destinations" }).click();
+  await card.getByTestId("standing-option").getByRole("button", { name: "Sell now" }).click();
+  await expect(page.getByTestId("shipment-trace")).toHaveText("Traceability: farm BD-BOG-0042 · plot polygon of 3 points · co-op member m-1");
+});

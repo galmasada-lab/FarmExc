@@ -33,6 +33,13 @@ export interface CatalogEntry {
   pathways: string[];
 }
 
+/** Farm-level traceability (R1) and the co-op member a lot belongs to (R2). All optional. */
+export interface Trace {
+  farmId?: string;
+  plot?: Point[];
+  memberId?: string;
+}
+
 export interface LotInput {
   product: string;
   variety: string;
@@ -44,6 +51,7 @@ export interface LotInput {
   harvestedOn: string; // YYYY-MM-DD
   sellBy?: string;
   floorCentsPerT: number;
+  trace?: Trace;
 }
 
 export interface Lot {
@@ -66,6 +74,7 @@ export interface Lot {
   daysLeft: number;
   daysLeftCold: number;
   simulated: boolean;
+  trace?: Trace;
 }
 
 export interface Quote {
@@ -124,6 +133,8 @@ export interface FeedItem {
   storage: Storage;
   daysLeft: number;
   createdMs: number;
+  /** The lot carries a farm ID or plot; the buyer receives it with the shipment. */
+  traceable?: boolean;
   simulated: boolean;
 }
 
@@ -184,6 +195,30 @@ export interface LotForm {
   harvestedOn: string;
   sellBy: string;
   floorPerKg: string;
+  farmId?: string;
+  /** "lat, lon" pairs separated by ";" or new lines: one point, or a polygon of 3–200. */
+  plot?: string;
+  memberId?: string;
+}
+
+const ID_RE = /^[\p{L}\p{N}._/-]{1,40}$/u;
+
+/** Parses a plot: one "lat, lon" point or a polygon of 3–200, separated by ";" or new lines. */
+export function parsePlot(text: string): Point[] | string {
+  const parts = text
+    .split(/[;\n]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (parts.length === 2 || parts.length > 200) return "Give one point, or a polygon of 3 to 200 points.";
+  const pts: Point[] = [];
+  for (const x of parts) {
+    const m = x.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+    const lat = m ? Number(m[1]) : NaN;
+    const lon = m ? Number(m[2]) : NaN;
+    if (!m || lat < -90 || lat > 90 || lon < -180 || lon > 180) return `“${x}” is not a latitude, longitude pair.`;
+    pts.push({ latE6: Math.round(lat * 1e6), lonE6: Math.round(lon * 1e6) });
+  }
+  return pts;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -213,6 +248,16 @@ export function checkLot(f: LotForm, today: string): { problems: Partial<Record<
   if (f.sellBy && (!DATE_RE.test(f.sellBy) || f.sellBy <= today)) p.sellBy = "Must be after today.";
   const floor = f.floorPerKg.trim() ? Number(f.floorPerKg) : 0;
   if (!Number.isFinite(floor) || floor < 0 || floor > 1000) p.floorPerKg = "Enter a price per kg, or leave empty.";
+  const trace: Trace = {};
+  const farmId = f.farmId?.trim() ?? "";
+  if (farmId && !ID_RE.test(farmId)) p.farmId = "1–40 letters, digits, . _ / or -.";
+  else if (farmId) trace.farmId = farmId;
+  if (f.plot?.trim()) {
+    const plot = parsePlot(f.plot);
+    if (typeof plot === "string") p.plot = plot;
+    else trace.plot = plot;
+  }
+  if (f.memberId) trace.memberId = f.memberId;
   if (Object.keys(p).length) return { problems: p };
   return {
     problems: p,
@@ -227,6 +272,7 @@ export function checkLot(f: LotForm, today: string): { problems: Partial<Record<
       harvestedOn: f.harvestedOn,
       ...(f.sellBy ? { sellBy: f.sellBy } : {}),
       floorCentsPerT: Math.round(floor * 100_000), // $/kg → cents per tonne
+      ...(Object.keys(trace).length ? { trace } : {}),
     },
   };
 }

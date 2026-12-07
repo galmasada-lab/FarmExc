@@ -23,6 +23,7 @@ type Lot struct {
 	SellBy         time.Time `json:"sellBy,omitempty"`
 	FloorCentsPerT int64     `json:"floorCentsPerT"` // farmer's floor for commercial rungs; 0 = none
 	Photos         []string  `json:"photos,omitempty"`
+	Trace          Trace     `json:"trace"` // farm, plot and co-op member (R1, R2)
 }
 
 // Destination is a buyer, processor, humanitarian buyer, food bank or feed/compost outlet with
