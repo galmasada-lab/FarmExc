@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import type { Instrument } from "../lib/api";
 import { PRODUCTS } from "../lib/products";
 import { MockExchange, routeStream } from "./exchange";
+import { LiquidityMock } from "./liquidity-mock";
 import { RescueMock } from "./rescue-mock";
 
 /** Browser clock for screens that depend on the date (contract expiry), so baselines never drift. */
@@ -137,6 +138,9 @@ export const sessionFor = (account: string) => ({
   expires: "2026-12-05T00:00:00Z",
 });
 
+/** The liquidity mock behind a page's MockExchange (fixtures for the G6 panel). */
+export const liquidityOf = new WeakMap<MockExchange, LiquidityMock>();
+
 /**
  * Answers /api/v1/* in the browser with fixed data (the static test server has no farmexcd), and
  * freezes the clock. The live suite (e2e/live/) runs the same screens against a real farmexcd.
@@ -147,6 +151,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
   const accounts = new Set<string>();
   const exchange = new MockExchange(Array.isArray(instruments) ? instruments : fixtureInstruments());
   const rescue = new RescueMock();
+  const liquidity = new LiquidityMock();
+  liquidityOf.set(exchange, liquidity);
   await routeStream(page, exchange);
   if (opts.signedIn) {
     accounts.add(opts.signedIn);
@@ -199,6 +205,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     const bearer = route.request().headers()["authorization"]?.replace("Bearer ", "") ?? "";
     const who = bearer.replace(/^tok-/, "");
     if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;
+    if (await liquidity.handle(route, url, method, exchange.operators.has(bearer), bearer)) return;
     if (url.pathname.startsWith("/api/v1/admin/")) {
       if (await exchange.handleAdmin(route, exchange.operators.has(bearer) ? bearer : null, bearer)) return;
     }
