@@ -1,0 +1,18 @@
+# Shared-host mode: another web server on this machine owns ports 80/443 and the certificates, and
+# forwards farmexc.com and www.farmexc.com to 127.0.0.1:8480 (farmexc-golive prints its block).
+# This Caddy speaks plain HTTP on :80 inside its container and never asks for certificates.
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For X-Real-IP
+	}
+}
+
+import /etc/caddy/caddy-common.caddy
+
+:80 {
+	@apex host {$FARMEXC_APEX:farmexc.com}
+	redir @apex https://{$FARMEXC_DOMAIN:www.farmexc.com}{uri} permanent
+	import farmexc_site
+}

@@ -1,0 +1,20 @@
+# FarmExc front door (Caddy 2). Settings come from /etc/farmexc/env through docker-compose:
+#   FARMEXC_DOMAIN  the site's name (www.farmexc.com)        FARMEXC_APEX  the bare domain (farmexc.com)
+# Caddy obtains and renews the Let's Encrypt certificates by itself; certificates live in
+# /var/lib/farmexc/caddy on the server.
+{
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+import /etc/caddy/caddy-common.caddy
+
+# farmexc.com (http and https) -> https://www.farmexc.com, in one hop.
+http://{$FARMEXC_APEX:farmexc.com}, {$FARMEXC_APEX:farmexc.com} {
+	redir https://{$FARMEXC_DOMAIN:www.farmexc.com}{uri} permanent
+}
+
+{$FARMEXC_DOMAIN:www.farmexc.com} {
+	import farmexc_site
+}

@@ -68,6 +68,7 @@ jobs:
           awk "/<<'UPDATE'/{f=1;next}/^UPDATE$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/update.sh
           awk "/<<'ADMINTOKEN'/{f=1;next}/^ADMINTOKEN$/{f=0}f" deploy/bootstrap.sh > /tmp/sc/admintoken.sh
           shellcheck -S warning /tmp/sc/golive.sh /tmp/sc/update.sh /tmp/sc/admintoken.sh
+          shellcheck -S warning deploy/rehearse.sh
       - name: bootstrap runs twice cleanly
         run: |
           sudo SKIP_SYSTEMD=1 bash deploy/bootstrap.sh
@@ -77,6 +78,21 @@ jobs:
           test "$(sudo iptables -S INPUT | grep -cE 'dport (80|443)')" = 3
           test -x /usr/local/sbin/farmexc-golive
           test -x /usr/local/sbin/farmexc-admin-token
+
+  # The production stack (deploy/docker-compose.yml: PostgreSQL, farmexcd, Caddy + website) built and
+  # started on the runner, then checked the way farmexc-golive checks the server: /healthz, apex -> www,
+  # HTTPS, security headers, a simulated trade, WebSocket, restart, shared-host mode. Plus arm64 images.
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: go-live rehearsal (amd64)
+        run: deploy/rehearse.sh
+      - name: arm64 images build (cross-compiled, no emulation)
+        run: |
+          docker buildx create --use --name cross >/dev/null
+          docker buildx build --platform linux/arm64 -f server/Dockerfile -o type=cacheonly .
+          docker buildx build --platform linux/arm64 -f deploy/web.Dockerfile -o type=cacheonly .
 
   web:
     runs-on: ubuntu-24.04

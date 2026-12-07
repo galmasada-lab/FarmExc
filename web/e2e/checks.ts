@@ -26,9 +26,17 @@ export async function setTheme(page: Page, theme: "light" | "dark") {
 
 export async function open(page: Page, path: string, width: number) {
   await page.setViewportSize({ width, height: 900 });
+  // The test server sends the production Content-Security-Policy (deploy/caddy-common.caddy);
+  // anything it blocks (an inline handler, a third-party request) is a broken page in production.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __csp?: string[] };
+    w.__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => w.__csp!.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? [])).toEqual([]);
 }
 
 /** The simulation banner is on screen (not just in the DOM). */

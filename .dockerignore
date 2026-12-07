@@ -1,0 +1,9 @@
+**/node_modules
+web/.next
+web/out
+web/test-results
+web/playwright-report
+web/e2e/__screenshots__
+.git
+**/*.test
+**/*.out

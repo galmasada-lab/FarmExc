@@ -1,0 +1,45 @@
+# Shared by Caddyfile (public mode) and Caddyfile.behind-proxy (shared-host mode).
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Next.js static export and the theme boot script are inline scripts; no third-party
+		# origins are used anywhere (fonts are bundled).
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		X-FarmExc-Mode "simulation"
+		-Server
+	}
+}
+
+(farmexc_site) {
+	import security_headers
+	encode zstd gzip
+
+	# Exchange API, WebSocket stream (/api/v1/stream) and the health check go to farmexcd.
+	@exchange path /api/* /healthz
+	handle @exchange {
+		reverse_proxy farmexcd:8080 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv/www
+		@immutable path /_next/static/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /_next/static/*
+		header @pages Cache-Control "no-cache"
+		file_server
+	}
+
+	handle_errors 404 {
+		root * /srv/www
+		rewrite * /404.html
+		file_server
+	}
+}
