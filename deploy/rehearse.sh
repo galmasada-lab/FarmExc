@@ -142,6 +142,9 @@ expect "no CORS for other sites" \
   "$(curl -sk "${R[@]}" -D - -o /dev/null -H 'Origin: https://evil.example' "$B/api/v1/instruments" | grep -ci '^access-control-allow-origin' || true)" 0
 
 echo "== Launch waitlist on the production stack"
+expect "settlement prices page 200" "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' "$B/markets/settlement/")" 200
+expect "settlement prices API marked simulated" "$(curl -sk "${R[@]}" "$B/api/v1/settlements" | jq -r .data.simulated)" true
+expect "warehouse stock report API 200" "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' "$B/api/v1/reports/stocks")" 200
 expect "/join/ page 200" "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' "$B/join/")" 200
 expect "waitlist sign-up accepted" \
   "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' -X POST "$B/api/v1/waitlist" -H "$J" -d '{"email":"rehearsal@example.org","name":"Rehearsal Grower","country":"IL","role":"farmer","produce":"dates","consent":true,"website":""}')" 202
