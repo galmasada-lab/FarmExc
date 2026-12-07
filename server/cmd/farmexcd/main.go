@@ -50,6 +50,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
+	"github.com/galmasada-lab/farmexc/server/internal/liquidity"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics/connect"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
@@ -306,7 +307,16 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	} else {
 		detector.SetOwners(owners)
 	}
+	// Liquidity dashboard and the order-book opening rule (BACKLOG G6, D11).
+	flows := liquidity.NewTracker(now)
+	liq := liquidity.NewService(l.DB, flows, now)
+	if err := liq.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("liquidity: %w", err)
+	}
 	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
+		flows.OnCommit(id, e, applied)
 		poster.OnCommit(id, e, applied)
 		rk.OnCommit(id, e, applied)
 		hub.OnCommit(id, e, applied)
@@ -387,7 +397,11 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		bg.Add(1)
 		go func() { defer bg.Done(); mm.Run(stopSched, c.MMInterval) }()
 	}
-	bg.Add(3)
+	bg.Add(4)
+	go func() {
+		defer bg.Done()
+		liq.Run(stopSched, time.Hour, func(err error) { log.Error("liquidity evaluation failed", "err", err) })
+	}()
 	go func() { defer bg.Done(); runSched(sched, stopSched, log) }()
 	go func() { defer bg.Done(); runLiquidator(rk, r, l, now, stopSched, log) }()
 	go func() { defer bg.Done(); runExpiry(dv, stopSched, log) }()
@@ -405,7 +419,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		limits = nil
 	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
-		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Waitlist: &waitlist.Store{DB: l.DB, Now: now}, Log: log,
+		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now}, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now}
 	if mm != nil {
 		gw.MarketMaker = mm
