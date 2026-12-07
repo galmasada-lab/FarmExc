@@ -1,47 +1,42 @@
-# FarmExc — Deployment (Hetzner Cloud, Gal's existing account)
+# FarmExc — Deployment (Hetzner, Gal's existing account)
 
-Goal: **go-live in under 15 minutes**. The slow, one-time part (creating the server) is done beforehand in Part A, and the server prepares itself automatically while it boots.
+Goal: **go-live in under 15 minutes**, with as little typing as possible. Everything runs from one public repository (no keys to add), and every command below is copy-paste; replace only `SERVER_IP`.
 
 | Part | When | Who | Time |
 |---|---|---|---|
-| A. Create the server | About a week before go-live (it is billed from creation) | Gal | 10 min, once |
-| B. Go-live | When `PROGRESS.md` says "deployment-ready" | Gal, with the helper script | 10–15 min |
+| A. Choose and prepare the server | Any time before go-live | Gal (one command or one form) | 2–10 min, once |
+| B. Go-live | When `PROGRESS.md` says "deployment-ready" | Gal: DNS + one command | 10–15 min |
 
-**Hosting decision (5 Dec 2026):** Oracle Cloud Always Free refused the sign-up three times (its fraud check), so FarmExc runs on Gal's existing **Hetzner Cloud** account instead. Cost: one small shared server, roughly €5–8 a month depending on the plan (Hetzner's site shows plans from about €5.49/month excl. VAT). Everything else stays free: Docker, Caddy, Let's Encrypt certificates. The domain stays at GoDaddy (nameservers `ns31/ns32.domaincontrol.com`).
-
-The site always runs in **simulation mode** (paper money) — see ARCHITECTURE.md D1.
+The site always runs in **simulation mode** (paper money) — see ARCHITECTURE.md D1. Docker, Caddy and Let's Encrypt certificates are free.
 
 ---
 
-## Part A — One-time preparation
+## Part A — Choose where it runs
 
-### A1. Create the server in Hetzner Cloud (10 min)
-Sign in at https://console.hetzner.com, open a project (a new one called `farmexc` keeps it apart from the other project), then **Add Server**:
+| Option | Extra cost | Notes |
+|---|---|---|
+| **A-1. Gal's existing Hetzner server** (recommended) | **€0** | FarmExc keeps to its own folders, containers, database and secrets (`/opt/farmexc`, `/etc/farmexc`, `/var/lib/farmexc`) and does not upgrade or restart the other project's software. Needs about **3 GB free memory** and 10 GB disk. If another web server already uses ports 80/443, FarmExc runs behind it (shared-host mode, below). |
+| A-2. A new server in a separate Hetzner project `farmexc` | about **€6/month** excl. VAT: **CX23** (x86, 2 vCPU, 4 GB) €5.49 or **CAX11** (Arm, 2 vCPU, 4 GB) €5.99 (prices since 15 Jun 2026), plus the public IPv4 address (about €0.50) | Fully separate machine, billed hourly from creation. Do not add backups, volumes or load balancers (each costs extra). |
 
-| Setting | Value |
-|---|---|
-| Location | **Nuremberg** or **Falkenstein** (Germany) |
-| Image | **Ubuntu 24.04** |
-| Type | Shared vCPU, **Arm64 (Ampere)** if available, otherwise x86. At least **4 GB RAM**; **8 GB recommended** (database, engine, website and certificates on one machine) |
-| Networking | Public IPv4 **on** (IPv6 may stay on) |
-| SSH keys | Add your Mac's public key, or leave empty and Hetzner emails a root password |
-| Firewalls | **Create firewall** → inbound rules: TCP 22, TCP 80, TCP 443, UDP 443 (any source) → apply to this server |
-| Cloud config | Paste the **whole** content of [`deploy/bootstrap.sh`](deploy/bootstrap.sh) |
-| Name | `farmexc-1` |
-
-Click **Create & Buy now**. Copy the server's **IPv4 address** — written below as `SERVER_IP`.
-
-### A2. Check the server prepared itself (2 min)
-On the Mac, in Terminal:
+### A-1. Existing server: check room (1 min)
 ```bash
-ssh root@SERVER_IP
-cloud-init status --wait        # wait for: status: done
-tail -3 /var/log/cloud-init-output.log   # ends with: Server prepared. Next: sudo farmexc-golive
+ssh root@SERVER_IP 'free -h; nproc; df -h /; ss -ltnp | grep -E ":(80|443) "'
 ```
-If you did not paste the script in A1, run it now instead: copy `deploy/bootstrap.sh` to the server and run `bash bootstrap.sh` (5–8 minutes). Claude can do this step on request if given SSH access.
+Paste the output to Claude. Nothing else is needed before go-live day.
 
-### A3. Lower the DNS TTL at GoDaddy (2 min, at least a day before go-live)
-GoDaddy → **My Products → farmexc.com → DNS**. Edit the `A` record named `@` and set **TTL to the lowest value offered (600 seconds)** without changing its value. This makes the switch on go-live day take effect within minutes.
+### A-2. New server (5 min)
+https://console.hetzner.com → **+ New project** `farmexc` → **Add Server**: Location **Nuremberg** or **Falkenstein** · Image **Ubuntu 24.04** · Type **Shared vCPU → CX23** (or Arm64 **CAX11**) · Public IPv4 **on** · SSH key: your Mac's key · Name `farmexc-1` · **Cloud config**, paste exactly:
+```yaml
+#cloud-config
+runcmd:
+  - curl -fsSL https://raw.githubusercontent.com/galmasada-lab/FarmExc/main/deploy/bootstrap.sh | bash
+```
+**Create & Buy now**, and copy its IPv4 address (`SERVER_IP`). The server prepares itself in 5–8 minutes.
+
+**Firewall (optional).** Hetzner servers have no cloud firewall unless you add one, and the site works without it. If you want one: Firewalls → Create firewall → inbound TCP 22, TCP 80, TCP 443, UDP 443 → apply to `farmexc-1` (free).
+
+### A3. Optional, saves up to an hour on go-live day
+A day before: GoDaddy → **My Products → farmexc.com → DNS** → edit the `A` record `@` and set only its **TTL to 600 seconds**.
 
 ---
 
@@ -57,20 +52,20 @@ GoDaddy → **My Products → farmexc.com → DNS → DNS Records**. Today the r
 | CNAME | `www` | `@` (shown as `farmexc.com`) | 1 hour | Keep as it is |
 | CAA | `@` | `0 issue "letsencrypt.org"` (Flags `0`, Tag `issue`, Value `letsencrypt.org`) | 1 hour | **Add** |
 
-Also make sure **no GoDaddy Website Builder site or Domain Forwarding** is connected to farmexc.com (GoDaddy → farmexc.com → *Forwarding*: none). Otherwise GoDaddy puts its own records back.
+Also make sure **no GoDaddy Website Builder site or Domain Forwarding** is connected to farmexc.com (GoDaddy → farmexc.com → *Forwarding*: none). Do **not** add an `AAAA` (IPv6) record.
 
-Do **not** add an `AAAA` (IPv6) record: the server is configured for IPv4, and a wrong IPv6 record would break certificate issuance.
-
-### B2. Start FarmExc (5–8 min)
+### B2. Start FarmExc (5–10 min, one command, unattended)
+Existing server (A-1), from the Mac's Terminal:
 ```bash
-ssh root@SERVER_IP
-farmexc-golive
+ssh -t root@SERVER_IP 'curl -fsSL https://raw.githubusercontent.com/galmasada-lab/FarmExc/main/deploy/bootstrap.sh | bash && farmexc-golive'
 ```
-The first time, it prints a **deploy key** and the exact GitHub page to add it on (`github.com/galmasada-lab/FarmExc/settings/keys/new`, title `farmexc-server`, *Allow write access* **off**). Add it, press Enter, and the script then:
-1. downloads the code,
-2. starts the database, matching engine, website and Caddy,
-3. waits for Let's Encrypt to issue the certificate,
-4. checks everything (below) and prints **"FarmExc is live at https://www.farmexc.com (simulation mode)."**
+New server (A-2), already prepared by its cloud config:
+```bash
+ssh -t root@SERVER_IP farmexc-golive
+```
+The script downloads the code (public repository, nothing to add on GitHub), builds and starts the database, matching engine, website and Caddy, waits for the Let's Encrypt certificate, runs the checks below and prints **"FarmExc is live at https://www.farmexc.com (simulation mode)."**
+
+**Shared-host mode.** If another web server (nginx, Caddy, …) already owns ports 80/443 on the server, `farmexc-golive` does not touch it: FarmExc listens only on `127.0.0.1:8480` and the script prints the exact block to add to that web server (for nginx also the free `certbot` command). Claude can add it over SSH on request; then run `sudo farmexc-golive --check`. The choice is saved as `FARMEXC_PROXY_MODE` in `/etc/farmexc/env`.
 
 ### B3. What the script verifies (`sudo farmexc-golive --check` runs it again any time)
 - `farmexc.com` and `www.farmexc.com` resolve to `SERVER_IP` at both Cloudflare (1.1.1.1) and Google (8.8.8.8) DNS
@@ -82,7 +77,8 @@ The first time, it prints a **deploy key** and the exact GitHub page to add it o
 | Check | Usual cause | Fix |
 |---|---|---|
 | Name does not resolve to `SERVER_IP` | DNS not updated yet, or a second `@` record left | Re-check B1; wait 5–10 min; run `sudo farmexc-golive --check` |
-| `/healthz` not 200, certificate missing | Ports 80/443 closed | Re-check the Hetzner firewall in A1 (TCP 80, TCP 443, UDP 443) |
+| `/healthz` not 200, certificate missing | Ports 80/443 closed | If you added a Hetzner firewall, it must allow TCP 80, TCP 443, UDP 443 (A-2) |
+| Shared-host mode: `/healthz` not 200 | The existing web server has no FarmExc block yet | Add the block `farmexc-golive` printed, reload that web server, `sudo farmexc-golive --check` |
 | Certificate missing, ports open | DNS still pointing elsewhere when Caddy asked | Fix DNS, then `sudo systemctl restart farmexc` |
 | Anything else | — | `sudo journalctl -u farmexc -n 100` and `cd /opt/farmexc/deploy && sudo docker compose logs --tail 100` |
 
@@ -95,7 +91,7 @@ The first time, it prints a **deploy key** and the exact GitHub page to add it o
 - **Operator desk:** `sudo farmexc-admin-token` prints a 12-hour operator token; paste it on https://www.farmexc.com/admin/ to review surveillance alerts (wash trades, spoofing, layering), approve participant profiles, halt or resume a contract, issue warehouse receipts, record inspections and decide delivery disputes (paper money only). Do not share the token.
 - **Data:** everything lives in `/var/lib/farmexc` (order journal, snapshots, database, certificates). Secrets are in `/etc/farmexc/env` (created on the server, never in GitHub).
 - **Security updates:** installed automatically (unattended-upgrades).
-- **Costs:** one Hetzner Cloud server (roughly €5–8 a month, billed from creation; the plan's included traffic is far more than the site needs). Do not add Hetzner load balancers, volumes, backups or other paid extras; Docker, Caddy and Let's Encrypt certificates are free.
+- **Costs:** €0 on the existing server (A-1); about €6 a month for a separate CX23/CAX11 with IPv4 (A-2), billed from creation. Do not add Hetzner load balancers, volumes, backups or other paid extras; Docker, Caddy and Let's Encrypt certificates are free.
 
 ## Part C — Logistics partner accounts (after go-live, about 20 minutes; Claude reminds Gal, Gal never has to remind Claude)
 Free accounts in FarmExc's name so the logistics connectors (PROGRESS.md Phase 5) can use real schedules, rates, tracking and reefer temperatures. All connectors stay off until their key is added.
@@ -107,13 +103,16 @@ Free accounts in FarmExc's name so the logistics connectors (PROGRESS.md Phase 5
 
 ---
 
-## What the build must provide (contract for Phase 4)
-`deploy/bootstrap.sh` and `farmexc-golive` expect the repository to contain `deploy/docker-compose.yml` that:
-- reads settings from `/etc/farmexc/env` (`FARMEXC_MODE`, `FARMEXC_DOMAIN`, `FARMEXC_APEX`, `POSTGRES_*`, `FARMEXC_JWT_SECRET`);
-- stores all state under `/var/lib/farmexc` (`journal/`, `postgres/`, `caddy/`);
-- runs Caddy publishing `80/tcp`, `443/tcp` and `443/udp`, serving `https://www.farmexc.com` with an automatic Let's Encrypt certificate and redirecting `farmexc.com` (http and https) to `https://www.farmexc.com`;
-- answers `GET /healthz` with 200 when the engine, database and website are up;
-- builds for both `arm64` (Hetzner Arm64 / Ampere) and `amd64`;
-- restarts every service automatically (`restart: unless-stopped`).
+## What the build provides (contract for Phase 4 — met 7 Dec 2026)
+| Requirement | Where |
+|---|---|
+| Settings from `/etc/farmexc/env` (`FARMEXC_MODE`, `FARMEXC_DOMAIN`, `FARMEXC_APEX`, `POSTGRES_*`, `FARMEXC_JWT_SECRET`) | `deploy/docker-compose.yml` (`env_file`, and `--env-file` for interpolation) |
+| All state under `/var/lib/farmexc` (`journal/`, `postgres/`, `caddy/`) | compose volumes; farmexcd runs as uid 10001, a one-shot `journal-perms` service owns the journal for it |
+| Caddy on `80/tcp`, `443/tcp`, `443/udp`; `https://www.farmexc.com` with automatic Let's Encrypt; `farmexc.com` (http and https) → `https://www.farmexc.com` in one hop | `deploy/Caddyfile`, `deploy/caddy-common.caddy` (shared site config, security headers incl. CSP and HSTS) |
+| Shared-host mode (another web server owns 80/443) | `deploy/Caddyfile.behind-proxy`, selected by `FARMEXC_CADDYFILE`; ports from `FARMEXC_HTTP_PORT`/`FARMEXC_HTTPS_PORT` (bound to 127.0.0.1) |
+| `GET /healthz` 200 when engine, database and website are up | Caddy (website) proxies `/healthz` to farmexcd, which checks every engine shard and pings PostgreSQL |
+| `arm64` and `amd64` | `server/Dockerfile`, `deploy/web.Dockerfile`: cross-compiled on the build machine, no `RUN` in runtime stages; CI builds arm64 |
+| `restart: unless-stopped` | every long-running service |
+| Rehearsed | `deploy/rehearse.sh` runs the real stack locally under `*.localhost` names (Caddy's local CA in place of Let's Encrypt) and checks health, redirects, headers, a trade, WebSocket, restart persistence and shared-host mode; runs in CI on every push |
 
-Works on Hetzner and any other Ubuntu 24.04 server (the script was first written for Oracle; nothing in it is Oracle-specific except the harmless firewall step). The scripts were tested on Ubuntu 24.04: `shellcheck` clean; bootstrap run twice (second run keeps secrets and the deploy key, firewall rules not duplicated); `farmexc-golive` tested for the deploy-key prompt, the clone, the "not packaged yet" stop, and failure reporting.
+Works on Hetzner and any other Ubuntu 24.04 server. `bootstrap.sh` is idempotent, `shellcheck` clean and run twice in CI.

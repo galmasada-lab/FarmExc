@@ -1,7 +1,7 @@
 // Serves the static export (out/) the way Caddy does in production: exact files, directory
 // index.html, the 404 page for anything else, and /api/* + /healthz proxied to farmexcd when
 // FARMEXC_API is set (e.g. http://127.0.0.1:8080). Used by the Playwright tests.
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { extname, join, normalize, resolve } from "node:path";
@@ -9,6 +9,12 @@ import { extname, join, normalize, resolve } from "node:path";
 const root = resolve(process.argv[2] ?? "out");
 const port = Number(process.env.PORT ?? 3100);
 const api = process.env.FARMEXC_API ? new URL(process.env.FARMEXC_API) : null;
+
+// The production Content-Security-Policy, read from the Caddy config so every Playwright test runs
+// under exactly the policy the live site sends (a test fails if a page breaks under it).
+const caddyCommon = readFileSync(new URL("../../deploy/caddy-common.caddy", import.meta.url), "utf8");
+const CSP = /Content-Security-Policy "([^"]+)"/.exec(caddyCommon)?.[1];
+if (!CSP) throw new Error("Content-Security-Policy not found in deploy/caddy-common.caddy");
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -36,6 +42,7 @@ function send(res, status, path) {
   res.writeHead(status, {
     "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
     "X-FarmExc-Mode": "simulation",
+    "Content-Security-Policy": CSP,
   });
   createReadStream(path).pipe(res);
 }

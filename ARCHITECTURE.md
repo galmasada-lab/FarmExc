@@ -250,6 +250,6 @@ engine/          Go module: order book, matching, journal, tests, benchmarks
 server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow, participant profiles, surveillance)
 web/             Next.js static site: public portal, trading screen, portfolio (with participant profile), operator desk (/admin/: surveillance, identity review, deliveries, receipts, market controls); Playwright checks in web/e2e
 bot/             (phase 4) market maker simulator
-deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile
+deploy/          bootstrap.sh (server setup + go-live helpers), docker-compose.yml, Caddyfiles, web.Dockerfile, rehearse.sh
 .github/         CI and the daily 10:00 progress report (Israel time)
 ```

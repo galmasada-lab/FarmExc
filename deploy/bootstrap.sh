@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# FarmExc server bootstrap for Oracle Cloud Always Free (Ubuntu 24.04, Ampere A1 or x86).
+# FarmExc server bootstrap (Ubuntu 24.04, Hetzner Cloud or any other host; arm64 or amd64).
 #
-# Two ways to run it (both idempotent, safe to run again):
-#   1. Paste this whole file into "Initialization script" when creating the instance
-#      (Create instance -> Show advanced options -> Management -> Paste cloud-init script).
-#   2. Or after logging in:  sudo bash bootstrap.sh
+# Ways to run it (all idempotent, safe to run again):
+#   1. New server, Hetzner "Cloud config":
+#        #cloud-config
+#        runcmd:
+#          - curl -fsSL https://raw.githubusercontent.com/galmasada-lab/FarmExc/main/deploy/bootstrap.sh | bash
+#   2. Any server, one line from the Mac (bootstrap, then go live):
+#        ssh -t root@SERVER_IP 'curl -fsSL https://raw.githubusercontent.com/galmasada-lab/FarmExc/main/deploy/bootstrap.sh | bash && farmexc-golive'
+#   3. After logging in:  sudo bash bootstrap.sh
 #
 # It prepares the machine only. Go-live itself is:  sudo farmexc-golive
-# Nothing here costs money: Docker, Caddy (inside the app) and Let's Encrypt are free.
+# On a server that already runs something else (another site, another project) it is safe: it does
+# not upgrade or restart other software, adds nothing outside /opt/farmexc, /etc/farmexc,
+# /var/lib/farmexc and the farmexc-* commands, and farmexc-golive does not take ports 80/443 if
+# another web server already has them (shared-host mode, see DEPLOYMENT.md).
+# Nothing here costs money: Docker, Caddy and Let's Encrypt are free.
 set -euo pipefail
 
-REPO_SSH="git@github.com:galmasada-lab/FarmExc.git"
+REPO_URL="https://github.com/galmasada-lab/FarmExc.git"
 APP_DIR=/opt/farmexc
 CONF_DIR=/etc/farmexc
 DATA_DIR=/var/lib/farmexc
@@ -23,16 +31,20 @@ log() { printf '\n==> %s\n' "$*"; }
 [[ "${ID:-}" == "ubuntu" ]] || { echo "This script expects Ubuntu (found ${ID:-unknown})."; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 
-log "1/7 System updates and base tools"
+log "1/7 Base tools"
 apt-get update -q
-apt-get -y -q -o Dpkg::Options::=--force-confold upgrade
-apt-get install -y -q ca-certificates curl git gnupg dnsutils openssl openssh-client iptables netfilter-persistent \
+# A full upgrade only on a fresh machine: on a server that already runs other software (Docker is
+# already there) FarmExc does not upgrade or restart anything it does not own.
+if ! command -v docker >/dev/null; then
+  apt-get -y -q -o Dpkg::Options::=--force-confold upgrade
+fi
+apt-get install -y -q ca-certificates curl git gnupg dnsutils openssl iproute2 iptables netfilter-persistent \
   iptables-persistent unattended-upgrades jq
 if [[ $SKIP_SYSTEMD != 1 ]]; then
   dpkg-reconfigure -f noninteractive unattended-upgrades || true
 fi
 
-log "2/7 Firewall: open 80 and 443 (Oracle's Ubuntu image blocks them in iptables by default)"
+log "2/7 Firewall: allow 80 and 443 (no-op where they are already open)"
 for rule in "-p tcp --dport 80" "-p tcp --dport 443" "-p udp --dport 443"; do
   # shellcheck disable=SC2086
   iptables -C INPUT $rule -m conntrack --ctstate NEW -j ACCEPT 2>/dev/null ||
@@ -40,7 +52,7 @@ for rule in "-p tcp --dport 80" "-p tcp --dport 443" "-p udp --dport 443"; do
 done
 netfilter-persistent save >/dev/null 2>&1 || true
 
-log "3/7 Docker (official repository, works on arm64 and amd64)"
+log "3/7 Docker with the compose plugin (official repository, arm64 and amd64)"
 if ! command -v docker >/dev/null; then
   install -m 0755 -d /etc/apt/keyrings
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -48,18 +60,21 @@ if ! command -v docker >/dev/null; then
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
     > /etc/apt/sources.list.d/docker.list
   apt-get update -q
-  apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+elif ! docker compose version >/dev/null 2>&1; then
+  # Docker came from Ubuntu's own packages: add Ubuntu's compose v2 package, leave Docker alone.
+  apt-get install -y -q docker-compose-v2 || apt-get install -y -q docker-compose-plugin
 fi
 if [[ $SKIP_SYSTEMD != 1 ]]; then systemctl enable --now docker; fi
 id ubuntu >/dev/null 2>&1 && usermod -aG docker ubuntu || true
 
-log "4/7 Swap file (4 GB safety margin for builds)"
-if [[ $SKIP_SYSTEMD != 1 ]] && ! swapon --show | grep -q /swapfile; then
+log "4/7 Swap file (4 GB safety margin for builds; skipped if the server already has swap)"
+if [[ $SKIP_SYSTEMD != 1 ]] && [[ -z "$(swapon --show --noheadings)" ]]; then
   fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
-log "5/7 Directories, secrets and deploy key"
+log "5/7 Directories and secrets"
 install -d -m 0750 "$CONF_DIR" "$DATA_DIR" "$DATA_DIR/journal" "$DATA_DIR/postgres" "$DATA_DIR/caddy"
 install -d -m 0755 "$APP_DIR"
 if [[ ! -f $CONF_DIR/env ]]; then
@@ -77,10 +92,7 @@ FARMEXC_JWT_SECRET=$(openssl rand -hex 32)
 EOF
   umask 022
 fi
-if [[ ! -f $CONF_DIR/deploy_key ]]; then
-  ssh-keygen -q -t ed25519 -N "" -C "farmexc-server-deploy" -f "$CONF_DIR/deploy_key"
-fi
-chmod 600 "$CONF_DIR/deploy_key"
+chmod 600 "$CONF_DIR/env"
 
 log "6/7 Service and helper commands"
 cat > /etc/systemd/system/farmexc.service <<EOF
@@ -97,7 +109,7 @@ WorkingDirectory=$APP_DIR/deploy
 EnvironmentFile=$CONF_DIR/env
 ExecStart=/usr/bin/docker compose --env-file $CONF_DIR/env up -d --build --remove-orphans
 ExecStop=/usr/bin/docker compose --env-file $CONF_DIR/env down
-TimeoutStartSec=900
+TimeoutStartSec=1200
 
 [Install]
 WantedBy=multi-user.target
@@ -105,14 +117,17 @@ EOF
 
 cat > /usr/local/sbin/farmexc-golive <<'GOLIVE'
 #!/usr/bin/env bash
-# Go live: fetch the code, start FarmExc, verify DNS and HTTPS.  Usage: sudo farmexc-golive [--check]
+# Go live: fetch the code, start FarmExc, verify DNS and HTTPS.
+# Usage: sudo farmexc-golive [--check]
+# Non-interactive (works in a one-line ssh command). If another web server already uses ports
+# 80/443, FarmExc runs behind it (shared-host mode) and this prints the block to add to that server.
 set -euo pipefail
-REPO_SSH="git@github.com:galmasada-lab/FarmExc.git"
+REPO_URL="https://github.com/galmasada-lab/FarmExc.git"
 APP_DIR=/opt/farmexc
-CONF_DIR=/etc/farmexc
+ENV_FILE=/etc/farmexc/env
+LOCAL_PORT=8480           # shared-host mode: FarmExc's own Caddy listens on 127.0.0.1:8480 (plain HTTP)
 APEX=farmexc.com
 WWW=www.farmexc.com
-export GIT_SSH_COMMAND="ssh -i $CONF_DIR/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
 ok()   { printf '  [ok]   %s\n' "$*"; }
 bad()  { printf '  [FAIL] %s\n' "$*"; FAILED=1; }
@@ -138,33 +153,108 @@ check() {
   return $FAILED
 }
 
+setting() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true; }
+set_setting() {
+  if grep -qE "^$1=" "$ENV_FILE"; then sed -i -E "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi
+}
+
+# Which process (if any, other than FarmExc's own containers) listens on 80 or 443.
+port_owner() {
+  ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v docker-proxy | grep -oE 'users:\(\("[^"]+"' | head -1 | cut -d'"' -f2 || true
+}
+farmexc_running() { docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^farmexc-caddy'; }
+
+print_proxy_block() {
+  local owner=$1
+  echo
+  echo "  ============================================================================"
+  echo "  Ports 80/443 on this server belong to '${owner:-another web server}', so FarmExc runs"
+  echo "  behind it on 127.0.0.1:$LOCAL_PORT. Add this to that web server once (Claude can do it"
+  echo "  over ssh on request), then run: sudo farmexc-golive --check"
+  echo "  ----------------------------------------------------------------------------"
+  case "$owner" in
+    caddy*)
+      cat <<EOF
+  # Caddyfile of the existing Caddy (then: caddy reload, or restart its container)
+  $WWW, $APEX {
+      reverse_proxy 127.0.0.1:$LOCAL_PORT
+  }
+EOF
+      ;;
+    *)
+      cat <<EOF
+  # nginx: /etc/nginx/sites-available/farmexc, then
+  #   ln -s /etc/nginx/sites-available/farmexc /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx
+  #   certbot --nginx -d $WWW -d $APEX --redirect      (free Let's Encrypt certificate)
+  server {
+      listen 80;
+      server_name $WWW $APEX;
+      location / {
+          proxy_pass http://127.0.0.1:$LOCAL_PORT;
+          proxy_http_version 1.1;
+          proxy_set_header Host \$host;
+          proxy_set_header Upgrade \$http_upgrade;
+          proxy_set_header Connection \$http_connection;
+          proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto \$scheme;
+          proxy_read_timeout 1h;
+      }
+  }
+EOF
+      ;;
+  esac
+  echo "  ============================================================================"
+}
+
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo farmexc-golive"; exit 1; }
+[[ -f $ENV_FILE ]] || { echo "Run deploy/bootstrap.sh first (it creates $ENV_FILE)."; exit 1; }
 if [[ ${1:-} == --check ]]; then check; exit $?; fi
 
-echo "Step 1/4: GitHub access for this server (read-only deploy key)"
-until git ls-remote "$REPO_SSH" HEAD >/dev/null 2>&1; do
-  echo
-  echo "  Add this key at https://github.com/galmasada-lab/FarmExc/settings/keys/new"
-  echo "  Title: farmexc-server   Key: (the line below)   leave 'Allow write access' OFF, then Add key."
-  echo
-  cat "$CONF_DIR/deploy_key.pub"
-  echo
-  read -r -p "  Press Enter once the key is added... " _
-done
-echo "  GitHub access works."
-
-echo "Step 2/4: Fetch the code"
-if [[ -d $APP_DIR/.git ]]; then git -C "$APP_DIR" pull --ff-only; else git clone --depth 1 "$REPO_SSH" "$APP_DIR"; fi
-
-echo "Step 3/4: Start FarmExc"
+echo "Step 1/4: Fetch the code"
+if [[ -d $APP_DIR/.git ]]; then git -C "$APP_DIR" pull --ff-only -q; else git clone -q --depth 1 "$REPO_URL" "$APP_DIR"; fi
 if [[ ! -f $APP_DIR/deploy/docker-compose.yml ]]; then
   echo "  deploy/docker-compose.yml is not in the repository yet (it arrives in build Phase 4)."
   echo "  The server is ready; run 'sudo farmexc-golive' again once the build reports it is deployment-ready."
   exit 0
 fi
+
+echo "Step 2/4: Public or shared-host mode"
+mode=$(setting FARMEXC_PROXY_MODE)
+if [[ -z $mode ]]; then
+  owner=$(port_owner)
+  if [[ -n $owner ]] && ! farmexc_running; then mode=behind-proxy; else mode=public; fi
+  set_setting FARMEXC_PROXY_MODE "$mode"
+fi
+if [[ $mode == behind-proxy ]]; then
+  set_setting FARMEXC_CADDYFILE Caddyfile.behind-proxy
+  set_setting FARMEXC_HTTP_PORT "127.0.0.1:$LOCAL_PORT"
+  set_setting FARMEXC_HTTPS_PORT "127.0.0.1:$((LOCAL_PORT + 1))"
+  echo "  Shared-host mode: another web server owns ports 80/443; FarmExc listens on 127.0.0.1:$LOCAL_PORT."
+else
+  set_setting FARMEXC_CADDYFILE Caddyfile
+  echo "  Public mode: FarmExc's Caddy serves ports 80/443 and gets the certificate itself."
+fi
+
+echo "Step 3/4: Build and start FarmExc (first time 5-10 minutes)"
 systemctl daemon-reload
 systemctl enable farmexc >/dev/null
 systemctl restart farmexc
+for _ in $(seq 1 60); do
+  if curl -fsS --max-time 3 -H "Host: $WWW" "http://127.0.0.1:${LOCAL_PORT}/healthz" >/dev/null 2>&1 ||
+     curl -fsSk --max-time 3 --resolve "$WWW:443:127.0.0.1" "https://$WWW/healthz" >/dev/null 2>&1; then
+    echo "  FarmExc is running."; break
+  fi
+  sleep 5
+done
+
+if [[ $mode == behind-proxy ]]; then
+  print_proxy_block "$(port_owner)"
+  echo
+  echo "Step 4/4: Verify"
+  if check; then echo; echo "FarmExc is live at https://$WWW (simulation mode)."; exit 0; fi
+  echo "Some checks fail until the block above is added to the existing web server (and DNS points here)."
+  exit 1
+fi
 
 echo "Step 4/4: Verify (certificate issuance can take a minute)"
 for attempt in 1 2 3 4 5 6; do
@@ -180,7 +270,6 @@ cat > /usr/local/sbin/farmexc-update <<'UPDATE'
 #!/usr/bin/env bash
 # Pull the latest code and restart.  Usage: sudo farmexc-update
 set -euo pipefail
-export GIT_SSH_COMMAND="ssh -i /etc/farmexc/deploy_key -o IdentitiesOnly=yes"
 git -C /opt/farmexc pull --ff-only
 systemctl restart farmexc
 systemctl --no-pager status farmexc | head -5
@@ -202,5 +291,5 @@ log "7/7 Done"
 cat <<EOF
 
 Server prepared. Next:  sudo farmexc-golive
-(Repository: $REPO_SSH  Data: $DATA_DIR  Secrets: $CONF_DIR/env)
+(Repository: $REPO_URL  Data: $DATA_DIR  Secrets: $CONF_DIR/env)
 EOF
