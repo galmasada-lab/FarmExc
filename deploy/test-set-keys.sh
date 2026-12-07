@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Tests farmexc-set-keys (from bootstrap.sh) against a scratch env file, in test mode (no restart,
+# no live calls). Usage: bash deploy/test-set-keys.sh
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+awk "/<<'SETKEYS'/{f=1;next}/^SETKEYS$/{f=0}f" "$here/bootstrap.sh" > "$work/set-keys"
+env="$work/env"
+printf 'POSTGRES_PASSWORD=pw=with=equals\nFARMEXC_JWT_SECRET=s3cret\n' > "$env"
+run() { FARMEXC_ENV_FILE="$env" FARMEXC_SET_KEYS_TEST=1 bash "$work/set-keys" "$@"; }
+fail() { echo "FAIL: $*"; echo "--- env:"; cat "$env"; exit 1; }
+val() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$env"; }
+
+# 1. Nothing entered: stays off, other settings untouched.
+printf '\n\n\n\n\n\n\n' | run > "$work/out1"
+[[ $(val FARMEXC_PARTNERS) == off ]] || fail "no keys must leave partners off"
+grep -q "No keys entered" "$work/out1" || fail "no-keys message"
+[[ $(val POSTGRES_PASSWORD) == pw=with=equals ]] || fail "other settings must be kept"
+
+# 2. Maersk T&T key and Terminal49 key; a bad value is refused and asked again.
+printf 'maersk-key-123\n\n\nbad key with spaces\nt49_KEY.abc\n\n\n\n' | run > "$work/out2"
+[[ $(val FARMEXC_PARTNERS) == live ]] || fail "keys must switch partners on"
+[[ $(val FARMEXC_DCSA_TNT_KEY) == maersk-key-123 ]] || fail "T&T key"
+[[ $(val FARMEXC_DCSA_TNT_URL) == https://api.maersk.com/track-and-trace-private ]] || fail "T&T url"
+[[ $(val FARMEXC_DCSA_TNT_KEY_HEADER) == Consumer-Key ]] || fail "T&T header"
+[[ $(val FARMEXC_TRACKING_KEY) == t49_KEY.abc ]] || fail "Terminal49 key"
+grep -q "does not look like a key" "$work/out2" || fail "bad value must be refused"
+grep -q "maersk-key-123" "$work/out2" && fail "secrets must not be echoed"
+[[ $(stat -c %a "$env") == 600 ]] || fail "env file must be 0600"
+
+# 3. Enter keeps everything; '-' clears the Terminal49 key; each key appears once.
+printf '\n\n\n-\n\n\n\n' | run > /dev/null
+[[ $(val FARMEXC_DCSA_TNT_KEY) == maersk-key-123 ]] || fail "Enter must keep the key"
+[[ -z $(val FARMEXC_TRACKING_KEY) ]] || fail "'-' must clear the key"
+[[ $(grep -c '^FARMEXC_DCSA_TNT_KEY=' "$env") == 1 ]] || fail "duplicate lines"
+[[ $(val FARMEXC_PARTNERS) == live ]] || fail "still live with the Maersk key"
+
+# 4. Clearing the last key switches off and removes the T&T URL; --off switches off.
+printf -- '-\n\n\n\n\n\n\n' | run > /dev/null
+[[ $(val FARMEXC_PARTNERS) == off && -z $(val FARMEXC_DCSA_TNT_URL) ]] || fail "clearing all keys must switch off"
+printf 'k2\n\n\n\n\n\n\n' | run > /dev/null
+run --off > /dev/null
+[[ $(val FARMEXC_PARTNERS) == off && $(val FARMEXC_DCSA_TNT_KEY) == k2 ]] || fail "--off keeps keys, switches off"
+[[ $(val FARMEXC_JWT_SECRET) == s3cret ]] || fail "other settings must be kept"
+echo "farmexc-set-keys: all checks passed"

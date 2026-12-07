@@ -286,6 +286,104 @@ cd /opt/farmexc/deploy
 exec docker compose --env-file /etc/farmexc/env exec -T farmexcd farmexcd admin-token "$@"
 ADMINTOKEN
 chmod 0755 /usr/local/sbin/farmexc-admin-token
+cat > /usr/local/sbin/farmexc-set-keys <<'SETKEYS'
+#!/usr/bin/env bash
+# Add the logistics partner keys (DEPLOYMENT.md Part C), switch those connectors on and check each
+# one with a live read call. Connectors only read prices, schedules and tracking; nothing is booked.
+# Usage: sudo farmexc-set-keys          asks for each key (Enter keeps the current one, '-' clears it)
+#        sudo farmexc-set-keys --off    switches every partner connector off again
+set -euo pipefail
+ENV_FILE=${FARMEXC_ENV_FILE:-/etc/farmexc/env}
+TEST_MODE=${FARMEXC_SET_KEYS_TEST:-0} # 1: no restart and no live check (CI)
+if [[ $TEST_MODE != 1 && $EUID -ne 0 ]]; then echo "Run as root: sudo farmexc-set-keys"; exit 1; fi
+[[ -f $ENV_FILE ]] || { echo "$ENV_FILE not found: run the go-live first (DEPLOYMENT.md Part B)."; exit 1; }
+
+get() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$ENV_FILE"; }
+setv() { # setv KEY VALUE ('' removes the line)
+  local tmp
+  tmp=$(mktemp "$ENV_FILE.XXXXXX")
+  K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"] }
+    index($0, k "=") == 1 { if (!done && v != "") print k "=" v; done = 1; next }
+    { print }
+    END { if (!done && v != "") print k "=" v }' "$ENV_FILE" > "$tmp"
+  chmod 0600 "$tmp"
+  mv "$tmp" "$ENV_FILE"
+}
+valid() { [[ $1 =~ ^[A-Za-z0-9._~+/=:@-]+$ ]]; }
+ask() { # ask KEY "question" secret(0|1)
+  local cur val hint
+  cur=$(get "$1")
+  if [[ $3 == 1 ]]; then hint=${cur:+set; Enter keeps it}; else hint=$cur; fi
+  while true; do
+    if [[ $3 == 1 ]]; then read -r -s -p "  $2 [${hint:-not set}]: " val; echo; else read -r -p "  $2 [${hint:-not set}]: " val; fi
+    [[ -z $val ]] && return 0
+    if [[ $val == - ]]; then setv "$1" ""; return 0; fi
+    if valid "$val"; then setv "$1" "$val"; return 0; fi
+    echo "  That does not look like a key (letters, digits and ._~+/=:@- only). Try again."
+  done
+}
+restart() {
+  [[ $TEST_MODE == 1 ]] && { echo "(test mode: no restart)"; return 0; }
+  cd /opt/farmexc/deploy
+  docker compose --env-file "$ENV_FILE" up -d farmexcd >/dev/null
+  for _ in $(seq 1 30); do docker compose --env-file "$ENV_FILE" exec -T farmexcd true 2>/dev/null && return 0; sleep 2; done
+  echo "farmexcd did not come back; see: cd /opt/farmexc/deploy && sudo docker compose logs --tail 50 farmexcd"
+  exit 1
+}
+
+if [[ ${1:-} == --off ]]; then
+  setv FARMEXC_PARTNERS off
+  restart
+  echo "All logistics partner connectors are off. Keys stay in $ENV_FILE."
+  exit 0
+fi
+
+echo "Logistics partner keys (DEPLOYMENT.md Part C). Press Enter to skip any you do not have yet."
+echo
+echo "C1. Maersk Track & Trace (free, developer.maersk.com app)"
+ask FARMEXC_DCSA_TNT_KEY "Consumer Key" 1
+if [[ -n $(get FARMEXC_DCSA_TNT_KEY) ]]; then
+  setv FARMEXC_DCSA_TNT_URL https://api.maersk.com/track-and-trace-private
+  setv FARMEXC_DCSA_TNT_KEY_HEADER Consumer-Key
+else
+  setv FARMEXC_DCSA_TNT_URL ""
+  setv FARMEXC_DCSA_TNT_KEY_HEADER ""
+fi
+echo
+echo "C2. Maersk spot prices (only after Maersk has approved spot-offer access)"
+ask FARMEXC_MAERSK_CLIENT_ID "Spot offers Consumer Key" 1
+ask FARMEXC_MAERSK_CLIENT_SECRET "Secret, if Maersk issued one" 1
+echo
+echo "C3. Terminal49 container tracking (needs a paid plan; skip unless approved)"
+ask FARMEXC_TRACKING_KEY "API key" 1
+echo
+echo "C4. Optional: another carrier's DCSA sailing schedules"
+ask FARMEXC_DCSA_SCHEDULES_URL "Base URL" 0
+ask FARMEXC_DCSA_SCHEDULES_KEY "Key" 1
+ask FARMEXC_DCSA_SCHEDULES_KEY_HEADER "Key header name (e.g. API-Key)" 0
+
+if [[ -n $(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL) ]]; then
+  setv FARMEXC_PARTNERS live
+else
+  setv FARMEXC_PARTNERS off
+  echo
+  echo "No keys entered: partner connectors stay off."
+  exit 0
+fi
+echo
+echo "Saved in $ENV_FILE. Restarting the engine and checking each partner with one live read call..."
+restart
+if [[ $TEST_MODE == 1 ]]; then echo "(test mode: no live check)"; exit 0; fi
+if docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd partners-check; then
+  echo
+  echo "Done: live partner data is on (bookings stay simulated)."
+else
+  echo
+  echo "A check FAILED (above). Re-run sudo farmexc-set-keys to fix that key, or sudo farmexc-set-keys --off."
+  exit 1
+fi
+SETKEYS
+chmod 0755 /usr/local/sbin/farmexc-set-keys
 if [[ $SKIP_SYSTEMD != 1 ]]; then systemctl daemon-reload; fi
 
 log "7/7 Done"

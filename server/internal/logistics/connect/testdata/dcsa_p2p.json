@@ -1,0 +1,40 @@
+[
+  {
+    "placeOfReceipt": {"facilityTypeCode": "POTE", "location": {"UNLocationCode": "BDCGP"}, "dateTime": "2026-12-10T08:00:00Z"},
+    "placeOfDelivery": {"facilityTypeCode": "POTE", "location": {"UNLocationCode": "MYPKG"}, "dateTime": "2026-12-24T20:00:00Z"},
+    "receiptTypeAtOrigin": "CY",
+    "deliveryTypeAtDestination": "CY",
+    "cargoMovementTypeAtOrigin": "FCL",
+    "cargoMovementTypeAtDestination": "FCL",
+    "solutionNumber": 2,
+    "transitTime": 15,
+    "legs": [
+      {"sequenceNumber": 2, "transport": {"modeOfTransport": "VESSEL", "vessel": {"name": "SIM MAINLINER", "vesselIMONumber": "9000002"},
+        "servicePartners": [{"carrierCode": "SIMC", "carrierCodeListProvider": "SMDG", "carrierExportVoyageNumber": "612E"}]},
+        "departure": {"location": {"UNLocationCode": "LKCMB"}, "dateTime": "2026-12-15T10:00:00Z"},
+        "arrival": {"location": {"UNLocationCode": "MYPKG"}, "dateTime": "2026-12-24T20:00:00Z"}},
+      {"sequenceNumber": 1, "transport": {"modeOfTransport": "VESSEL", "vessel": {"name": "SIM FEEDER", "vesselIMONumber": "9000001"},
+        "servicePartners": [{"carrierCode": "SIMC", "carrierCodeListProvider": "SMDG", "carrierExportVoyageNumber": "611W"}]},
+        "departure": {"location": {"UNLocationCode": "BDCGP"}, "dateTime": "2026-12-10T08:00:00Z"},
+        "arrival": {"location": {"UNLocationCode": "LKCMB"}, "dateTime": "2026-12-13T08:00:00Z"}}
+    ]
+  },
+  {
+    "placeOfReceipt": {"facilityTypeCode": "POTE", "location": {"UNLocationCode": "BDCGP"}, "dateTime": "2026-12-12T06:00:00Z"},
+    "placeOfDelivery": {"facilityTypeCode": "POTE", "location": {"UNLocationCode": "MYPKG"}, "dateTime": "2026-12-23T06:00:00Z"},
+    "solutionNumber": 1,
+    "transitTime": 11,
+    "legs": [
+      {"sequenceNumber": 1, "transport": {"modeOfTransport": "VESSEL", "vessel": {"name": "SIM DIRECT", "vesselIMONumber": "9000003"},
+        "servicePartners": [{"carrierCode": "SIMC", "carrierCodeListProvider": "SMDG", "carrierExportVoyageNumber": "701E"}]},
+        "departure": {"location": {"UNLocationCode": "BDCGP"}, "dateTime": "2026-12-12T06:00:00Z"},
+        "arrival": {"location": {"UNLocationCode": "MYPKG"}, "dateTime": "2026-12-23T06:00:00Z"}}
+    ]
+  },
+  {
+    "placeOfReceipt": {"location": {"UNLocationCode": "BDCGP"}},
+    "placeOfDelivery": {"location": {"UNLocationCode": "MYPKG"}},
+    "solutionNumber": 3,
+    "legs": []
+  }
+]
