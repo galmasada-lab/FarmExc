@@ -177,9 +177,31 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
         },
       });
     }
-    const tok = route.request().headers()["authorization"]?.replace("Bearer tok-", "") ?? "";
+    const bearer = route.request().headers()["authorization"]?.replace("Bearer ", "") ?? "";
+    if (url.pathname.startsWith("/api/v1/admin/")) {
+      if (await exchange.handleAdmin(route, exchange.operators.has(bearer) ? bearer : null, bearer)) return;
+    }
+    const tok = bearer.replace(/^tok-/, "");
     if (await exchange.handle(route, accounts.has(tok) ? tok : null)) return;
     return json(route, 404, { mode: "simulation", error: "not found" });
   });
   return exchange;
+}
+
+/** A token shaped like the server's operator JWT (`farmexcd admin-token`); the mock accepts it once registered. */
+export function operatorToken(name = "ops", expSec = FIXED_NOW.getTime() / 1000 + 12 * 3600, role = "admin"): string {
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: name, role, exp: expSec, mode: "simulation" })}.c2lnbmF0dXJl`;
+}
+
+/** Signs the page in as an operator: the token is in sessionStorage and known to the mock. */
+export async function signInOperator(page: Page, ex: MockExchange, name = "ops") {
+  const tok = operatorToken(name);
+  ex.operators.add(tok);
+  await page.addInitScript((t) => {
+    try {
+      sessionStorage.setItem("farmexc-operator", t);
+    } catch {}
+  }, tok);
+  return tok;
 }

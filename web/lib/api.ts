@@ -65,7 +65,7 @@ export class ApiError extends Error {
   }
 }
 
-type Fetch = typeof fetch;
+export type Fetch = typeof fetch;
 
 const CENT_FIELDS = /Cents$/;
 

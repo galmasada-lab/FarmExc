@@ -231,3 +231,72 @@ test("portfolio: position, margin, open order and spot delivery from the real ex
   await expect(sold).toContainText("Provided liquidity");
   await expect(sold).toContainText("$1.00");
 });
+
+test("a spot delivery end to end: operator issues a receipt, seller ships, operator inspects, buyer accepts", async ({ browser, request }) => {
+  const opToken = process.env.FARMEXC_E2E_ADMIN_TOKEN;
+  expect(opToken, "scripts/live-e2e.sh provides an operator token").toBeTruthy();
+  const run = Date.now().toString(36);
+  const buyerName = `e2e-b-${run}`;
+  const sellerName = `e2e-s-${run}`;
+  const sess = async (account: string) => (await (await request.post("/api/v1/session", { data: { account } })).json()).data;
+  const buyer = await sess(buyerName);
+  const seller = await sess(sellerName);
+  const sym = "FX-DTE-SPOT";
+  const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; settlementCents: number; size: number }[];
+  const dte = all.find((i) => i.symbol === sym)!;
+  expect((await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${seller.token}` }, data: { symbol: sym, side: "sell", type: "limit", tif: "gtc", priceCents: dte.settlementCents, qty: 1 } })).status()).toBe(200);
+  expect((await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${buyer.token}` }, data: { symbol: sym, side: "buy", type: "limit", tif: "ioc", priceCents: dte.settlementCents, qty: 1 } })).status()).toBe(200);
+
+  const asOperator = await browser.newContext();
+  const opPage = await asOperator.newPage();
+  await open(opPage, "/admin/", 1280);
+  await opPage.getByRole("textbox", { name: "Operator token" }).fill(opToken!);
+  await opPage.getByRole("button", { name: "Open the operator desk" }).click();
+  await expect(opPage.getByTestId("operator")).toContainText("e2e-ops");
+  // Issue the seller a receipt for 8 t of dates (the trade needs 5 t: the receipt is split).
+  const ir = opPage.getByTestId("issue-receipt");
+  await ir.getByLabel("Product").selectOption("DTE");
+  await ir.getByLabel("Grade").fill("Medjool Jumbo");
+  await ir.getByLabel("Units (t)").fill("8");
+  await ir.getByLabel("Owner account").fill(sellerName);
+  await ir.getByLabel("Warehouse").fill("Arava Cold Store");
+  await ir.getByLabel("Location").fill("Hatzeva");
+  await ir.getByRole("button", { name: "Issue receipt" }).click();
+  await expect(ir.getByTestId("ir-notice")).toContainText(`issued to ${sellerName}: 8 units of DTE`);
+
+  const asSeller = await browser.newContext();
+  await asSeller.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(seller));
+  const sp = await asSeller.newPage();
+  await open(sp, "/portfolio/", 1280);
+  const form = sp.getByTestId("ship-form");
+  await expect(form).toContainText("The receipt is split: 5 units go to the buyer, 3 stay with you.");
+  await form.getByRole("button", { name: "Ship receipt" }).click();
+  await expect(sp.getByTestId("delivery-state")).toHaveText("Goods shipped");
+
+  const dd = opPage.getByTestId("delivery-desk");
+  await dd.getByRole("button", { name: "Awaiting inspection" }).click();
+  const item = dd.getByTestId("dd-item").filter({ hasText: sellerName });
+  await item.getByRole("textbox", { name: "Grade found" }).fill("Medjool Jumbo");
+  await item.getByLabel("Lab report (only its fingerprint is sent)").setInputFiles({ name: "lab.txt", mimeType: "text/plain", buffer: Buffer.from(`lab ${run}`) });
+  await expect(item.getByRole("textbox", { name: "Report SHA-256" })).toHaveValue(/^[0-9a-f]{64}$/);
+  await item.getByRole("button", { name: "Record pass" }).click();
+  await expect(dd.getByTestId("dd-notice")).toContainText("passed inspection");
+
+  const asBuyer = await browser.newContext();
+  await asBuyer.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(buyer));
+  const bp = await asBuyer.newPage();
+  await open(bp, "/portfolio/", 768);
+  const d = bp.getByTestId("delivery");
+  await expect(d.getByTestId("delivery-state")).toHaveText("Inspected");
+  await d.getByRole("button", { name: "Accept goods" }).click();
+  await d.getByRole("button", { name: "Yes, accept and pay" }).click();
+  await expect(d.getByTestId("delivery-state")).toHaveText("Completed");
+  await expect(bp.getByTestId("receipt")).toContainText("Medjool Jumbo · 5 units");
+  expect(await axeViolations(bp)).toEqual([]);
+
+  // The seller was paid: escrow released into the seller's cash in the ledger.
+  await sp.reload();
+  await expect(sp.getByTestId("delivery-state")).toHaveText("Completed");
+  await expect(sp.getByTestId("receipt")).toContainText("Medjool Jumbo · 3 units");
+  for (const c of [asOperator, asSeller, asBuyer]) await c.close();
+});

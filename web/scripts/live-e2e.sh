@@ -27,10 +27,11 @@ trap cleanup EXIT
 psql "$admin_url" -qc "CREATE DATABASE ${db}"
 (cd "$here/../server" && go build -o "$work/farmexcd" ./cmd/farmexcd)
 
+secret="e2e-secret-e2e-secret-e2e-secret-e2e"
 FARMEXC_MODE=simulation \
 FARMEXC_LISTEN="127.0.0.1:${port}" \
 FARMEXC_DATA="$work/journal" \
-FARMEXC_JWT_SECRET="e2e-secret-e2e-secret-e2e-secret-e2e" \
+FARMEXC_JWT_SECRET="$secret" \
 FARMEXC_DATABASE_URL="$db_url" \
   "$work/farmexcd" >"$work/farmexcd.log" 2>&1 &
 pid=$!
@@ -42,8 +43,11 @@ for _ in $(seq 1 100); do
 done
 curl -fsS "http://127.0.0.1:${port}/healthz" >/dev/null || { cat "$work/farmexcd.log"; exit 1; }
 
+# An operator token minted the way the owner does on the server (farmexc-admin-token).
+admin_token="$(FARMEXC_JWT_SECRET="$secret" "$work/farmexcd" admin-token e2e-ops | head -1)"
+
 cd "$here"
 status=0
-FARMEXC_API="http://127.0.0.1:${port}" npx playwright test e2e/live.spec.ts "$@" || status=$?
+FARMEXC_E2E_ADMIN_TOKEN="$admin_token" FARMEXC_API="http://127.0.0.1:${port}" npx playwright test e2e/live.spec.ts "$@" || status=$?
 if [ "$status" -ne 0 ]; then echo "--- farmexcd log ---"; tail -50 "$work/farmexcd.log"; fi
 exit "$status"

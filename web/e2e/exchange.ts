@@ -33,6 +33,10 @@ export class MockExchange {
   readonly receipts: Receipt[] = [];
   /** Every account's own trades, oldest first (GET /api/v1/fills serves them newest first). */
   readonly fills: (Fill & { account: string })[] = [];
+  /** Operator tokens the mock accepts on /api/v1/admin/*. */
+  readonly operators = new Set<string>();
+  /** Halt reasons recorded by operator overrides. */
+  readonly haltLog: string[] = [];
 
   constructor(private instruments: Instrument[]) {
     this.bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
@@ -450,6 +454,61 @@ export class MockExchange {
       }
     }
     return { status: 200, escrow: e };
+  }
+
+  /** Operator endpoints (server/internal/api/admin.go and delivery.go). */
+  async handleAdmin(route: Route, operator: string | null, bearer: string): Promise<boolean> {
+    const req = route.request();
+    const url = new URL(req.url());
+    const json = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: "application/json", headers: { "X-FarmExc-Mode": "simulation" }, body: JSON.stringify(body) });
+    if (!operator) {
+      await json(bearer ? 403 : 401, { mode: "simulation", error: bearer ? "admin only" : "missing token" });
+      return true;
+    }
+    const body = JSON.parse(req.postData() || "{}");
+    const brk = /^\/api\/v1\/admin\/instruments\/([^/]+)\/(halt|resume)$/.exec(url.pathname);
+    if (brk) {
+      const i = this.bySymbol.get(decodeURIComponent(brk[1]!));
+      if (!i) return json(404, { mode: "simulation", error: "unknown instrument" }).then(() => true);
+      if (brk[2] === "halt") {
+        i.status = "halted";
+        this.haltLog.push(`${i.symbol}: ${body.reason}`);
+      } else i.status = "open";
+      await json(200, { mode: "simulation", data: { symbol: i.symbol, status: i.status } });
+      return true;
+    }
+    if (url.pathname === "/api/v1/admin/escrows") {
+      const st = url.searchParams.get("state") ?? "";
+      const list = this.escrows.filter((e) => !st || e.state === st).sort((a, b) => a.deadline.localeCompare(b.deadline) || a.id.localeCompare(b.id));
+      await json(200, { mode: "simulation", data: list });
+      return true;
+    }
+    const act = /^\/api\/v1\/admin\/escrows\/([^/]+)\/(inspect|resolve)$/.exec(url.pathname);
+    if (act) {
+      const e = this.escrows.find((x) => x.id === decodeURIComponent(act[1]!));
+      if (!e) return json(404, { mode: "simulation", error: "escrow not found" }).then(() => true);
+      if (act[2] === "inspect") {
+        if (e.state !== "goods_in_transit") return json(409, { mode: "simulation", error: "wrong state" }).then(() => true);
+        if (!/^[0-9a-f]{64}$/.test(body.reportSha256 ?? "")) return json(422, { mode: "simulation", error: "invalid: reportSha256" }).then(() => true);
+        e.state = body.passed ? "inspected" : "disputed";
+      } else {
+        if (e.state !== "disputed") return json(409, { mode: "simulation", error: "wrong state" }).then(() => true);
+        if (body.outcome === "release" && !e.receiptId)
+          return json(409, { mode: "simulation", error: "nothing was delivered; only a refund is possible" }).then(() => true);
+        e.state = body.outcome === "release" ? "released" : "refunded";
+      }
+      await json(200, { mode: "simulation", data: e });
+      return true;
+    }
+    if (url.pathname === "/api/v1/admin/receipts") {
+      const id = Math.max(0, ...this.receipts.map((r) => r.id)) + 1;
+      const r: Receipt = { id, ...body, status: "free" };
+      this.receipts.push(r);
+      await json(200, { mode: "simulation", data: r });
+      return true;
+    }
+    return false;
   }
 
   /** REST handlers for the trading endpoints; returns false when the route is not one of them. */
