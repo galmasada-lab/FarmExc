@@ -137,6 +137,9 @@ Re-measured 3 Dec 2026 with the server as its own process (the real binary) so i
 | PATCH | `/api/v1/orders/{symbol}/{id}` | Bearer | amend `{priceCents, qty}` |
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
 
+  Operator endpoints (admin token; `server/internal/api/admin.go`): `POST /api/v1/admin/instruments/{symbol}/halt {reason}` (3–120 characters, recorded in the journal as `operator <name>: <reason>`) and `…/resume` (circuit-breaker overrides; both are engine commands, so they are journalled and survive restarts, and each is logged as a warning); `GET /api/v1/admin/escrows?state=` (every delivery, oldest deadline first, at most 500), plus the receipt, inspection and dispute endpoints of §6.
+- **Operator tokens:** `farmexcd admin-token [name]` prints a 12-hour admin JWT signed with `FARMEXC_JWT_SECRET` instead of starting the server; on the server `sudo farmexc-admin-token` runs it inside the container. Only someone with a shell on the server can mint one, and no operator password exists to leak; the site's `/admin/` page (operator desk) keeps the pasted token in `sessionStorage` for that tab only. Operator login with passwords and TOTP remains in the Phase 4 security item.
+
   Order replies list only the caller's events (taker or maker side of each trade); counterparties are never disclosed. A rejection answers 422. Order IDs are unique per shard; an order is addressed by symbol + ID.
 - **Config:** `FARMEXC_MODE` (anything but `simulation` refuses to start), `FARMEXC_LISTEN` (`:8080`), `FARMEXC_DATA` (`/var/lib/farmexc/journal`), `FARMEXC_SHARDS`, `FARMEXC_HORIZON`, `FARMEXC_JWT_SECRET`, `FARMEXC_SESSION_CLOSE` (`21:00` UTC), `FARMEXC_DATABASE_URL` (or `POSTGRES_HOST` [`postgres`], `POSTGRES_PORT` [5432], `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` as in `/etc/farmexc/env`); the server refuses to start without a ledger database.
 - **Start-up order:** open the ledger (schema applied idempotently) → recover shards → post any journalled trades and settlements the ledger missed (catch-up) → load the risk engine → start live posting → rebuild trade tape and candles from the ledger → reconcile (logged) → run a missed daily close → serve.
@@ -197,7 +200,7 @@ Implementation (`server/internal/delivery`, tables in the ledger schema):
 - Every spot trade opens an escrow `s<shard>:t<tradeId>` in the same transaction that posts the trade (buyer's notional already in the buyer's `settlement` account), with deadline T+2 (trade time + 2 days).
 - `funded → goods_in_transit` (seller ships a free receipt of the same product covering the units; a larger receipt is split, the rest stays free with the seller) → `inspected` (inspection passed; failed → `disputed`) → `released` (buyer accepts). The buyer can dispute in transit or after inspection; funded escrows past the deadline move to `disputed` (checked every minute). The operator resolves a dispute: `released` (only if goods were delivered) or `refunded`.
 - Release pays buyer settlement → seller cash and hands the receipt to the buyer; refund returns the money to the buyer's cash and the receipt to the seller. Both close the two spot positions (`position_adjustments`, net zero per delivery, included in positions, holdings and reconciliation). Each escrow row is locked (`FOR UPDATE`) during a transition; `escrow_events` and `inspections` are append-only history. The risk engine applies the same money and position moves after commit.
-- API: `GET /api/v1/receipts`, `GET /api/v1/escrows`, `GET /api/v1/escrows/{id}` (own only; admin sees all), `POST /api/v1/escrows/{id}/ship {receiptId}`, `…/accept`, `…/dispute {reason}`; admin: `POST /api/v1/admin/receipts`, `POST /api/v1/admin/escrows/{id}/inspect {passed, grade, notes, reportSha256}`, `…/resolve {outcome: release|refund, note}`. Errors: 404 unknown or not yours, 403 wrong party, 409 wrong state, 422 invalid. Admin tokens exist only in tests until Phase 4 adds operator login.
+- API: `GET /api/v1/receipts`, `GET /api/v1/escrows`, `GET /api/v1/escrows/{id}` (own only; admin sees all), `POST /api/v1/escrows/{id}/ship {receiptId}`, `…/accept`, `…/dispute {reason}`; admin: `POST /api/v1/admin/receipts`, `POST /api/v1/admin/escrows/{id}/inspect {passed, grade, notes, reportSha256}`, `…/resolve {outcome: release|refund, note}`. Errors: 404 unknown or not yours, 403 wrong party, 409 wrong state, 422 invalid. Admin tokens come from `farmexcd admin-token` (§3a) until Phase 4 adds operator login.
 - Futures physical delivery at expiry (receipts against expiring long positions) is not built yet; futures are cash-settled by daily variation until then.
 
 ## 7. Market data
@@ -237,7 +240,7 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
 server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow)
-web/             Next.js static site: public portal, trading screen, portfolio (admin in progress); Playwright checks in web/e2e
+web/             Next.js static site: public portal, trading screen, portfolio, operator desk (/admin/, more panels coming); Playwright checks in web/e2e
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile
 .github/         CI and the daily 10:00 progress report (Israel time)
