@@ -53,6 +53,11 @@ type Server struct {
 	Rescue Rescue
 	// Log receives operator actions (nil = slog.Default()).
 	Log *slog.Logger
+	// Credentials, if set, makes POST /api/v1/session require a password (production always sets
+	// it; without it the session endpoint is the password-less Phase 2 stub used by unit tests).
+	Credentials Credentials
+	// Limits, if set, rate-limits the API per client address and order entry per account.
+	Limits *Limits
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -138,7 +143,7 @@ func (s *Server) Handler() http.Handler {
 	s.adminRoutes(m)
 	s.complianceRoutes(m)
 	s.rescueRoutes(m)
-	return recoverer(jsonErrors(m))
+	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
 // statusOnly captures the status and headers of the mux's built-in 404/405 replies.
@@ -242,10 +247,14 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// --- sessions (auth stub) ---
+// --- sessions ---
 
+// sessionReq opens a session. With Credentials set, Password is required; Create registers a new
+// account with that password, otherwise the password is checked.
 type sessionReq struct {
-	Account string `json:"account"`
+	Account  string `json:"account"`
+	Password string `json:"password,omitempty"`
+	Create   bool   `json:"create,omitempty"`
 }
 
 type sessionResp struct {
@@ -262,6 +271,9 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	}
 	if !auth.ValidAccount(req.Account, auth.RoleTrader) {
 		fail(w, http.StatusBadRequest, "account must be 3-32 characters: lowercase letters, digits, '-' or '_' (the mm-sim- prefix is reserved)")
+		return
+	}
+	if s.Credentials != nil && !s.checkPassword(w, r, req) {
 		return
 	}
 	tok, c, err := s.Signer.Issue(req.Account, auth.RoleTrader)

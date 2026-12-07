@@ -75,7 +75,10 @@ func (n *node) call(method, path, tok string, body any) (int, json.RawMessage) {
 
 func (n *node) login(acct string) string {
 	n.t.Helper()
-	st, d := n.call("POST", "/api/v1/session", "", map[string]string{"account": acct})
+	st, d := n.call("POST", "/api/v1/session", "", map[string]any{"account": acct, "password": "compliance test password", "create": true})
+	if st == http.StatusConflict { // already registered on an earlier start: sign in
+		st, d = n.call("POST", "/api/v1/session", "", map[string]any{"account": acct, "password": "compliance test password"})
+	}
 	var s struct{ Token string }
 	if st != 200 || json.Unmarshal(d, &s) != nil {
 		n.t.Fatalf("login %s: %d %s", acct, st, d)

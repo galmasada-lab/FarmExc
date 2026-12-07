@@ -133,6 +133,7 @@ test.describe("onboarding", () => {
     await submit.click();
     await expect(page.getByText("Use at least 3 characters.")).toBeVisible();
     await expect(page.getByText("Please confirm you understand this is a simulation.")).toBeVisible();
+    await expect(page.getByText("Use at least 10 characters.")).toBeVisible();
     await page.getByLabel("Account name").fill("mm-sim-me");
     await expect(page.getByText(/reserved for the simulated market maker/)).toBeVisible();
     await page.getByLabel("Account name").fill("Green Valley");
@@ -140,6 +141,11 @@ test.describe("onboarding", () => {
     await expect(page.getByText(/Use lowercase letters/)).toBeVisible();
     await expect(page.getByLabel("Account name")).toHaveAttribute("aria-invalid", "true");
     await page.getByLabel("Account name").fill("green-valley");
+    await page.getByLabel("Password").fill("green-valley-2026");
+    await expect(page.getByText("Don't put the account name in the password.")).toBeVisible();
+    await page.getByLabel("Password").fill("spring wheat 2026");
+    await expect(page.getByLabel("Password")).toHaveAttribute("type", "password");
+    await expect(page.getByLabel("Password")).toHaveAttribute("autocomplete", "new-password");
     await page.getByLabel(/I understand FarmExc is a simulated market/).check();
     expect(await axeViolations(page)).toEqual([]);
     await submit.click();
@@ -150,6 +156,7 @@ test.describe("onboarding", () => {
     await expect(welcome).toContainText("$1,000,000.00");
     expect(await layoutProblems(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0)); // the taller form left the page scrolled
     await expect(welcome).toHaveScreenshot("start-welcome-375.png");
 
     // The session is kept on this device across a reload.
@@ -158,6 +165,33 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByTestId("onboarding-form")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("farmexc-session"))).toBeNull();
+    // The password is never stored on the device.
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain(
+      "spring wheat",
+    );
+
+    // Signing back in after sign-out: wrong password, then the right one.
+    await expect(page.getByRole("button", { name: "Sign in", pressed: true })).toBeVisible();
+    await page.getByLabel("Account name").fill("green-valley");
+    await page.getByLabel("Password").fill("autumn wheat 2026");
+    await expect(page.getByLabel("Password")).toHaveAttribute("autocomplete", "current-password");
+    await page.getByRole("main").getByRole("button", { name: "Sign in", exact: true }).last().click();
+    await expect(page.getByTestId("onboarding-error")).toContainText("Wrong account name or password.");
+    await page.getByLabel("Password").fill("spring wheat 2026");
+    await page.getByRole("main").getByRole("button", { name: "Sign in", exact: true }).last().click();
+    await expect(page.getByTestId("welcome")).toContainText("Welcome, green-valley");
+  });
+
+  test("a taken account name says to sign in instead", async ({ page }) => {
+    await mockApi(page, { passwords: { "green-valley": "someone else 2026" } });
+    await open(page, "/start/", 768);
+    await page.getByLabel("Account name").fill("green-valley");
+    await page.getByLabel("Password").fill("spring wheat 2026");
+    await page.getByLabel(/I understand/).check();
+    await page.getByRole("button", { name: "Open paper account" }).click();
+    await expect(page.getByTestId("onboarding-error")).toContainText("This account name is taken; sign in instead");
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
   });
 
   test("a session the server no longer accepts returns to the form", async ({ page }) => {
@@ -177,6 +211,7 @@ test.describe("onboarding", () => {
     await mockApi(page, { sessionStatus: 502 });
     await open(page, "/start/", 1280);
     await page.getByLabel("Account name").fill("green-valley");
+    await page.getByLabel("Password").fill("spring wheat 2026");
     await page.getByLabel(/I understand/).check();
     await page.getByRole("button", { name: "Open paper account" }).click();
     await expect(page.getByTestId("onboarding-error")).toContainText("isn't reachable right now");

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SESSION_KEY, accountNameProblem, clearSession, loadSession, saveSession } from "./session";
+import { SESSION_KEY, accountNameProblem, clearSession, loadSession, passwordProblem, saveSession } from "./session";
 
 function memStore() {
   const m = new Map<string, string>();
@@ -90,4 +90,18 @@ describe("stored session", () => {
     expect(loadSession(new Date(0), throwing)).toBeNull();
     expect(() => clearSession(throwing)).not.toThrow();
   });
+});
+
+describe("passwordProblem", () => {
+  // The same table as server/internal/credentials TestPolicy, so the form and the server agree.
+  const table: [string, boolean][] = [
+    ["short", false],
+    ["exactly10!", true],
+    ["ten-émoji-ok", true],
+    ["my-farm-name-pw", false],
+    ["My-FARM-NAME-again", false],
+    ["a".repeat(257), false],
+    ["Green Valley 2026 spring", true],
+  ];
+  it.each(table)("%s → acceptable %s", (pw, ok) => expect(passwordProblem("farm-name", pw) === null).toBe(ok));
 });

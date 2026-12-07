@@ -98,8 +98,10 @@ asset="$(curl -sk "${R[@]}" "$B/" | grep -oE '/_next/static/[^"]+\.js' | head -1
 grep -qi 'immutable' <<<"$(curl -sk "${R[@]}" -D - -o /dev/null "$B$asset")" && pass "static assets cached as immutable" || fail "static asset caching"
 
 echo "== Trading through Caddy"
-t1="$(curl -sk "${R[@]}" -X POST "$B/api/v1/session" -H "$J" -d '{"account":"reh-buyer"}' | jq -r .data.token)"
-t2="$(curl -sk "${R[@]}" -X POST "$B/api/v1/session" -H "$J" -d '{"account":"reh-seller"}' | jq -r .data.token)"
+pw='rehearsal password 2026'
+t1="$(curl -sk "${R[@]}" -X POST "$B/api/v1/session" -H "$J" -d "{\"account\":\"reh-buyer\",\"password\":\"$pw\",\"create\":true}" | jq -r .data.token)"
+t2="$(curl -sk "${R[@]}" -X POST "$B/api/v1/session" -H "$J" -d "{\"account\":\"reh-seller\",\"password\":\"$pw\",\"create\":true}" | jq -r .data.token)"
+[[ $t1 == ey* && $t2 == ey* ]] && pass "accounts opened with passwords" || fail "account creation"
 sym="$(curl -sk "${R[@]}" "$B/api/v1/instruments" | jq -r '[.data[] | select(.status=="open")][0].symbol')"
 px="$(curl -sk "${R[@]}" "$B/api/v1/instruments" | jq -r --arg s "$sym" '.data[] | select(.symbol==$s) | .settlementCents')"
 curl -sk "${R[@]}" -X POST "$B/api/v1/orders" -H "$J" -H "Authorization: Bearer $t1" \
@@ -113,6 +115,19 @@ expect "WebSocket upgrade through Caddy" "$(curl "${ws[@]}" -H "Origin: $B" "$B/
 expect "WebSocket from another site refused" "$(curl "${ws[@]}" -H 'Origin: https://evil.example' "$B/api/v1/stream" || true)" 403
 tok="$(dc exec -T farmexcd farmexcd admin-token rehearsal | head -1)"
 [[ $tok == ey* ]] && pass "farmexc-admin-token works in the container" || fail "admin token"
+
+echo "== Security on the production stack"
+expect "session without a password refused" \
+  "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' -X POST "$B/api/v1/session" -H "$J" -d '{"account":"reh-buyer"}')" 400
+expect "wrong password refused" \
+  "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' -X POST "$B/api/v1/session" -H "$J" -d '{"account":"reh-buyer","password":"not the password 1"}')" 401
+codes=""
+for _ in $(seq 1 12); do
+  codes+="$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code} ' -X POST "$B/api/v1/session" -H "$J" -d '{"account":"reh-guess","password":"guessing password"}')"
+done
+[[ $codes == *429* ]] && pass "login rate limit per address (429 after 10 tries)" || fail "no login rate limit: $codes"
+expect "no CORS for other sites" \
+  "$(curl -sk "${R[@]}" -D - -o /dev/null -H 'Origin: https://evil.example' "$B/api/v1/instruments" | grep -ci '^access-control-allow-origin' || true)" 0
 
 echo "== Restart: state survives (journal + database on the host)"
 dc restart >/dev/null 2>&1

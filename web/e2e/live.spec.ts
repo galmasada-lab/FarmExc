@@ -8,8 +8,18 @@ test.describe.configure({ mode: "serial" });
 
 const run = Date.now().toString(36);
 
+/** Every test account's password (real Argon2id on the server). */
+const PW = "live e2e password 2026";
+
+/** Opens the account (create), or signs in when an earlier step already created it. */
+async function signIn(request: APIRequestContext, account: string) {
+  const r = await request.post("/api/v1/session", { data: { account, password: PW, create: true } });
+  if (r.status() !== 409) return r;
+  return request.post("/api/v1/session", { data: { account, password: PW } });
+}
+
 async function session(request: APIRequestContext, account: string): Promise<string> {
-  const r = await request.post("/api/v1/session", { data: { account } });
+  const r = await signIn(request, account);
   expect(r.status()).toBe(200);
   expect(r.headers()["x-farmexc-mode"]).toBe("simulation");
   const body = await r.json();
@@ -83,6 +93,7 @@ test("directory lists the server's contracts", async ({ page, request }) => {
 test("onboarding opens a funded paper account on the server", async ({ page }) => {
   await open(page, "/start/", 375);
   await page.getByLabel("Account name").fill(`e2e-new-${run}`);
+  await page.getByLabel("Password").fill(PW);
   await page.getByLabel(/I understand/).check();
   await page.getByRole("button", { name: "Open paper account" }).click();
   const welcome = page.getByTestId("welcome");
@@ -90,14 +101,23 @@ test("onboarding opens a funded paper account on the server", async ({ page }) =
   await expect(welcome).toContainText("$1,000,000.00");
   await page.reload();
   await expect(page.getByTestId("welcome")).toContainText("$1,000,000.00");
+  // The real server checks the password: wrong one refused, right one opens the same account.
+  const wrong = await page.request.post("/api/v1/session", { data: { account: `e2e-new-${run}`, password: "not the password 1" } });
+  expect(wrong.status()).toBe(401);
+  const again = await page.request.post("/api/v1/session", { data: { account: `e2e-new-${run}`, password: PW } });
+  expect(again.status()).toBe(200);
+  const taken = await page.request.post("/api/v1/session", { data: { account: `e2e-new-${run}`, password: "someone else 2026", create: true } });
+  expect(taken.status()).toBe(409);
+  const nopw = await page.request.post("/api/v1/session", { data: { account: `e2e-nopw-${run}` } });
+  expect(nopw.status()).toBe(400);
   // A reserved name is refused by the server too, not only by the form.
-  const r = await page.request.post("/api/v1/session", { data: { account: "mm-sim-x1" } });
+  const r = await signIn(page.request, "mm-sim-x1");
   expect(r.status()).toBe(400);
 });
 
 test("trading screen: place, amend, cancel, fill, position and margin on the real exchange", async ({ page, request }) => {
   const me = `e2e-t-${run}`;
-  const r = await request.post("/api/v1/session", { data: { account: me } });
+  const r = await signIn(request, me);
   const s = (await r.json()).data;
   await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(s));
   const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; product: string; month?: string; lastTradingDay?: string }[];
@@ -164,7 +184,7 @@ test("trading screen chart draws the real exchange's bars", async ({ page }) => 
 
 test("portfolio: position, margin, open order and spot delivery from the real exchange", async ({ page, request }) => {
   const me = `e2e-p-${run}`;
-  const r = await request.post("/api/v1/session", { data: { account: me } });
+  const r = await signIn(request, me);
   const s = (await r.json()).data;
   const token = s.token as string;
   const other = await session(request, `e2e-q-${run}`);
@@ -220,7 +240,7 @@ test("portfolio: position, margin, open order and spot delivery from the real ex
   expect(await axeViolations(page)).toEqual([]);
 
   // The seller's side of the same trade: asked to ship, told it holds no receipt; its own fill as maker.
-  const seller = await (await request.post("/api/v1/session", { data: { account: `e2e-q-${run}` } })).json();
+  const seller = await (await signIn(request, `e2e-q-${run}`)).json();
   await page.evaluate((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(seller.data));
   await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(seller.data));
   await page.reload();
@@ -238,7 +258,7 @@ test("a spot delivery end to end: operator issues a receipt, seller ships, opera
   const run = Date.now().toString(36);
   const buyerName = `e2e-b-${run}`;
   const sellerName = `e2e-s-${run}`;
-  const sess = async (account: string) => (await (await request.post("/api/v1/session", { data: { account } })).json()).data;
+  const sess = async (account: string) => (await (await signIn(request, account)).json()).data;
   const buyer = await sess(buyerName);
   const seller = await sess(sellerName);
   const sym = "FX-DTE-SPOT";
@@ -306,7 +326,7 @@ test("identity review and surveillance end to end: two accounts of one owner tra
   expect(opToken, "scripts/live-e2e.sh provides an operator token").toBeTruthy();
   const run = Date.now().toString(36);
   const names = [`e2e-w1-${run}`, `e2e-w2-${run}`];
-  const sess = async (account: string) => (await (await request.post("/api/v1/session", { data: { account } })).json()).data;
+  const sess = async (account: string) => (await (await signIn(request, account)).json()).data;
   const [a, b] = [await sess(names[0]!), await sess(names[1]!)];
 
   // Both participants fill in their profile on the portfolio, declaring the same beneficial owner.

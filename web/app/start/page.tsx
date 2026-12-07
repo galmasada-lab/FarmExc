@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  ["Choose an account name", "No email or password yet. Pick any name; it is how your orders are recorded."],
+  ["Choose a name and password", "No email needed. The name is how your orders are recorded; the password keeps the account yours."],
   ["Get $1,000,000 paper money", "Credited once to a new account. It cannot be deposited, withdrawn or paid out."],
   ["Explore the markets", "Browse 21 products and their spot and futures contracts, with simulated prices."],
 ] as const;

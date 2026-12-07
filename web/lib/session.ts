@@ -20,6 +20,16 @@ export function accountNameProblem(name: string): string | null {
   return null;
 }
 
+/** Same rule as the server (server/internal/credentials.PolicyProblem), or null when acceptable. */
+export function passwordProblem(account: string, password: string): string | null {
+  const chars = [...password].length;
+  if (chars < 10) return "Use at least 10 characters.";
+  if (new TextEncoder().encode(password).length > 256) return "Use at most 256 bytes.";
+  if (account.length >= 3 && password.toLowerCase().includes(account.toLowerCase()))
+    return "Don't put the account name in the password.";
+  return null;
+}
+
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 function storage(): Store | null {

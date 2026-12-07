@@ -105,6 +105,16 @@ func TestBinaryStartStopRestart(t *testing.T) {
 			t.Fatalf("unclean exit: %v", err)
 		}
 	}
+	status := func(method, path, body string) int {
+		req, _ := http.NewRequest(method, url+path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
 	post := func(path, tok, body string) map[string]any {
 		req, _ := http.NewRequest("POST", url+path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -156,9 +166,28 @@ func TestBinaryStartStopRestart(t *testing.T) {
 		return out
 	}
 	cmd := start()
-	sess := post("/api/v1/session", "", `{"account":"smoke"}`)
+	// Production requires a password (Argon2id, server/internal/credentials).
+	for body, want := range map[string]int{
+		`{"account":"smoke"}`: 400, // no password
+		`{"account":"smoke","password":"short","create":true}`:   400, // policy
+		`{"account":"smoke","password":"not-registered-yet-pw"}`: 401, // unknown account
+	} {
+		if st := status("POST", "/api/v1/session", body); st != want {
+			t.Fatalf("session %s: %d, want %d", body, st, want)
+		}
+	}
+	sess := post("/api/v1/session", "", `{"account":"smoke","password":"first-test-password","create":true}`)
+	if st := status("POST", "/api/v1/session", `{"account":"smoke","password":"another-password-1","create":true}`); st != 409 {
+		t.Fatalf("second registration of the same name: %d, want 409", st)
+	}
+	if st := status("POST", "/api/v1/session", `{"account":"smoke","password":"wrong-password-123"}`); st != 401 {
+		t.Fatalf("wrong password: %d, want 401", st)
+	}
+	if st := status("POST", "/api/v1/session", `{"account":"smoke","password":"first-test-password"}`); st != 200 {
+		t.Fatalf("sign in with the right password: %d, want 200", st)
+	}
 	tok := sess["data"].(map[string]any)["token"].(string)
-	other := post("/api/v1/session", "", `{"account":"smoke2"}`)["data"].(map[string]any)["token"].(string)
+	other := post("/api/v1/session", "", `{"account":"smoke2","password":"second-test-password","create":true}`)["data"].(map[string]any)["token"].(string)
 	post("/api/v1/orders", tok, `{"symbol":"FX-WHT-SPOT","side":"buy","type":"limit","priceCents":22975,"qty":4}`)
 	post("/api/v1/orders", other, `{"symbol":"FX-WHT-SPOT","side":"sell","type":"limit","priceCents":22975,"qty":1}`)
 	before := book()

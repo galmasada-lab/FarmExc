@@ -95,6 +95,9 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request, cl auth.Claims)
 }
 
 func (s *Server) newOrder(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
+	if s.orderLimited(w, cl.Sub) {
+		return
+	}
 	req, sh, c, cmd, ok := s.command(w, r, cl)
 	if !ok {
 		return
@@ -128,6 +131,9 @@ func orderRef(w http.ResponseWriter, r *http.Request, s *Server) (*shard.Shard, 
 }
 
 func (s *Server) amend(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
+	if s.orderLimited(w, cl.Sub) {
+		return
+	}
 	sh, c, id, ok := orderRef(w, r, s)
 	if !ok {
 		return
@@ -156,6 +162,9 @@ func (s *Server) amend(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
 }
 
 func (s *Server) cancel(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
+	if s.orderLimited(w, cl.Sub) {
+		return
+	}
 	sh, c, id, ok := orderRef(w, r, s)
 	if !ok {
 		return
