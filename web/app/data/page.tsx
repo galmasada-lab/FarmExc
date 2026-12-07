@@ -46,17 +46,18 @@ export default function DataPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-8 text-sm text-muted">
-        Your choices are on your{" "}
-        <Link href="/portfolio/" className="text-fg underline underline-offset-2 hover:no-underline">
-          portfolio
-        </Link>
-        . See also the{" "}
-        <Link href="/fees/" className="text-fg underline underline-offset-2 hover:no-underline">
-          fee schedule
-        </Link>
-        .
-      </p>
+      <ul className="mt-8 space-y-2 text-sm">
+        <li>
+          <Link href="/portfolio/" className="underline underline-offset-2 hover:no-underline">
+            Change your choices on your portfolio
+          </Link>
+        </li>
+        <li>
+          <Link href="/fees/" className="underline underline-offset-2 hover:no-underline">
+            Fee schedule
+          </Link>
+        </li>
+      </ul>
     </div>
   );
 }
