@@ -58,6 +58,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/marketmaker"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
+	"github.com/galmasada-lab/farmexc/server/internal/reports"
 	"github.com/galmasada-lab/farmexc/server/internal/rescue"
 	"github.com/galmasada-lab/farmexc/server/internal/risk"
 	"github.com/galmasada-lab/farmexc/server/internal/session"
@@ -422,6 +423,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
+		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now}
 	if mm != nil {

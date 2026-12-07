@@ -8,6 +8,8 @@ export const WIDTHS = [375, 768, 1280, 1920] as const;
 export const PAGES = [
   { name: "home", path: "/" },
   { name: "markets", path: "/markets/" },
+  { name: "settlement", path: "/markets/settlement/" },
+  { name: "stocks", path: "/markets/stocks/" },
   { name: "start", path: "/start/" },
   { name: "trade", path: "/trade/" },
   { name: "portfolio", path: "/portfolio/" },

@@ -3,6 +3,7 @@ import type { Instrument } from "../lib/api";
 import { PRODUCTS } from "../lib/products";
 import { MockExchange, routeStream } from "./exchange";
 import { LiquidityMock } from "./liquidity-mock";
+import { ReportsMock } from "./reports-mock";
 import { RescueMock } from "./rescue-mock";
 
 /** Browser clock for screens that depend on the date (contract expiry), so baselines never drift. */
@@ -140,6 +141,8 @@ export const sessionFor = (account: string) => ({
 
 /** The liquidity mock behind a page's MockExchange (fixtures for the G6 panel). */
 export const liquidityOf = new WeakMap<MockExchange, LiquidityMock>();
+/** The reports mock behind a page's MockExchange (G3 verified, G4 settlements, G5 stocks). */
+export const reportsOf = new WeakMap<MockExchange, ReportsMock>();
 /** The rescue mock behind a page's MockExchange (offers, standing orders and shipments). */
 export const rescueOf = new WeakMap<MockExchange, RescueMock>();
 
@@ -156,6 +159,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
   rescueOf.set(exchange, rescue);
   const liquidity = new LiquidityMock();
   liquidityOf.set(exchange, liquidity);
+  const reports = new ReportsMock(exchange.profiles);
+  reportsOf.set(exchange, reports);
   await routeStream(page, exchange);
   if (opts.signedIn) {
     accounts.add(opts.signedIn);
@@ -209,6 +214,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     const who = bearer.replace(/^tok-/, "");
     if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (await liquidity.handle(route, url, method, exchange.operators.has(bearer), bearer)) return;
+    if (await reports.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (await rescue.handleAdmin(route, url, method, exchange.operators.has(bearer))) return;
     if (url.pathname.startsWith("/api/v1/admin/")) {
       if (await exchange.handleAdmin(route, exchange.operators.has(bearer) ? bearer : null, bearer)) return;
