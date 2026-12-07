@@ -54,7 +54,7 @@ Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessi
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
-- [ ] Create the Hetzner server: DEPLOYMENT.md Part A (about a week before go-live, 10 min; Oracle sign-up was refused 3× on 5 Dec, Gal already has a Hetzner account). **Due now: Gal notified 6 Dec; next reminder 9 Dec if still open** (deployment-ready estimated 11–14 Dec); also A3, lower the DNS TTL
+- [ ] Server: DEPLOYMENT.md Part A. Gal decided 7 Dec: Oracle Cloud Always Free (A-0) if his account is approved (Oracle ticket 261207-000950, pending); if Oracle refuses, share his existing Hetzner server (€0); no new paid server. Also A3, lower the DNS TTL. Everything else for go-live is ready (Phases 1–5 verified 7 Dec)
 - [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min) once Phase 4 is deployment-ready
 - [ ] Logistics partner accounts: DEPLOYMENT.md Part C (guide ready 7 Dec 2026: C1 Maersk developer account, C2 ask Maersk for spot-offer access, C4 `farmexc-set-keys`). The daily build must notify Gal with the finished step-by-step guide as soon as the Phase 5 connectors are done and the site is live — Gal must never have to ask
 

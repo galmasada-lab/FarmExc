@@ -1,8 +1,7 @@
 // Package auth issues and verifies FarmExc session tokens (HS256 JWT, standard library only).
 //
-// This is the Phase 2 auth stub: a session is opened for a paper-money account name without a
-// password. Argon2id passwords and TOTP (ARCHITECTURE.md §9) replace the session endpoint in the
-// Phase 4 security work; the token format and verification stay.
+// The session endpoint checks an Argon2id password first (package credentials); operator tokens
+// are minted only on the server with `farmexcd admin-token` (ARCHITECTURE.md §9).
 package auth
 
 import (
