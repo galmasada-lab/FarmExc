@@ -137,6 +137,8 @@ Re-measured 3 Dec 2026 with the server as its own process (the real binary) so i
 | PATCH | `/api/v1/orders/{symbol}/{id}` | Bearer | amend `{priceCents, qty}` |
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
 
+  Participant profile and compliance endpoints (§8): `GET/PUT /api/v1/profile`; admin: `GET /api/v1/admin/kyc`, `POST /api/v1/admin/kyc/{account}/decide`, `GET /api/v1/admin/alerts`, `POST /api/v1/admin/alerts/{id}/review`.
+
   Operator endpoints (admin token; `server/internal/api/admin.go`): `POST /api/v1/admin/instruments/{symbol}/halt {reason}` (3–120 characters, recorded in the journal as `operator <name>: <reason>`) and `…/resume` (circuit-breaker overrides; both are engine commands, so they are journalled and survive restarts, and each is logged as a warning); `GET /api/v1/admin/escrows?state=` (every delivery, oldest deadline first, at most 500), plus the receipt, inspection and dispute endpoints of §6.
 - **Operator tokens:** `farmexcd admin-token [name]` prints a 12-hour admin JWT signed with `FARMEXC_JWT_SECRET` instead of starting the server; on the server `sudo farmexc-admin-token` runs it inside the container. Only someone with a shell on the server can mint one, and no operator password exists to leak; the site's `/admin/` page (operator desk) keeps the pasted token in `sessionStorage` for that tab only. Operator login with passwords and TOTP remains in the Phase 4 security item.
 
@@ -223,6 +225,12 @@ Implementation (`server/internal/marketdata`, `server/internal/ws`):
 - Spoofing / layering: large orders cancelled within N ms of an opposite-side fill, ratio thresholds per account.
 - Admin queue for alerts, KYC/AML review, circuit-breaker overrides, contract creation wizard.
 
+Implementation (`server/internal/surveillance`, `server/internal/kyc`, `server/internal/api/compliance.go`; built 7 Dec 2026):
+- **Participant profiles (simulated KYC):** `kyc_profiles` holds each account's type (`farmer`, `trader`, `institution`, `broker`; D10), legal name, ISO 3166 country, organisation, beneficial owner (normalised `owner_key`: lower case, single spaces), `plan` (default `free`, D10) and review status `submitted → approved | rejected`; a changed resubmission goes back to `submitted` (an approved account leaves the approved set at once); an unchanged one changes nothing. `kyc_events` is the append-only history. No documents or ID numbers are collected. API: `GET/PUT /api/v1/profile` (participant accounts only), `GET /api/v1/admin/kyc?status=`, `POST /api/v1/admin/kyc/{account}/decide {decision: approve|reject, note}` (a rejection needs a 3–120 character note, shown to the participant).
+- **Detector:** runs in every shard's commit hook after the batch is durable (like market data), keeps its own map of open orders (tested equal to the books' resting orders under random flow) and never blocks the engine: alerts go to a 4,096-slot queue written to PostgreSQL by one goroutine, idempotent by `ref` (dropped and logged if the queue is ever full). Rules, integer thresholds (defaults): **wash trade** = a trade between two different accounts whose approved profiles share a beneficial owner; **spoofing** = the account's orders placed ≤ 10 s before its own fill on the other side and cancelled (by the trader, not IOC/STP/expiry/liquidation) ≤ 10 s after it, totalling ≥ 10 lots and ≥ 5× the fill; **layering** = the same pattern at ≥ 3 price levels; **order-to-trade** = ≥ 50 cancels in a UTC day and more than 20 per fill. The simulated market maker (`mm-sim-*`) is exempt from the order rules. After a restart the detector starts with an empty order map (orders resting from before are not judged) and reloads approved owners from the database.
+- **Alerts:** `surveillance_alerts` (kind, symbol, accounts, plain-English summary, integer detail in lots/cents/ms); a trigger lets an alert be reviewed once (`open → dismissed | escalated`, operator, time, note) and never changes its facts or deletes it. API: `GET /api/v1/admin/alerts?status=open|closed|dismissed|escalated`, `POST /api/v1/admin/alerts/{id}/review {outcome, note}`.
+- **Screens:** the operator desk (`/admin/`) shows surveillance alerts (review with a note) and the identity review queue (accounts sharing a beneficial owner are flagged); participants fill in and resend their profile on `/portfolio/`.
+
 ## 9. Security
 
 TLS everywhere (Caddy), Argon2id passwords + TOTP, short-lived JWT with WebSocket auth on connect, per-account and per-IP rate limits, parameterised SQL only, CSP + CSRF tokens, hash-chained audit log of every command (journal entries chained by SHA-256).
@@ -239,8 +247,8 @@ Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/boots
 
 ```
 engine/          Go module: order book, matching, journal, tests, benchmarks
-server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow)
-web/             Next.js static site: public portal, trading screen, portfolio, operator desk (/admin/, more panels coming); Playwright checks in web/e2e
+server/          Go module: farmexcd (REST gateway, shards, auth, market data + WebSocket, Postgres ledger + posting, risk engine, daily close, liquidation, spot delivery and escrow, participant profiles, surveillance)
+web/             Next.js static site: public portal, trading screen, portfolio (with participant profile), operator desk (/admin/: surveillance, identity review, deliveries, receipts, market controls); Playwright checks in web/e2e
 bot/             (phase 4) market maker simulator
 deploy/          bootstrap.sh (server setup + go-live helpers); phase 4 adds compose and Caddyfile
 .github/         CI and the daily 10:00 progress report (Israel time)

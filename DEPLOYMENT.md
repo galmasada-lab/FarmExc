@@ -92,7 +92,7 @@ The first time, it prints a **deploy key** and the exact GitHub page to add it o
 
 ## After go-live
 - **Updates:** `sudo farmexc-update` (pulls the latest code from GitHub and restarts). Automatic deploys from GitHub can be added later.
-- **Operator desk:** `sudo farmexc-admin-token` prints a 12-hour operator token; paste it on https://www.farmexc.com/admin/ to halt or resume a contract, issue warehouse receipts, record inspections and decide delivery disputes (paper money only). Do not share the token.
+- **Operator desk:** `sudo farmexc-admin-token` prints a 12-hour operator token; paste it on https://www.farmexc.com/admin/ to review surveillance alerts (wash trades, spoofing, layering), approve participant profiles, halt or resume a contract, issue warehouse receipts, record inspections and decide delivery disputes (paper money only). Do not share the token.
 - **Data:** everything lives in `/var/lib/farmexc` (order journal, snapshots, database, certificates). Secrets are in `/etc/farmexc/env` (created on the server, never in GitHub).
 - **Security updates:** installed automatically (unattended-upgrades).
 - **Costs:** one Hetzner Cloud server (roughly €5–8 a month, billed from creation; the plan's included traffic is far more than the site needs). Do not add Hetzner load balancers, volumes, backups or other paid extras; Docker, Caddy and Let's Encrypt certificates are free.
