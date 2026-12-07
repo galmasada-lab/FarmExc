@@ -103,6 +103,7 @@ Verified autonomously, no manual review gate (Gal, 2026-11-30): every screen get
 - [ ] Security audit: rate limits, WebSocket auth, injection, CSRF/XSS, audit log
 - [x] DEPLOYMENT.md: server steps (Oracle at first, Hetzner since 5 Dec), exact GoDaddy DNS records, `deploy/bootstrap.sh` (cloud-init capable), `farmexc-golive` and `farmexc-update` helpers, systemd unit; tested on Ubuntu 24.04 and in CI
 - [ ] Dockerfiles, `deploy/docker-compose.yml`, Caddyfile meeting the contract at the end of DEPLOYMENT.md (arm64 + amd64)
+- [ ] Go-live backlog items G1–G6 from `BACKLOG.md` (data terms and consent, fee schedule, verified badge, settlement prices, warehouse stock report, liquidity dashboard); about ½ session each, build before the rehearsal
 - [ ] Rehearse the full go-live locally (compose up, Caddy with a local certificate, /healthz, redirects), then continue with Phase 5; `BUILD_COMPLETE.flag` only after Phase 5
 
 ## Phase 5 — No Harvest Wasted (surplus rescue engine v0–v1, simulation mode; required before BUILD_COMPLETE.flag)
@@ -129,10 +130,12 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
     - [ ] Finish DEPLOYMENT.md Part C: exact sign-up steps for each account (verified against the live sign-up pages) and `farmexc-set-keys` with tests
     - [ ] Consolidated-load reverse auction (carriers bid per lane and date; simulated carriers in v0) and partner scoring (on-time, temperature breaches, claims)
 - [ ] Rescue feed for buyers, farmer "I have surplus" flow, impact counter; Playwright coverage like other screens
+- [ ] Fold `BACKLOG.md` R1–R6 into the items above as they are built (plot traceability and co-op accounts → data model/intake; buyer tenders → offers; buyer alerts → rescue feed; inspection-gated escrow → shipment record; counterparty score → ranking)
 - [ ] Automatic order-book opening rule per product (participant/volume threshold), with tests
 
 ## Post-launch — revenue activation (NOT part of Phases 1–5; do not start before BUILD_COMPLETE.flag and the owner's go-ahead)
 Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTURE.md D10 only.
+- [ ] Competitor-learning items L1–L10 in `BACKLOG.md` (intelligence pages, price indices, API keys, LC and quick-pay via partners, inspection marketplace, retention and runway dashboards, more regional contracts, WhatsApp/voice intake)
 - [ ] Free farmer onboarding with "founding member, first year free" status
 - [ ] Pro / Enterprise market-intelligence tiers (prices, supply outlook from farmer reports, buyer discovery)
 - [ ] Featured agricultural land listings and broker plans
