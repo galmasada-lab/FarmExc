@@ -80,6 +80,19 @@ function seed(ex: MockExchange) {
       status: "free",
     },
   );
+  ex.profiles.set(ME, {
+    account: ME,
+    accountType: "farmer",
+    legalName: "Green Farm Cooperative",
+    country: "KE",
+    organisation: "",
+    beneficialOwner: "Green Farm Cooperative",
+    plan: "free",
+    status: "approved",
+    submittedMs: FIXED_NOW.getTime() - 86_400_000,
+    decidedMs: FIXED_NOW.getTime() - 3_600_000,
+    decidedBy: "ops",
+  });
 }
 
 async function signedIn(page: Page, width = 1280, prepare: (ex: MockExchange) => void = seed) {
@@ -100,6 +113,7 @@ for (const theme of ["dark", "light"] as const) {
       await expect(page.getByTestId("ship-form")).toBeVisible();
       await expect(page.locator("[data-testid=fill-row]:visible, [data-testid=fill-card]:visible").first()).toBeVisible();
       await expect(page.getByTestId("open-order")).toHaveCount(1);
+      await expect(page.getByTestId("pp-status")).toHaveText("Approved");
       await expectBannerOnScreen(page);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await axeViolations(page)).toEqual([]);
@@ -347,4 +361,41 @@ test("trade history on a phone: cards; empty and unavailable states", async ({ p
 test("trade history empty for a new account", async ({ page }) => {
   await signedIn(page, 768, () => {});
   await expect(page.getByTestId("no-fills")).toContainText("No trades yet");
+});
+
+test("participant profile: send for review, then fix it when the operator asks for changes", async ({ page }) => {
+  const ex = await signedIn(page, 375, () => {});
+  const pp = page.getByTestId("participant-profile");
+  await expect(pp.getByTestId("pp-status")).toHaveText("Not submitted");
+  await pp.getByRole("button", { name: "Send for review" }).click();
+  await expect(pp.getByRole("alert")).toHaveText("Please correct the highlighted fields.");
+  await expect(pp.getByText("Choose what describes you best.")).toBeVisible();
+  await expect(pp.getByRole("textbox", { name: "Legal name" })).toHaveAttribute("aria-invalid", "true");
+  await pp.getByRole("radio", { name: /Farmer or producer/ }).check();
+  await pp.getByRole("textbox", { name: "Legal name" }).fill("  Wanjiru   Kamau ");
+  await pp.getByRole("combobox", { name: "Country" }).selectOption("KE");
+  await pp.getByRole("textbox", { name: /Organisation/ }).fill("Kamau <Farms>");
+  await pp.getByRole("button", { name: "Send for review" }).click();
+  await expect(pp.getByText(/Organisation: letters, digits/)).toBeVisible();
+  await pp.getByRole("textbox", { name: /Organisation/ }).fill("Kamau Family Farms");
+  expect(await axeViolations(page)).toEqual([]);
+  expect(await layoutProblems(page)).toEqual([]);
+  await pp.getByRole("button", { name: "Send for review" }).click();
+  await expect(pp.getByTestId("pp-status")).toHaveText("Waiting for review");
+  await expect(pp).toContainText("Wanjiru Kamau");
+  await expect(pp).toContainText("Kenya");
+  expect(ex.profiles.get(ME)).toMatchObject({ accountType: "farmer", legalName: "Wanjiru Kamau", country: "KE", organisation: "Kamau Family Farms", beneficialOwner: "Wanjiru Kamau" });
+
+  // The operator asks for changes; the participant sees the note and resends.
+  Object.assign(ex.profiles.get(ME)!, { status: "rejected", note: "Organisation name does not match the registry" });
+  await page.reload();
+  await expect(pp.getByTestId("pp-status")).toHaveText("Changes needed");
+  await expect(pp.getByTestId("pp-note")).toHaveText("The operator asked for changes: “Organisation name does not match the registry”");
+  await pp.getByRole("button", { name: "Fix and resend" }).click();
+  await expect(pp.getByRole("textbox", { name: "Legal name" })).toHaveValue("Wanjiru Kamau");
+  await pp.getByRole("textbox", { name: /Organisation/ }).fill("Kamau Farms Ltd");
+  await pp.getByRole("textbox", { name: /Beneficial owner/ }).fill("Kamau Holdings");
+  await pp.getByRole("button", { name: "Send for review" }).click();
+  await expect(pp.getByTestId("pp-status")).toHaveText("Waiting for review");
+  expect(ex.profiles.get(ME)).toMatchObject({ organisation: "Kamau Farms Ltd", beneficialOwner: "Kamau Holdings", status: "submitted" });
 });

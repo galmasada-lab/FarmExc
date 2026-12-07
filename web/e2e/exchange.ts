@@ -1,5 +1,7 @@
 import type { Page, Route, WebSocketRoute } from "@playwright/test";
 import type { Escrow, Fill, Instrument, Level, OpenOrder, OrderEvent, OrderRequest, Receipt, Trade } from "../lib/api";
+import type { Alert, Profile } from "../lib/compliance";
+import { NAME_RE, NOTE_RE } from "../lib/compliance";
 import { FIXED_NOW } from "./fixtures";
 
 // A small in-browser stand-in for farmexcd used by the mocked Playwright suite: deterministic
@@ -37,6 +39,10 @@ export class MockExchange {
   readonly operators = new Set<string>();
   /** Halt reasons recorded by operator overrides. */
   readonly haltLog: string[] = [];
+  /** Participant profiles by account (server/internal/kyc). */
+  readonly profiles = new Map<string, Profile>();
+  /** Surveillance alerts, any order (the API lists them newest first). */
+  readonly alerts: Alert[] = [];
 
   constructor(private instruments: Instrument[]) {
     this.bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
@@ -501,6 +507,42 @@ export class MockExchange {
       await json(200, { mode: "simulation", data: e });
       return true;
     }
+    if (url.pathname === "/api/v1/admin/kyc" && req.method() === "GET") {
+      const st = url.searchParams.get("status") ?? "";
+      const list = [...this.profiles.values()].filter((p) => !st || p.status === st).sort((a, b) => (a.submittedMs ?? 0) - (b.submittedMs ?? 0) || a.account.localeCompare(b.account));
+      await json(200, { mode: "simulation", data: list });
+      return true;
+    }
+    const kd = /^\/api\/v1\/admin\/kyc\/([^/]+)\/decide$/.exec(url.pathname);
+    if (kd) {
+      const p = this.profiles.get(decodeURIComponent(kd[1]!));
+      if (!p) return json(404, { mode: "simulation", error: "profile not found" }).then(() => true);
+      if (p.status !== "submitted") return json(409, { mode: "simulation", error: "the profile is not waiting for review" }).then(() => true);
+      const note = String(body.note ?? "").trim();
+      if ((body.decision === "reject" && !note) || (note && !NOTE_RE.test(note)))
+        return json(422, { mode: "simulation", error: "invalid profile: a rejection needs a note telling the participant what to fix" }).then(() => true);
+      Object.assign(p, { status: body.decision === "approve" ? "approved" : "rejected", decidedMs: FIXED_NOW.getTime(), decidedBy: "ops", note });
+      await json(200, { mode: "simulation", data: p });
+      return true;
+    }
+    if (url.pathname === "/api/v1/admin/alerts" && req.method() === "GET") {
+      const st = url.searchParams.get("status") ?? "";
+      const list = this.alerts
+        .filter((a) => !st || (st === "closed" ? a.status !== "open" : a.status === st))
+        .sort((a, b) => b.timeMs - a.timeMs || b.id - a.id);
+      await json(200, { mode: "simulation", data: list });
+      return true;
+    }
+    const ar = /^\/api\/v1\/admin\/alerts\/(\d+)\/review$/.exec(url.pathname);
+    if (ar) {
+      const a = this.alerts.find((x) => x.id === Number(ar[1]));
+      if (!a) return json(404, { mode: "simulation", error: "alert not found" }).then(() => true);
+      if (a.status !== "open") return json(409, { mode: "simulation", error: "the alert has already been reviewed" }).then(() => true);
+      if (!NOTE_RE.test(String(body.note ?? ""))) return json(422, { mode: "simulation", error: "invalid request: note" }).then(() => true);
+      Object.assign(a, { status: body.outcome, closedBy: "ops", closedMs: FIXED_NOW.getTime(), note: body.note });
+      await json(200, { mode: "simulation", data: a });
+      return true;
+    }
     if (url.pathname === "/api/v1/admin/receipts") {
       const id = Math.max(0, ...this.receipts.map((r) => r.id)) + 1;
       const r: Receipt = { id, ...body, status: "free" };
@@ -575,6 +617,32 @@ export class MockExchange {
       if (!account) return unauthorized().then(() => true);
       const r = this.escrowAction(account, decodeURIComponent(ea[1]!), ea[2] as "ship" | "accept" | "dispute", JSON.parse(req.postData() || "{}"));
       await json(r.status, r.error ? { mode: "simulation", error: r.error } : { mode: "simulation", data: r.escrow });
+      return true;
+    }
+    if (url.pathname === "/api/v1/profile" && (method === "GET" || method === "PUT")) {
+      if (!account) return unauthorized().then(() => true);
+      if (method === "GET") {
+        const p = this.profiles.get(account) ?? { account, accountType: "", legalName: "", country: "", organisation: "", beneficialOwner: "", plan: "free", status: "none" };
+        await json(200, { mode: "simulation", data: p });
+        return true;
+      }
+      const b = JSON.parse(req.postData() ?? "{}") as Record<string, string>;
+      const owner = b.beneficialOwner || b.legalName || "";
+      if (!["farmer", "trader", "institution", "broker"].includes(b.accountType ?? "") || !NAME_RE.test(b.legalName ?? "") || !NAME_RE.test(owner))
+        return json(422, { mode: "simulation", error: "invalid profile" }).then(() => true);
+      const p: Profile = {
+        account,
+        accountType: b.accountType as Profile["accountType"],
+        legalName: b.legalName!,
+        country: b.country!,
+        organisation: b.organisation ?? "",
+        beneficialOwner: owner,
+        plan: "free",
+        status: "submitted",
+        submittedMs: FIXED_NOW.getTime(),
+      };
+      this.profiles.set(account, p);
+      await json(200, { mode: "simulation", data: p });
       return true;
     }
     if (url.pathname === "/api/v1/account" && method === "GET") {

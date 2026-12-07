@@ -9,6 +9,7 @@ import { OpenOrders } from "@/components/terminal/OpenOrders";
 import { useAccountData, useStream, type Loadable } from "@/components/terminal/useTerminalData";
 import { Deliveries } from "./Deliveries";
 import { MarginHealth } from "./MarginHealth";
+import { ParticipantProfile } from "./ParticipantProfile";
 import { Positions } from "./Positions";
 import { TradeHistory } from "./TradeHistory";
 
@@ -143,6 +144,7 @@ export function Portfolio() {
             </div>
           )}
           {a && <TradeHistory session={session} trigger={lastEvent} symbols={a.positions.map((p) => p.symbol)} />}
+          {a && <ParticipantProfile session={session} />}
         </>
       ) : null}
     </div>

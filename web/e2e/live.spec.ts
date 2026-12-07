@@ -300,3 +300,66 @@ test("a spot delivery end to end: operator issues a receipt, seller ships, opera
   await expect(sp.getByTestId("receipt")).toContainText("Medjool Jumbo · 3 units");
   for (const c of [asOperator, asSeller, asBuyer]) await c.close();
 });
+
+test("identity review and surveillance end to end: two accounts of one owner trade, the operator sees a wash trade", async ({ browser, request }) => {
+  const opToken = process.env.FARMEXC_E2E_ADMIN_TOKEN;
+  expect(opToken, "scripts/live-e2e.sh provides an operator token").toBeTruthy();
+  const run = Date.now().toString(36);
+  const names = [`e2e-w1-${run}`, `e2e-w2-${run}`];
+  const sess = async (account: string) => (await (await request.post("/api/v1/session", { data: { account } })).json()).data;
+  const [a, b] = [await sess(names[0]!), await sess(names[1]!)];
+
+  // Both participants fill in their profile on the portfolio, declaring the same beneficial owner.
+  for (const [s, legal] of [
+    [a, "Shared Owner East"],
+    [b, "Shared Owner West"],
+  ] as const) {
+    const ctx = await browser.newContext();
+    await ctx.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(s));
+    const p = await ctx.newPage();
+    await open(p, "/portfolio/", 1280);
+    const pp = p.getByTestId("participant-profile");
+    await pp.getByRole("radio", { name: /Buyer or trader/ }).check();
+    await pp.getByRole("textbox", { name: "Legal name" }).fill(legal);
+    await pp.getByRole("combobox", { name: "Country" }).selectOption("IL");
+    await pp.getByRole("textbox", { name: /Beneficial owner/ }).fill(`Holding ${run}`);
+    await pp.getByRole("button", { name: "Send for review" }).click();
+    await expect(pp.getByTestId("pp-status")).toHaveText("Waiting for review");
+    await ctx.close();
+  }
+
+  const asOperator = await browser.newContext();
+  const op = await asOperator.newPage();
+  await open(op, "/admin/", 1280);
+  await op.getByRole("textbox", { name: "Operator token" }).fill(opToken!);
+  await op.getByRole("button", { name: "Open the operator desk" }).click();
+  const kyc = op.getByTestId("kyc-review");
+  for (const n of names) {
+    const item = kyc.getByTestId("kyc-item").filter({ has: op.getByTestId("kyc-account").getByText(n, { exact: true }) });
+    await expect(item.getByTestId("kyc-shared")).toContainText(names.find((x) => x !== n)!);
+    await item.getByRole("button", { name: "Approve" }).click();
+    await expect(kyc.getByTestId("kyc-notice")).toHaveText(`${n} approved.`);
+  }
+
+  // They trade with each other on the real exchange.
+  const sym = "FX-WHT-SPOT";
+  const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; settlementCents: number }[];
+  const px = all.find((i) => i.symbol === sym)!.settlementCents;
+  expect((await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${a.token}` }, data: { symbol: sym, side: "sell", type: "limit", tif: "gtc", priceCents: px, qty: 1 } })).status()).toBe(200);
+  expect((await request.post("/api/v1/orders", { headers: { Authorization: `Bearer ${b.token}` }, data: { symbol: sym, side: "buy", type: "limit", tif: "ioc", priceCents: px, qty: 1 } })).status()).toBe(200);
+
+  const sv = op.getByTestId("surveillance");
+  const alert = sv.getByTestId("sv-item").filter({ hasText: `${names[1]} bought 1 from ${names[0]}` });
+  await expect(async () => {
+    await sv.getByRole("button", { name: "All" }).click();
+    await sv.getByRole("button", { name: "Open" }).click();
+    await expect(alert).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(alert.getByTestId("sv-kind")).toHaveText("Wash trade");
+  await alert.getByRole("radio", { name: "Escalate for action" }).check();
+  await alert.getByRole("textbox", { name: "Note (kept with the alert)" }).fill("Same holding on both sides");
+  await alert.getByRole("button", { name: "Escalate" }).click();
+  await expect(sv.getByTestId("sv-notice")).toContainText("escalated for action");
+  expect(await axeViolations(op)).toEqual([]);
+  await asOperator.close();
+});

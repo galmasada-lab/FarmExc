@@ -5,7 +5,9 @@ import { clearOperator, getAllEscrows, loadOperator, parseOperatorToken, saveOpe
 import { ApiError } from "@/lib/api";
 import { DeliveryDesk } from "./DeliveryDesk";
 import { IssueReceipt } from "./IssueReceipt";
+import { KycReview } from "./KycReview";
 import { MarketControls } from "./MarketControls";
+import { Surveillance } from "./Surveillance";
 import { btn, card, field, primary } from "./ui";
 
 function utc(ms: number) {
@@ -79,7 +81,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (op: Operator) => void }) {
   );
 }
 
-/** The exchange operator's desk: market controls, the delivery work queue and receipt issuance. */
+/** The exchange operator's desk: surveillance alerts, identity review, deliveries, receipts and market controls. */
 export function Admin() {
   const [op, setOp] = useState<Operator | null>(null);
   const [checked, setChecked] = useState(false);
@@ -117,16 +119,18 @@ export function Admin() {
         <>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-4">
+              <Surveillance token={op.token} />
               <DeliveryDesk token={op.token} reloadKey={reloadKey} />
               <IssueReceipt token={op.token} onIssued={() => setReloadKey((k) => k + 1)} />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-4">
+              <KycReview token={op.token} />
               <MarketControls token={op.token} />
             </div>
           </div>
           <p className="text-xs text-muted" data-testid="admin-next">
-            Coming to this desk: market-maker controls (with the simulated market maker), a contract wizard, the identity (KYC) review queue and
-            surveillance alerts. Every action here works on paper money only.
+            Coming to this desk: a contract wizard and market-maker controls (with the simulated market maker). Every action here works on
+            paper money only.
           </p>
         </>
       )}
