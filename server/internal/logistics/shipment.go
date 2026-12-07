@@ -40,7 +40,7 @@ type ShipmentEvent struct {
 // a real carrier and Simulated is always true until licensed partners are in place (D1).
 type Shipment struct {
 	ID        string          `json:"id"`
-	EscrowID  string          `json:"escrow_id,omitempty"`
+	EscrowID  string          `json:"escrowId,omitempty"`
 	Quote     Quote           `json:"quote"`
 	Load      Load            `json:"load"`
 	Carrier   string          `json:"carrier"`
@@ -48,7 +48,7 @@ type Shipment struct {
 	Events    []ShipmentEvent `json:"events"`
 	Simulated bool            `json:"simulated"`
 	// Temperature breaches reported by reefer telemetry; they flag the arrival inspection.
-	TempBreaches int `json:"temp_breaches"`
+	TempBreaches int `json:"tempBreaches"`
 }
 
 // Book creates a simulated shipment in state booked.

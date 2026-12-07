@@ -17,10 +17,10 @@ type HoldInput struct {
 // HoldDecision is the result.
 type HoldDecision struct {
 	Hold           bool   `json:"hold"`
-	NowCents       int64  `json:"now_cents"`
-	LaterCents     int64  `json:"later_cents"`
-	StorageCents   int64  `json:"storage_cents"`
-	RemainingAfter int64  `json:"remaining_days_after"`
+	NowCents       int64  `json:"nowCents"`
+	LaterCents     int64  `json:"laterCents"`
+	StorageCents   int64  `json:"storageCents"`
+	RemainingAfter int64  `json:"remainingDaysAfter"`
 	Reason         string `json:"reason"`
 }
 

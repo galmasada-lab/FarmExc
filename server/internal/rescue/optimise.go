@@ -10,21 +10,21 @@ import (
 // Assignment is part (or all) of a lot sent to one destination. A lot split across destinations
 // (premium buyer for part, processor for the rest) has several assignments.
 type Assignment struct {
-	LotID        string `json:"lot_id"`
-	DestID       string `json:"dest_id"`
+	LotID        string `json:"lotId"`
+	DestID       string `json:"destId"`
 	Kind         Kind   `json:"kind"`
 	Kg           int64  `json:"kg"`
 	Option       Option `json:"option"`
-	FreightCents int64  `json:"freight_cents"` // this assignment's share of its loads' real freight
-	NetCents     int64  `json:"net_cents"`     // what the farmer nets for these kg after real freight
+	FreightCents int64  `json:"freightCents"` // this assignment's share of its loads' real freight
+	NetCents     int64  `json:"netCents"`     // what the farmer nets for these kg after real freight
 }
 
 // LoadPlan is one consolidated truck or container.
 type LoadPlan struct {
-	DestID       string          `json:"dest_id"`
+	DestID       string          `json:"destId"`
 	Quote        logistics.Quote `json:"quote"`
 	Load         logistics.Load  `json:"load"`
-	FreightCents int64           `json:"freight_cents"`
+	FreightCents int64           `json:"freightCents"`
 }
 
 // Plan is the optimiser's answer for a set of lots. In simulation every plan is simulated.
@@ -33,9 +33,9 @@ type Plan struct {
 	Loads       []LoadPlan             `json:"loads"`
 	Rejections  map[string][]Rejection `json:"rejections"`
 	Options     map[string][]Option    `json:"options"` // per lot, best first
-	TotalKg     int64                  `json:"total_kg"`
-	NetCents    int64                  `json:"net_cents"`
-	KgByKind    map[Kind]int64         `json:"kg_by_kind"`
+	TotalKg     int64                  `json:"totalKg"`
+	NetCents    int64                  `json:"netCents"`
+	KgByKind    map[Kind]int64         `json:"kgByKind"`
 	Simulated   bool                   `json:"simulated"`
 }
 
