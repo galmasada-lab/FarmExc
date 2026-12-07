@@ -7,3 +7,10 @@ export const NAV: { href: string; label: string }[] = [
   { href: "/start/", label: "Open account" },
   { href: "/simulation/", label: "How the simulation works" },
 ];
+
+/** Policy pages, linked from the footer. */
+export const POLICIES: { href: string; label: string }[] = [
+  { href: "/data/", label: "Your data" },
+  { href: "/fees/", label: "Fees" },
+  { href: "/join/", label: "Join the launch list" },
+];

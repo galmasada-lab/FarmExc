@@ -19,6 +19,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
+	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
@@ -49,6 +50,10 @@ type Server struct {
 	Profiles Profiles
 	// Waitlist, if set, serves the public launch waitlist form and its operator list.
 	Waitlist Waitlist
+	// Consents, if set, serves each account's data choices (opt-in, off by default).
+	Consents Consents
+	// Fees is the schedule the ledger charges, shown on the public fee page (default ledger.DefaultFees).
+	Fees *ledger.FeeSchedule
 	// Alerts, if set, serves surveillance alerts to the operator.
 	Alerts Alerts
 	// Rescue, if set, serves the No Harvest Wasted sector (lot intake, feed, impact, plans).
@@ -152,6 +157,7 @@ func (s *Server) Handler() http.Handler {
 	s.contractRoutes(m)
 	s.rescueRoutes(m)
 	s.waitlistRoutes(m)
+	s.dataRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
