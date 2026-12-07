@@ -334,3 +334,16 @@ CREATE TABLE IF NOT EXISTS account_credentials (
     hash       text   NOT NULL CHECK (hash LIKE '$argon2id$%'),
     created_ms bigint NOT NULL
 );
+
+-- Launch waitlist (audit 7 Dec, P1): people who asked on the public site to be told when FarmExc
+-- opens. Opt-in only, one row per email address (lower-case), nothing else is kept. The operator
+-- can list and delete rows (a person may ask to be removed).
+CREATE TABLE IF NOT EXISTS waitlist_signups (
+    id         bigserial PRIMARY KEY,
+    email      text   NOT NULL UNIQUE CHECK (email = lower(email) AND length(email) BETWEEN 6 AND 254),
+    name       text   NOT NULL CHECK (length(name) BETWEEN 2 AND 80),
+    country    text   NOT NULL CHECK (country ~ '^[A-Z]{2}$'),
+    role       text   NOT NULL CHECK (role IN ('farmer', 'cooperative', 'buyer', 'processor', 'other')),
+    produce    text   NOT NULL DEFAULT '' CHECK (length(produce) <= 120),
+    created_ms bigint NOT NULL
+);

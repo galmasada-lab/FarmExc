@@ -141,11 +141,19 @@ done
 expect "no CORS for other sites" \
   "$(curl -sk "${R[@]}" -D - -o /dev/null -H 'Origin: https://evil.example' "$B/api/v1/instruments" | grep -ci '^access-control-allow-origin' || true)" 0
 
+echo "== Launch waitlist on the production stack"
+expect "/join/ page 200" "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' "$B/join/")" 200
+expect "waitlist sign-up accepted" \
+  "$(curl -sk "${R[@]}" -o /dev/null -w '%{http_code}' -X POST "$B/api/v1/waitlist" -H "$J" -d '{"email":"rehearsal@example.org","name":"Rehearsal Grower","country":"IL","role":"farmer","produce":"dates","consent":true,"website":""}')" 202
+waitlisted() { curl -sk "${R[@]}" "$B/api/v1/admin/waitlist" -H "Authorization: Bearer $tok" | jq -r '[.data.signups[] | select(.email == "rehearsal@example.org")] | length'; }
+expect "operator sees the sign-up" "$(waitlisted)" 1
+
 echo "== Restart: state survives (journal + database on the host)"
 dc restart >/dev/null 2>&1
 wait_healthy "$B/healthz" "${R[@]}" || fail "/healthz after restart"
 t1="$(curl -sk "${R[@]}" -X POST "$B/api/v1/session" -H "$J" -d "{\"account\":\"reh-buyer\",\"password\":\"$pw\"}" | jq -r .data.token)"
 expect "the buyer signs in again and still has its trade after restart" "$(fills)" "$myfills"
+expect "waitlist sign-up survives the restart" "$(waitlisted)" 1
 expect "journal owned by the unprivileged farmexcd user" "$(stat -c %u "$work/data/journal")" 10001
 
 echo "== Shared-host mode (another web server owns 80/443; FarmExc on 127.0.0.1:8480)"

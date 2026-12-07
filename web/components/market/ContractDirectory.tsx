@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Instrument } from "@/lib/api";
 import { formatCents, formatPrice } from "@/lib/money";
@@ -67,7 +68,12 @@ function ContractsTable({ product, list }: { product: Product; list: Instrument[
             return (
               <tr key={i.symbol} className="border-b border-line last:border-0">
                 <th scope="row" className="px-4 py-2 text-left font-normal">
-                  <span className="block font-mono font-semibold">{i.symbol}</span>
+                  <Link
+                    href={`/trade/?s=${i.symbol}`}
+                    className="block font-mono font-semibold underline-offset-2 hover:underline"
+                  >
+                    {i.symbol}
+                  </Link>
                   <span className="text-xs text-muted">
                     {monthLabel(i)}
                     {i.status === "halted" ? " · halted" : ""}

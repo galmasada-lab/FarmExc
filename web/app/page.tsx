@@ -99,6 +99,25 @@ export default function Home() {
             </Link>
           </div>
         </section>
+
+        <section aria-labelledby="launch" className="pb-16">
+          <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div>
+              <h2 id="launch" className="text-xl font-semibold tracking-tight">
+                Real trading is coming
+              </h2>
+              <p className="mt-1 max-w-xl text-sm text-muted">
+                Leave your email and we will tell you once, when FarmExc opens for real. Farmers join free for their first year.
+              </p>
+            </div>
+            <Link
+              href="/join/"
+              className="shrink-0 self-start rounded-md bg-brand px-5 py-2.5 text-sm font-semibold text-brand-fg hover:opacity-90 sm:self-auto"
+            >
+              Join the launch list
+            </Link>
+          </div>
+        </section>
       </div>
     </InstrumentsProvider>
   );

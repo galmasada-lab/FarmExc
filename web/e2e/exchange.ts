@@ -43,6 +43,13 @@ export class MockExchange {
   readonly profiles = new Map<string, Profile>();
   /** Surveillance alerts, any order (the API lists them newest first). */
   readonly alerts: Alert[] = [];
+  /** Launch waitlist sign-ups, oldest first (server/internal/waitlist). Two people joined already. */
+  readonly waitlist: { id: number; email: string; name: string; country: string; role: string; produce: string; createdMs: number }[] = [
+    { id: 1, email: "amina@coop-example.ke", name: "Amina Wanjiru", country: "KE", role: "cooperative", produce: "coffee, tea", createdMs: Date.UTC(2026, 11, 7, 8, 0) },
+    { id: 2, email: "j.alvarez@example.es", name: "Javier Álvarez", country: "ES", role: "farmer", produce: "olives", createdMs: Date.UTC(2026, 11, 7, 9, 30) },
+  ];
+  /** Bodies the public form sent, including bots and repeats. */
+  readonly waitlistPosts: Record<string, unknown>[] = [];
 
   constructor(private instruments: Instrument[]) {
     this.bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
@@ -581,6 +588,20 @@ export class MockExchange {
       await json(200, { mode: "simulation", data: e });
       return true;
     }
+    if (url.pathname === "/api/v1/admin/waitlist" && req.method() === "GET") {
+      const signups = [...this.waitlist].reverse();
+      const count = (k: "country" | "role") => signups.reduce<Record<string, number>>((m, x) => ((m[x[k]] = (m[x[k]] ?? 0) + 1), m), {});
+      await json(200, { mode: "simulation", data: { total: signups.length, byCountry: count("country"), byRole: count("role"), signups } });
+      return true;
+    }
+    const wd = /^\/api\/v1\/admin\/waitlist\/(\d+)$/.exec(url.pathname);
+    if (wd && req.method() === "DELETE") {
+      const i = this.waitlist.findIndex((x) => x.id === Number(wd[1]));
+      if (i < 0) return json(404, { mode: "simulation", error: "sign-up not found" }).then(() => true);
+      this.waitlist.splice(i, 1);
+      await json(200, { mode: "simulation", data: { deleted: Number(wd[1]) } });
+      return true;
+    }
     if (url.pathname === "/api/v1/admin/kyc" && req.method() === "GET") {
       const st = url.searchParams.get("status") ?? "";
       const list = [...this.profiles.values()].filter((p) => !st || p.status === st).sort((a, b) => (a.submittedMs ?? 0) - (b.submittedMs ?? 0) || a.account.localeCompare(b.account));
@@ -635,6 +656,19 @@ export class MockExchange {
     const json = (status: number, body: unknown) =>
       route.fulfill({ status, contentType: "application/json", headers: { "X-FarmExc-Mode": "simulation" }, body: JSON.stringify(body) });
     const unauthorized = () => json(401, { mode: "simulation", error: "invalid token" });
+    if (url.pathname === "/api/v1/waitlist" && method === "POST") {
+      const b = JSON.parse(req.postData() || "{}") as { email?: string; name?: string; country?: string; role?: string; produce?: string; consent?: boolean; website?: string };
+      this.waitlistPosts.push(b);
+      if (!b.website) {
+        if (!b.consent) return json(422, { mode: "simulation", error: "invalid sign-up: tick the box to be emailed when FarmExc opens" }).then(() => true);
+        if (!this.waitlist.some((x) => x.email === b.email)) {
+          const id = Math.max(0, ...this.waitlist.map((x) => x.id)) + 1;
+          this.waitlist.push({ id, email: b.email!, name: b.name!, country: b.country!, role: b.role!, produce: b.produce ?? "", createdMs: Date.UTC(2026, 11, 7, 10, id) });
+        }
+      }
+      await json(202, { mode: "simulation", data: { status: "on the list" } });
+      return true;
+    }
     if (url.pathname === "/api/v1/orders/preview" && method === "POST") {
       if (!account) return unauthorized().then(() => true);
       await json(200, { mode: "simulation", data: this.preview(account, JSON.parse(req.postData() ?? "{}")) });

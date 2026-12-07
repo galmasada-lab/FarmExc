@@ -26,7 +26,7 @@ type Credentials interface {
 // Requests and Login, account for Orders.
 type Limits struct {
 	Requests *ratelimit.Limiter // every API request, per client address
-	Login    *ratelimit.Limiter // POST /api/v1/session, per client address
+	Login    *ratelimit.Limiter // POST /api/v1/session and /api/v1/waitlist, per client address (separate buckets)
 	Orders   *ratelimit.Limiter // order entry, amend and cancel, per account
 }
 
@@ -93,8 +93,8 @@ func (s *Server) limitByAddress(h http.Handler) http.Handler {
 			tooMany(w, wait)
 			return
 		}
-		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/session" {
-			if ok, wait := s.Limits.Login.Allow(ip); !ok {
+		if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/session" || r.URL.Path == "/api/v1/waitlist") {
+			if ok, wait := s.Limits.Login.Allow(r.URL.Path + "|" + ip); !ok {
 				tooMany(w, wait)
 				return
 			}

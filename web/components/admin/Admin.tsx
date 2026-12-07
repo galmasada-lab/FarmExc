@@ -10,6 +10,7 @@ import { MarketControls } from "./MarketControls";
 import { MarketMaker } from "./MarketMaker";
 import { ContractWizard } from "./ContractWizard";
 import { Surveillance } from "./Surveillance";
+import { Waitlist } from "./Waitlist";
 import { btn, card, field, primary } from "./ui";
 
 function utc(ms: number) {
@@ -124,6 +125,7 @@ export function Admin() {
               <Surveillance token={op.token} />
               <DeliveryDesk token={op.token} reloadKey={reloadKey} />
               <IssueReceipt token={op.token} onIssued={() => setReloadKey((k) => k + 1)} />
+              <Waitlist token={op.token} />
             </div>
             <div className="min-w-0 space-y-4">
               <KycReview token={op.token} />
