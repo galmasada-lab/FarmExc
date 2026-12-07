@@ -121,14 +121,14 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
 - [x] Net-value ranking per lot × qualifying pathway × destination (integer money; freight entered or from a simple distance-based estimate until partner quotes exist)
 - [x] Optimiser v1 (dependency-free min-cost flow, checked against brute force) with consolidation and guaranteed fallback destinations
 - [x] Offers (engine, API and screens): instant offer with timer, clock auction with farmer floor, split lots, standing rescue orders; all marked simulated
-- [ ] Logistics module v0, engine done in `server/internal/logistics` (design: `docs/research/logistics-engine-blueprint.md`; orchestrate through partners, never own trucks or take freight-price risk):
+- [x] Logistics module v0, engine done in `server/internal/logistics` (design: `docs/research/logistics-engine-blueprint.md`; orchestrate through partners, never own trucks or take freight-price risk):
   - [x] Rate engine v0: lane rate tables per mode (truck, rail, barge, ocean container, specialised reefer, air) seeded from free public figures and marked as estimates; integer money; a plug-in interface ready for live carrier/forwarder quotes later
   - [x] Mode & route selector: chooses mode and direct vs transshipment by net value under the shelf-life clock (short-life produce prefers fast/direct)
   - [x] Consolidation: pools lots from nearby farms and cold stores into full loads with a pick-up order
   - [x] Corridor rules table (phytosanitary, permits, tariffs, documents per origin–destination) that blocks or flags offers
   - [x] Cold-storage "hold" option: storage cost per day and shelf-life extension compared with shipping now
   - [x] Shipment record linked to escrow (booked → goods_in_transit → arrived → inspected); all simulated (state machine with escrow id; stored with the persistence item)
-  - [ ] Partner connectors built now, run against mocks/recorded fixtures until the owner adds keys at launch (no keys, accounts or paid calls in the build; each connector off by default via env flag; see blueprint §4):
+  - [x] Partner connectors built now, run against mocks/recorded fixtures until the owner adds keys at launch (no keys, accounts or paid calls in the build; each connector off by default via env flag; see blueprint §4):
     - [x] DCSA Commercial Schedules client (point-to-point routings, vessel and port schedules) from the public DCSA OpenAPI spec — `logistics/connect/dcsa.go`, point-to-point routes + `NextSailing`
     - [x] DCSA Track & Trace client (shipment/equipment/transport events → shipment states) — `track.go`: actual GTIN/LOAD/DEPA → goods_in_transit, DISC/ARRI at the destination port → arrived; estimated events never move a shipment; inspected stays with the buyer
     - [x] Maersk connector (OAuth2 client credentials; Spot offers/rates, booking, tracking) behind the rate-engine plug-in interface — `maersk.go`: token + spot offers as live lanes (`logistics.LaneSource`, plugged into `Tables.Live`), USD only, cached 15 min and never stored; booking stays simulated until licensed (D1); tracking via the DCSA T&T client
@@ -143,7 +143,7 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
   - [x] G6 backend (Phase 5 thread, 7 Dec): per-product active counterparties, deals and contracts per week, market-maker share, fill rate, median spread, median time to match (`GET /api/v1/admin/liquidity`)
   - [x] G6 operator-desk panel (`components/admin/Liquidity.tsx`): figures per product, what a building book still needs, run the rule now, override with a reason
   - [x] Building/live badge on the contract directory (`/markets/`), from `GET /api/v1/markets/status`; shown from launch (coordinator call 7 Dec while Gal was away, matches D11; easy to switch off)
-- [ ] Fold `BACKLOG.md` R1–R6 into the items above as they are built (plot traceability and co-op accounts → data model/intake; buyer tenders → offers; buyer alerts → rescue feed; inspection-gated escrow → shipment record; counterparty score → ranking)
+- [ ] **In progress (Phase 5 thread, from 7 Dec; daily build: skip):** Fold `BACKLOG.md` R1–R6 into the items above as they are built (plot traceability and co-op accounts → data model/intake; buyer tenders → offers; buyer alerts → rescue feed; inspection-gated escrow → shipment record; counterparty score → ranking)
 - [x] Automatic order-book opening rule per product (participant/volume threshold), with tests — `server/internal/liquidity`: a book is `live` with ≥5 real participants (traded or quoted; simulated market makers never count) and ≥3 real deals in 7 days, back to `building` below 2 participants after at least a week live; operator can force open/closed with a reason (append-only log); evaluated hourly; public `GET /api/v1/markets/status`. Screens do not show the building/live badge yet (comes with the G6 panel, to avoid baseline churn while Phase 1–4 screens change)
 
 ## Post-launch — revenue activation (NOT part of Phases 1–5; do not start before BUILD_COMPLETE.flag and the owner's go-ahead)
