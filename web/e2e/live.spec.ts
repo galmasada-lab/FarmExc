@@ -209,6 +209,25 @@ test("portfolio: position, margin, open order and spot delivery from the real ex
   await expect(order).toHaveCount(1);
   await order.getByRole("button", { name: /Cancel order/ }).click();
   await expect(page.getByTestId("no-orders")).toBeVisible();
+  // Trade history from the ledger: the buy with the fee the ledger charged (taker $1.50 a contract).
+  const fill = page.getByTestId("fill-row").filter({ hasText: sym });
+  await expect(fill).toHaveCount(1);
+  await expect(fill).toContainText(`Buy 2 ${sym}`);
+  await expect(fill).toContainText("Took liquidity");
+  await expect(fill).toContainText(usd);
+  await expect(fill).toContainText("$3.00");
   expect(await layoutProblems(page)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
+
+  // The seller's side of the same trade: asked to ship, told it holds no receipt; its own fill as maker.
+  const seller = await (await request.post("/api/v1/session", { data: { account: `e2e-q-${run}` } })).json();
+  await page.evaluate((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(seller.data));
+  await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(seller.data));
+  await page.reload();
+  await expect(page.getByTestId("delivery").getByTestId("delivery-next")).toHaveText(/^Ship a warehouse receipt for 100 units/);
+  await expect(page.getByTestId("ship-none")).toContainText("You hold no free warehouse receipt for CRN");
+  const sold = page.getByTestId("fill-row").filter({ hasText: sym });
+  await expect(sold).toContainText(`Sell 2 ${sym}`);
+  await expect(sold).toContainText("Provided liquidity");
+  await expect(sold).toContainText("$1.00");
 });

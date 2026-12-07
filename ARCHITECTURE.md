@@ -133,6 +133,7 @@ Re-measured 3 Dec 2026 with the server as its own process (the real binary) so i
 | POST | `/api/v1/orders` | Bearer | `{symbol, side, type, tif, priceCents, stopPriceCents, qty, display}` |
 | POST | `/api/v1/orders/preview` | Bearer | same body; nothing is submitted: account figures before and after the order (`initialMarginCents`, `availableCents`, …), `notionalCents`, `maxFeeCents`, and whether the pre-trade check would accept it now (`accepted`, `reason`); advisory, the check runs again on submit |
 | GET | `/api/v1/orders` | Bearer | the caller's open orders `{symbol, orderId, side, type, priceCents, qty, filledQty}` from the risk engine's state |
+| GET | `/api/v1/fills?symbol=&limit=&before=` | Bearer | the caller's own trades from the ledger, newest first (1–500 per page, default 100): `{fills:[{id, timeMs, symbol, side, liquidity (taker/maker), priceCents, qty, notionalCents, feeCents}], next}`; `next` is the `before` cursor of the following page; the fee is what the ledger charged; counterparties are never shown |
 | PATCH | `/api/v1/orders/{symbol}/{id}` | Bearer | amend `{priceCents, qty}` |
 | DELETE | `/api/v1/orders/{symbol}/{id}` | Bearer | cancel |
 

@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import type { Escrow, Receipt } from "@/lib/api";
 import { formatCents, formatPrice } from "@/lib/money";
 import { DELIVERY_STEPS, STATE_LABEL, heldInEscrow, isActive, nextStep, roleOf, sortEscrows, stepIndex } from "@/lib/portfolio";
 import type { Loadable } from "@/components/terminal/useTerminalData";
+import { DeliveryActions } from "./DeliveryActions";
 
 function utc(ts: string): string {
   const d = new Date(ts);
@@ -38,12 +40,18 @@ export function Deliveries({
   escrows,
   receipts,
   nowMs,
+  token,
+  onChanged,
 }: {
   account: string;
   escrows: Loadable<Escrow[]>;
   receipts: Loadable<Receipt[]>;
   nowMs: number;
+  token: string;
+  onChanged: () => void;
 }) {
+  const [notice, setNotice] = useState<string | null>(null);
+  const allReceipts = receipts.status === "loading" ? undefined : receipts.value;
   const list = escrows.status === "loading" ? undefined : escrows.value;
   const held = receipts.status === "loading" ? undefined : receipts.value?.filter((r) => r.status === "free" || r.status === "encumbered");
   const active = list?.filter(isActive).length ?? 0;
@@ -61,6 +69,11 @@ export function Deliveries({
         )}
       </div>
       <div className="p-4">
+        {notice && (
+          <p role="status" className="mb-3 rounded-md bg-up/10 px-3 py-2 text-sm" data-testid="delivery-notice">
+            {notice}
+          </p>
+        )}
         {!list ? (
           escrows.status === "error" ? (
             <p className="text-sm">Deliveries are unavailable: {escrows.message}</p>
@@ -108,6 +121,16 @@ export function Deliveries({
                   <p className="mt-2 text-sm" data-testid="delivery-next">
                     {nextStep(e, account, nowMs)}
                   </p>
+                  <DeliveryActions
+                    escrow={e}
+                    account={account}
+                    receipts={allReceipts}
+                    token={token}
+                    onDone={(m) => {
+                      setNotice(m);
+                      onChanged();
+                    }}
+                  />
                   <p className="mt-1 text-xs text-muted">
                     Delivery {e.id} · deadline {utc(e.deadline)}
                     {e.receiptId ? ` · receipt #${e.receiptId}` : ""}

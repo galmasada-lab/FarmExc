@@ -1,5 +1,5 @@
 import type { Page, Route, WebSocketRoute } from "@playwright/test";
-import type { Escrow, Instrument, Level, OpenOrder, OrderEvent, OrderRequest, Receipt, Trade } from "../lib/api";
+import type { Escrow, Fill, Instrument, Level, OpenOrder, OrderEvent, OrderRequest, Receipt, Trade } from "../lib/api";
 import { FIXED_NOW } from "./fixtures";
 
 // A small in-browser stand-in for farmexcd used by the mocked Playwright suite: deterministic
@@ -31,6 +31,8 @@ export class MockExchange {
   readonly escrows: Escrow[] = [];
   /** Warehouse receipts by owner. */
   readonly receipts: Receipt[] = [];
+  /** Every account's own trades, oldest first (GET /api/v1/fills serves them newest first). */
+  readonly fills: (Fill & { account: string })[] = [];
 
   constructor(private instruments: Instrument[]) {
     this.bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
@@ -205,6 +207,18 @@ export class MockExchange {
       m.set(r.symbol, p);
       this.pos.set(account, m);
       this.cash.set(account, this.cash.get(account)! - 150 * q);
+      this.fills.push({
+        account,
+        id: `s0:t${t.id}`,
+        timeMs: FIXED_NOW.getTime() + this.fills.length * 1000,
+        symbol: r.symbol,
+        side: r.side,
+        liquidity: "taker",
+        priceCents: best.priceCents,
+        qty: q,
+        notionalCents: q * i.size * best.priceCents,
+        feeCents: 150 * q,
+      });
       if (r.symbol.endsWith("-SPOT")) {
         const buy = r.side === "buy";
         this.escrows.push({
@@ -405,6 +419,39 @@ export class MockExchange {
     });
   }
 
+  /** The delivery rules of server/internal/delivery, enough for the screen's flows. */
+  escrowAction(account: string, id: string, action: "ship" | "accept" | "dispute", body: { receiptId?: number; reason?: string }) {
+    const e = this.escrows.find((x) => x.id === id && (x.buyer === account || x.seller === account));
+    if (!e) return { status: 404, error: "escrow not found" };
+    if (action === "ship") {
+      if (e.seller !== account) return { status: 403, error: "forbidden" };
+      if (e.state !== "funded") return { status: 409, error: "wrong state" };
+      const r = this.receipts.find((x) => x.id === body.receiptId && x.owner === account);
+      if (!r || r.status !== "free" || r.product !== e.product || r.units < e.units)
+        return { status: 422, error: `invalid: receipt ${body.receiptId} cannot be delivered` };
+      let delivered = r;
+      if (r.units > e.units) {
+        r.status = "split";
+        const next = Math.max(...this.receipts.map((x) => x.id)) + 1;
+        delivered = { ...r, id: next, units: e.units, status: "encumbered", parent: r.id };
+        this.receipts.push(delivered, { ...r, id: next + 1, units: r.units - e.units, status: "free", parent: r.id });
+      } else r.status = "encumbered";
+      e.receiptId = delivered.id;
+      e.state = "goods_in_transit";
+    } else {
+      if (e.buyer !== account) return { status: 403, error: "forbidden" };
+      if (action === "accept") {
+        if (e.state !== "inspected") return { status: 409, error: "wrong state" };
+        e.state = "released";
+      } else {
+        if (e.state !== "goods_in_transit" && e.state !== "inspected") return { status: 409, error: "wrong state" };
+        if (!/^[\p{L}\p{N} .,:;()/'&+_-]{1,80}$/u.test((body.reason ?? "").trim())) return { status: 422, error: "invalid reason" };
+        e.state = "disputed";
+      }
+    }
+    return { status: 200, escrow: e };
+  }
+
   /** REST handlers for the trading endpoints; returns false when the route is not one of them. */
   async handle(route: Route, account: string | null): Promise<boolean> {
     const req = route.request();
@@ -447,6 +494,28 @@ export class MockExchange {
     if (url.pathname === "/api/v1/receipts" && method === "GET") {
       if (!account) return unauthorized().then(() => true);
       await json(200, { mode: "simulation", data: this.receipts.filter((r) => r.owner === account) });
+      return true;
+    }
+    if (url.pathname === "/api/v1/fills" && method === "GET") {
+      if (!account) return unauthorized().then(() => true);
+      const sym = url.searchParams.get("symbol");
+      const limit = Number(url.searchParams.get("limit") ?? 100);
+      const before = url.searchParams.get("before");
+      const mine = this.fills.filter((f) => f.account === account && (!sym || f.symbol === sym)).reverse();
+      const start = before ? mine.findIndex((f) => f.id === before) + 1 : 0;
+      const page = mine.slice(start, start + limit);
+      const more = start + limit < mine.length;
+      await json(200, {
+        mode: "simulation",
+        data: { fills: page.map(({ account: _a, ...f }) => f), ...(more ? { next: page[page.length - 1]!.id } : {}) },
+      });
+      return true;
+    }
+    const ea = /^\/api\/v1\/escrows\/([^/]+)\/(ship|accept|dispute)$/.exec(url.pathname);
+    if (ea && method === "POST") {
+      if (!account) return unauthorized().then(() => true);
+      const r = this.escrowAction(account, decodeURIComponent(ea[1]!), ea[2] as "ship" | "accept" | "dispute", JSON.parse(req.postData() || "{}"));
+      await json(r.status, r.error ? { mode: "simulation", error: r.error } : { mode: "simulation", data: r.escrow });
       return true;
     }
     if (url.pathname === "/api/v1/account" && method === "GET") {

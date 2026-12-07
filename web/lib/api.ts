@@ -324,3 +324,54 @@ export function getEscrows(token: string, signal?: AbortSignal, fetchImpl?: Fetc
 export function getReceipts(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<Receipt[]> {
   return call<Receipt[] | null>("/api/v1/receipts", { token, signal }, fetchImpl).then((d) => d ?? []);
 }
+
+/** The seller delivers a free warehouse receipt for the trade (funded → goods shipped). */
+export function shipEscrow(token: string, id: string, receiptId: number, fetchImpl?: Fetch): Promise<Escrow> {
+  return call<Escrow>(`/api/v1/escrows/${encodeURIComponent(id)}/ship`, { method: "POST", token, body: JSON.stringify({ receiptId }) }, fetchImpl);
+}
+
+/** The buyer accepts inspected goods (inspected → completed). */
+export function acceptEscrow(token: string, id: string, fetchImpl?: Fetch): Promise<Escrow> {
+  return call<Escrow>(`/api/v1/escrows/${encodeURIComponent(id)}/accept`, { method: "POST", token, body: "{}" }, fetchImpl);
+}
+
+/** The buyer disputes shipped or inspected goods; the exchange operator then decides. */
+export function disputeEscrow(token: string, id: string, reason: string, fetchImpl?: Fetch): Promise<Escrow> {
+  return call<Escrow>(`/api/v1/escrows/${encodeURIComponent(id)}/dispute`, { method: "POST", token, body: JSON.stringify({ reason }) }, fetchImpl);
+}
+
+/** One of the account's own trades (GET /api/v1/fills). The counterparty is never disclosed. */
+export interface Fill {
+  id: string; // s<shard>:t<trade>; a spot trade's delivery has the same id
+  timeMs: number;
+  symbol: string;
+  side: "buy" | "sell";
+  liquidity: "taker" | "maker";
+  priceCents: number;
+  qty: number;
+  notionalCents: number;
+  feeCents: number;
+}
+
+export interface FillsPage {
+  fills: Fill[];
+  /** Pass as `before` for the next (older) page; absent on the last page. */
+  next?: string;
+}
+
+export function getFills(
+  token: string,
+  opts: { symbol?: string; limit?: number; before?: string } = {},
+  signal?: AbortSignal,
+  fetchImpl?: Fetch,
+): Promise<FillsPage> {
+  const q = new URLSearchParams();
+  if (opts.symbol) q.set("symbol", opts.symbol);
+  if (opts.limit) q.set("limit", String(opts.limit));
+  if (opts.before) q.set("before", opts.before);
+  const qs = q.toString();
+  return call<FillsPage>(`/api/v1/fills${qs ? `?${qs}` : ""}`, { token, signal }, fetchImpl).then((d) => ({
+    fills: d?.fills ?? [],
+    next: d?.next || undefined,
+  }));
+}

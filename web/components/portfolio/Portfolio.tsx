@@ -10,6 +10,7 @@ import { useAccountData, useStream, type Loadable } from "@/components/terminal/
 import { Deliveries } from "./Deliveries";
 import { MarginHealth } from "./MarginHealth";
 import { Positions } from "./Positions";
+import { TradeHistory } from "./TradeHistory";
 
 const REFRESH_MS = 15_000;
 
@@ -53,7 +54,7 @@ function useDeliveries(session: Session | null, trigger: unknown) {
     return () => clearTimeout(timer.current);
   }, [trigger, load]);
 
-  return { escrows, receipts };
+  return { escrows, receipts, reload: load };
 }
 
 /** The signed-in paper account: margin health, positions, open orders and spot deliveries. */
@@ -72,7 +73,11 @@ export function Portfolio() {
   }, []);
 
   const { account, orders, lastEvent, refresh } = useAccountData(stream, session);
-  const { escrows, receipts } = useDeliveries(session, lastEvent);
+  const { escrows, receipts, reload } = useDeliveries(session, lastEvent);
+  const afterDelivery = useCallback(() => {
+    void reload();
+    void refresh();
+  }, [reload, refresh]);
   const a = account.status === "loading" ? undefined : account.value;
 
   return (
@@ -126,10 +131,18 @@ export function Portfolio() {
               </div>
               <div className="min-w-0 space-y-4">
                 <OpenOrders orders={orders} instruments={market.list} session={session} onChanged={refresh} />
-                <Deliveries account={session.account} escrows={escrows} receipts={receipts} nowMs={now} />
+                <Deliveries
+                  account={session.account}
+                  escrows={escrows}
+                  receipts={receipts}
+                  nowMs={now}
+                  token={session.token}
+                  onChanged={afterDelivery}
+                />
               </div>
             </div>
           )}
+          {a && <TradeHistory session={session} trigger={lastEvent} symbols={a.positions.map((p) => p.symbol)} />}
         </>
       ) : null}
     </div>

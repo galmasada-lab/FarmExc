@@ -1,6 +1,6 @@
 // Portfolio figures derived from the account, positions and spot escrows. Money stays in integer
 // cents (D3); ratios are integer basis points.
-import type { Account, Escrow, Instrument, Position } from "./api";
+import type { Account, Escrow, Fill, Instrument, Position, Receipt } from "./api";
 
 export type HealthLevel = "flat" | "healthy" | "watch" | "call";
 
@@ -205,4 +205,66 @@ export function sortEscrows(list: Escrow[]): Escrow[] {
 /** Paper money this account has paid into escrows that are still open. */
 export function heldInEscrow(list: Escrow[], account: string): number {
   return list.filter((e) => isActive(e) && e.buyer === account).reduce((s, e) => s + e.notionalCents, 0);
+}
+
+// ---- Delivery actions -----------------------------------------------------------------------------
+
+export type DeliveryAction = "ship" | "accept" | "dispute";
+
+/** What this account may do on the delivery now (the server enforces the same rules). */
+export function actionsFor(e: Pick<Escrow, "state" | "buyer" | "seller">, account: string): DeliveryAction[] {
+  const role = roleOf(e, account);
+  if (role === "seller" && e.state === "funded") return ["ship"];
+  if (role === "buyer" && e.state === "inspected") return ["accept", "dispute"];
+  if (role === "buyer" && e.state === "goods_in_transit") return ["dispute"];
+  return [];
+}
+
+/** Free receipts of the trade's product with enough units; the closest fit first (a larger one is split). */
+export function shippableReceipts(e: Pick<Escrow, "product" | "units">, receipts: Receipt[]): Receipt[] {
+  return receipts
+    .filter((r) => r.status === "free" && r.product === e.product && r.units >= e.units)
+    .sort((a, b) => a.units - b.units || a.id - b.id);
+}
+
+/** The server's rule for free text: 1–80 letters, digits, spaces or basic punctuation. */
+const REASON_RE = /^[\p{L}\p{N} .,:;()/'&+_-]{1,80}$/u;
+
+/** A plain-English problem with a dispute reason, or null when it is acceptable. */
+export function reasonProblem(reason: string): string | null {
+  const r = reason.trim();
+  if (!r) return "Describe the problem in a few words.";
+  if ([...r].length > 80) return "Keep the reason to 80 characters or fewer.";
+  if (!REASON_RE.test(r)) return "Use letters, digits, spaces and basic punctuation only.";
+  return null;
+}
+
+// ---- Trade history --------------------------------------------------------------------------------
+
+export interface FillTotals {
+  count: number;
+  boughtQty: number;
+  soldQty: number;
+  feesCents: number;
+}
+
+export function fillTotals(fills: Fill[]): FillTotals {
+  const t: FillTotals = { count: fills.length, boughtQty: 0, soldQty: 0, feesCents: 0 };
+  for (const f of fills) {
+    if (f.side === "buy") t.boughtQty += f.qty;
+    else t.soldQty += f.qty;
+    t.feesCents += f.feeCents;
+  }
+  return t;
+}
+
+/** Appends an older page, dropping ids already shown (a refresh can overlap a page boundary). */
+export function mergeFills(shown: Fill[], older: Fill[]): Fill[] {
+  const seen = new Set(shown.map((f) => f.id));
+  return [...shown, ...older.filter((f) => !seen.has(f.id))];
+}
+
+/** "2026-12-07 09:00:05 UTC". */
+export function fillTime(ms: number): string {
+  return `${new Date(ms).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
