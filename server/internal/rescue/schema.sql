@@ -93,3 +93,55 @@ CREATE TABLE IF NOT EXISTS rescue_shipments (
 );
 CREATE INDEX IF NOT EXISTS rescue_shipments_farmer ON rescue_shipments (farmer, seq);
 CREATE INDEX IF NOT EXISTS rescue_shipments_buyer ON rescue_shipments (buyer, seq);
+
+-- R5: inspection-gated simulated escrow on every rescue deal.
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS escrow jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS escrow_state text NOT NULL DEFAULT 'held';
+CREATE INDEX IF NOT EXISTS rescue_shipments_escrow ON rescue_shipments (escrow_state, seq);
+
+-- R1: farm-level traceability, carried from lot to shipment. R2: cooperative members.
+ALTER TABLE rescue_lots ADD COLUMN IF NOT EXISTS trace jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS trace jsonb NOT NULL DEFAULT 'null';
+CREATE TABLE IF NOT EXISTS rescue_coop_members (
+    coop       text    NOT NULL,
+    id         text    NOT NULL,
+    name       text    NOT NULL,
+    village    text    NOT NULL DEFAULT '',
+    active     boolean NOT NULL DEFAULT true,
+    created_ms bigint  NOT NULL,
+    PRIMARY KEY (coop, id)
+);
+
+-- R3: buyer tenders (reverse auction) and sellers' bids. R4: in-app alerts.
+CREATE TABLE IF NOT EXISTS rescue_tenders (
+    seq        bigserial PRIMARY KEY,
+    id         text   NOT NULL UNIQUE,
+    buyer      text   NOT NULL,
+    product    text   NOT NULL,
+    state      text   NOT NULL CHECK (state IN ('open', 'filled', 'closed')),
+    closes_ms  bigint NOT NULL,
+    data       jsonb  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_tenders_buyer ON rescue_tenders (buyer, seq);
+CREATE INDEX IF NOT EXISTS rescue_tenders_open ON rescue_tenders (closes_ms) WHERE state = 'open';
+CREATE TABLE IF NOT EXISTS rescue_tender_bids (
+    seq        bigserial PRIMARY KEY,
+    id         text   NOT NULL UNIQUE,
+    tender_id  text   NOT NULL REFERENCES rescue_tenders (id),
+    seller     text   NOT NULL,
+    lot_id     text   NOT NULL REFERENCES rescue_lots (id),
+    cents_t    bigint NOT NULL CHECK (cents_t > 0),
+    state      text   NOT NULL CHECK (state IN ('open', 'awarded', 'replaced', 'lost')),
+    data       jsonb  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_tender_bids_tender ON rescue_tender_bids (tender_id, seq);
+CREATE TABLE IF NOT EXISTS rescue_alerts (
+    id         bigserial PRIMARY KEY,
+    account    text    NOT NULL,
+    kind       text    NOT NULL,
+    ref        text    NOT NULL,
+    text       text    NOT NULL,
+    created_ms bigint  NOT NULL,
+    read       boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS rescue_alerts_account ON rescue_alerts (account, id);

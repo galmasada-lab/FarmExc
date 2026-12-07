@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
+import { gradeText } from "@/lib/rescue-market";
 import { SellFast } from "./SellFast";
 import { KIND_LABEL, formatKg, formatPerKg, getOptions, withdrawLot, type Lot, type Valuation } from "@/lib/rescue";
 
@@ -105,6 +106,7 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
                         {KIND_LABEL[o.kind]}
                         {o.quote.route !== "collect" && ` · ${o.quote.route.replaceAll("+", " → ")}${o.quote.reefer ? " (reefer)" : ""}`}
                         {o.corridor === "flagged" && " · check import rules"}
+                        {o.buyerGrade && ` · ${gradeText(o.buyerGrade)}`}
                       </span>
                     </td>
                     <td className="py-1.5 pr-3 text-right font-mono">{formatPerKg(o.priceCentsPerT)}</td>

@@ -9,6 +9,7 @@ import { KycReview } from "./KycReview";
 import { Liquidity } from "./Liquidity";
 import { MarketControls } from "./MarketControls";
 import { MarketMaker } from "./MarketMaker";
+import { RescueDisputes } from "./RescueDisputes";
 import { ContractWizard } from "./ContractWizard";
 import { Surveillance } from "./Surveillance";
 import { Waitlist } from "./Waitlist";
@@ -133,6 +134,7 @@ export function Admin() {
               <MarketControls token={op.token} />
               <MarketMaker token={op.token} />
               <Liquidity token={op.token} />
+              <RescueDisputes token={op.token} />
               <ContractWizard token={op.token} />
             </div>
           </div>

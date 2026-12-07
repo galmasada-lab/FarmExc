@@ -33,7 +33,22 @@ type Rescue interface {
 	CancelStanding(ctx context.Context, buyer, id string) (rescue.StandingView, error)
 	SellToStanding(ctx context.Context, owner, lotID string, in rescue.SellInput) (rescue.Deal, error)
 	Shipments(ctx context.Context, account string) ([]rescue.ShipmentView, error)
-	AdvanceShipment(ctx context.Context, actor, id, to, note string) (rescue.ShipmentView, error)
+	AdvanceShipment(ctx context.Context, operator, id, to, note string) (rescue.ShipmentView, error)
+	Inspect(ctx context.Context, buyer, id string, in rescue.InspectionInput) (rescue.ShipmentView, error)
+	Resolve(ctx context.Context, operator, id string, release bool, note string) (rescue.ShipmentView, error)
+	Disputes(ctx context.Context) ([]rescue.ShipmentView, error)
+	MyScore(ctx context.Context, account string) (rescue.Score, error)
+	Members(ctx context.Context, coop string) ([]rescue.Member, error)
+	PutMember(ctx context.Context, coop string, in rescue.MemberInput) (rescue.Member, error)
+	RemoveMember(ctx context.Context, coop, id string) (rescue.Member, error)
+	PostTender(ctx context.Context, buyer string, in rescue.TenderInput) (rescue.Tender, error)
+	MyTenders(ctx context.Context, buyer string) ([]rescue.Tender, error)
+	OpenTenders(ctx context.Context, seller string) ([]rescue.Tender, error)
+	PlaceBid(ctx context.Context, seller, tenderID string, in rescue.BidInput) (rescue.Bid, error)
+	Award(ctx context.Context, buyer, tenderID, bidID string) (rescue.Deal, error)
+	CloseTender(ctx context.Context, buyer, id string) (rescue.Tender, error)
+	Alerts(ctx context.Context, account string) ([]rescue.Alert, error)
+	ReadAlerts(ctx context.Context, account string, upTo int64) (int64, error)
 	MyDestinations(ctx context.Context, account string) ([]rescue.Destination, error)
 }
 
@@ -68,8 +83,22 @@ func (s *Server) rescueRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/rescue/standing-orders", s.authed(s.trader(s.rescuePlaceStanding)))
 	m.HandleFunc("POST /api/v1/rescue/standing-orders/{id}/cancel", s.authed(s.rescueCancelStanding))
 	m.HandleFunc("GET /api/v1/rescue/shipments", s.authed(s.rescueShipments))
+	m.HandleFunc("GET /api/v1/rescue/my-score", s.authed(s.rescueMyScore))
+	m.HandleFunc("GET /api/v1/rescue/tenders", s.authed(s.rescueOpenTenders))
+	m.HandleFunc("GET /api/v1/rescue/my-tenders", s.authed(s.rescueMyTenders))
+	m.HandleFunc("POST /api/v1/rescue/tenders", s.authed(s.trader(s.rescuePostTender)))
+	m.HandleFunc("POST /api/v1/rescue/tenders/{id}/bids", s.authed(s.trader(s.rescueBid)))
+	m.HandleFunc("POST /api/v1/rescue/tenders/{id}/bids/{bid}/award", s.authed(s.trader(s.rescueAward)))
+	m.HandleFunc("POST /api/v1/rescue/tenders/{id}/close", s.authed(s.rescueCloseTender))
+	m.HandleFunc("GET /api/v1/rescue/alerts", s.authed(s.rescueAlerts))
+	m.HandleFunc("POST /api/v1/rescue/alerts/read", s.authed(s.rescueReadAlerts))
+	m.HandleFunc("GET /api/v1/rescue/members", s.authed(s.coop(s.rescueMembers)))
+	m.HandleFunc("POST /api/v1/rescue/members", s.authed(s.coop(s.rescuePutMember)))
+	m.HandleFunc("POST /api/v1/rescue/members/{id}/remove", s.authed(s.coop(s.rescueRemoveMember)))
 	m.HandleFunc("POST /api/v1/rescue/shipments/{id}/inspect", s.authed(s.rescueInspect))
 	m.HandleFunc("POST /api/v1/admin/rescue/shipments/{id}/advance", s.admin(s.rescueAdvance))
+	m.HandleFunc("GET /api/v1/admin/rescue/disputes", s.admin(s.rescueDisputes))
+	m.HandleFunc("POST /api/v1/admin/rescue/shipments/{id}/resolve", s.admin(s.rescueResolve))
 }
 
 // trader limits a handler to participant accounts (operators and market makers do not trade
@@ -167,12 +196,122 @@ type shipmentNote struct {
 }
 
 func (s *Server) rescueInspect(w http.ResponseWriter, r *http.Request, c auth.Claims) {
-	var in shipmentNote
+	var in rescue.InspectionInput
 	if !decode(w, r, &in) {
 		return
 	}
 	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
-		return s.Rescue.AdvanceShipment(r.Context(), c.Sub, r.PathValue("id"), "inspected", in.Note)
+		return s.Rescue.Inspect(r.Context(), c.Sub, r.PathValue("id"), in)
+	})
+}
+
+// coop limits a handler to accounts whose participant profile says "cooperative" (R2).
+func (s *Server) coop(h func(http.ResponseWriter, *http.Request, auth.Claims)) func(http.ResponseWriter, *http.Request, auth.Claims) {
+	return func(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+		if s.Profiles == nil {
+			fail(w, http.StatusServiceUnavailable, "participant profiles not configured")
+			return
+		}
+		p, err := s.Profiles.Get(r.Context(), c.Sub)
+		if err != nil {
+			s.logger().Error("profile for co-op check", "account", c.Sub, "err", err)
+			fail(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		if p.AccountType != "cooperative" {
+			fail(w, http.StatusForbidden, "only cooperative accounts keep a member list; choose Cooperative in your participant profile")
+			return
+		}
+		h(w, r, c)
+	}
+}
+
+func (s *Server) rescueMembers(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Member, error) { return s.Rescue.Members(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescuePutMember(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.MemberInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusOK, func() (rescue.Member, error) { return s.Rescue.PutMember(r.Context(), c.Sub, in) })
+}
+
+func (s *Server) rescueRemoveMember(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Member, error) { return s.Rescue.RemoveMember(r.Context(), c.Sub, r.PathValue("id")) })
+}
+
+func (s *Server) rescueOpenTenders(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Tender, error) { return s.Rescue.OpenTenders(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueMyTenders(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Tender, error) { return s.Rescue.MyTenders(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescuePostTender(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.TenderInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Tender, error) { return s.Rescue.PostTender(r.Context(), c.Sub, in) })
+}
+
+func (s *Server) rescueBid(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.BidInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Bid, error) { return s.Rescue.PlaceBid(r.Context(), c.Sub, r.PathValue("id"), in) })
+}
+
+func (s *Server) rescueAward(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Deal, error) {
+		return s.Rescue.Award(r.Context(), c.Sub, r.PathValue("id"), r.PathValue("bid"))
+	})
+}
+
+func (s *Server) rescueCloseTender(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Tender, error) { return s.Rescue.CloseTender(r.Context(), c.Sub, r.PathValue("id")) })
+}
+
+func (s *Server) rescueAlerts(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Alert, error) { return s.Rescue.Alerts(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueReadAlerts(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in struct {
+		UpTo int64 `json:"upTo"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusOK, func() (map[string]int64, error) {
+		n, err := s.Rescue.ReadAlerts(r.Context(), c.Sub, in.UpTo)
+		return map[string]int64{"read": n}, err
+	})
+}
+
+func (s *Server) rescueMyScore(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Score, error) { return s.Rescue.MyScore(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueDisputes(w http.ResponseWriter, r *http.Request, _ auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.ShipmentView, error) { return s.Rescue.Disputes(r.Context()) })
+}
+
+func (s *Server) rescueResolve(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in struct {
+		Release bool   `json:"release"`
+		Note    string `json:"note"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	s.logger().Info("operator rescue dispute", "operator", c.Sub, "id", r.PathValue("id"), "release", in.Release)
+	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
+		return s.Rescue.Resolve(r.Context(), c.Sub, r.PathValue("id"), in.Release, in.Note)
 	})
 }
 
@@ -183,7 +322,7 @@ func (s *Server) rescueAdvance(w http.ResponseWriter, r *http.Request, c auth.Cl
 	}
 	s.logger().Info("operator rescue shipment", "operator", c.Sub, "id", r.PathValue("id"), "state", in.State)
 	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
-		return s.Rescue.AdvanceShipment(r.Context(), "", r.PathValue("id"), in.State, in.Note)
+		return s.Rescue.AdvanceShipment(r.Context(), c.Sub, r.PathValue("id"), in.State, in.Note)
 	})
 }
 

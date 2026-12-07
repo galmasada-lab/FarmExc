@@ -23,6 +23,7 @@ type Lot struct {
 	SellBy         time.Time `json:"sellBy,omitempty"`
 	FloorCentsPerT int64     `json:"floorCentsPerT"` // farmer's floor for commercial rungs; 0 = none
 	Photos         []string  `json:"photos,omitempty"`
+	Trace          Trace     `json:"trace"` // farm, plot and co-op member (R1, R2)
 }
 
 // Destination is a buyer, processor, humanitarian buyer, food bank or feed/compost outlet with
@@ -44,8 +45,10 @@ type Destination struct {
 	FeeBps int64 `json:"feeBps"`
 	// Account is the FarmExc participant account that acts for this buyer: it alone may accept
 	// offers made to this destination or place standing orders for it. Empty: not on FarmExc yet.
-	Account   string `json:"account,omitempty"`
-	Simulated bool   `json:"simulated"`
+	Account string `json:"account,omitempty"`
+	// BuyerGrade is the account's counterparty grade (R6), set when the market is priced; never stored.
+	BuyerGrade string `json:"buyerGrade,omitempty"`
+	Simulated  bool   `json:"simulated"`
 }
 
 // Env is everything the engine reads besides lots and destinations.

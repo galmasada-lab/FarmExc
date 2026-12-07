@@ -33,6 +33,8 @@ type Option struct {
 	Documents []string `json:"documents,omitempty"`
 	Flags     []string `json:"flags,omitempty"`
 	Fallback  bool     `json:"fallback,omitempty"`
+	// BuyerGrade is the buyer's counterparty grade (R6): A–D, or "new" with fewer than 3 deals.
+	BuyerGrade string `json:"buyerGrade,omitempty"`
 
 	DestPoint logistics.Point `json:"-"`
 }
@@ -156,7 +158,7 @@ func value(ctx context.Context, env Env, p Product, l Lot, d Destination, reefer
 			SpoilageCentsPerT: d.PriceCentsPerT * loss * q.Days / 10000,
 			RiskCentsPerT:     pct(d.PriceCentsPerT, d.RiskBps),
 			FeeCentsPerT:      pct(d.PriceCentsPerT, d.FeeBps),
-			Corridor:          rule.Status, Documents: rule.Documents, DestPoint: d.Location.Point}
+			Corridor:          rule.Status, Documents: rule.Documents, DestPoint: d.Location.Point, BuyerGrade: d.BuyerGrade}
 		o.NetCentsPerT = o.PriceCentsPerT - o.PrepCentsPerT - o.FreightCentsPerT - o.DutyCentsPerT - o.SpoilageCentsPerT - o.RiskCentsPerT - o.FeeCentsPerT
 		if rule.Status == logistics.Flagged && rule.Note != "" {
 			o.Flags = append(o.Flags, rule.Note)

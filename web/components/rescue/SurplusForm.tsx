@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import type { Session } from "@/lib/api";
 import { COUNTRIES } from "@/lib/countries";
 import { checkLot, getCatalog, submitLot, type CatalogEntry, type LotForm } from "@/lib/rescue";
+import type { Member } from "@/lib/rescue-market";
 
 const field = "w-full rounded-md border border-line bg-bg px-2 py-1.5 text-sm text-fg aria-[invalid=true]:border-down";
 
@@ -26,7 +27,7 @@ const EMPTY: LotForm = {
 type K = keyof LotForm;
 
 /** The farmer's one form: what, how much, where, how it is kept, and an optional floor price. */
-export function SurplusForm({ session, onSubmitted }: { session: Session; onSubmitted: () => void }) {
+export function SurplusForm({ session, onSubmitted, members }: { session: Session; onSubmitted: () => void; members?: Member[] | null }) {
   const base = useId();
   const id = (k: K) => `${base}-${k}`;
   const [f, setF] = useState<LotForm>(EMPTY);
@@ -42,7 +43,7 @@ export function SurplusForm({ session, onSubmitted }: { session: Session; onSubm
     return () => ac.abort();
   }, []);
 
-  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const aria = (k: K) => (problems[k] ? { "aria-invalid": true, "aria-describedby": `${id(k)}-err` } : {});
   const msg = (k: K) =>
     problems[k] ? (
@@ -55,7 +56,7 @@ export function SurplusForm({ session, onSubmitted }: { session: Session; onSubm
       <label htmlFor={id(k)} className="block text-sm font-medium">
         {label} {hint && <span className="font-normal text-muted">{hint}</span>}
       </label>
-      <input id={id(k)} value={f[k]} onChange={set(k)} className={`${field} mt-1`} {...props} {...aria(k)} />
+      <input id={id(k)} value={f[k] ?? ""} onChange={set(k)} className={`${field} mt-1`} {...props} {...aria(k)} />
       {msg(k)}
     </div>
   );
@@ -138,6 +139,43 @@ export function SurplusForm({ session, onSubmitted }: { session: Session; onSubm
       {input("harvestedOn", "Harvest date", { type: "date" })}
       {input("sellBy", "Must be sold by", { type: "date" }, "(optional, e.g. new crop)")}
       {input("floorPerKg", "Lowest price you accept, US$/kg", { inputMode: "decimal" }, "(optional)")}
+      {members && (
+        <div className="sm:col-span-2">
+          <label htmlFor={id("memberId")} className="block text-sm font-medium">
+            Member farmer
+          </label>
+          <select id={id("memberId")} value={f.memberId ?? ""} onChange={set("memberId")} className={`${field} mt-1`}>
+            <option value="">The cooperative itself</option>
+            {members
+              .filter((m) => m.active)
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.id}
+                  {m.village ? `, ${m.village}` : ""})
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
+      <details className="sm:col-span-2 rounded-md border border-line px-3 py-2" open={Boolean(problems.farmId || problems.plot)} data-testid="trace-fields">
+        <summary className="cursor-pointer text-sm font-medium">
+          Traceability <span className="font-normal text-muted">(optional: farm ID and field plot)</span>
+        </summary>
+        <p className="mt-1 text-xs text-muted">
+          Buyers see only that the lot is traceable. The farm ID and plot go to the buyer with the shipment, for their due diligence (for example EU
+          deforestation rules).
+        </p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {input("farmId", "Farm ID", { maxLength: 40, placeholder: "BD-BOG-0042" })}
+          <div>
+            <label htmlFor={id("plot")} className="block text-sm font-medium">
+              Field plot <span className="font-normal text-muted">(lat, lon; one point or 3+ corners)</span>
+            </label>
+            <textarea id={id("plot")} rows={2} value={f.plot ?? ""} onChange={set("plot")} className={`${field} mt-1`} placeholder="24.850, 89.370" {...aria("plot")} />
+            {msg("plot")}
+          </div>
+        </div>
+      </details>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button type="submit" className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-fg hover:brightness-95 disabled:opacity-60" disabled={busy}>
           {busy ? "Sending…" : "Find destinations"}

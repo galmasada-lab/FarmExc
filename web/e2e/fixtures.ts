@@ -209,6 +209,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     const who = bearer.replace(/^tok-/, "");
     if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (await liquidity.handle(route, url, method, exchange.operators.has(bearer), bearer)) return;
+    if (await rescue.handleAdmin(route, url, method, exchange.operators.has(bearer))) return;
     if (url.pathname.startsWith("/api/v1/admin/")) {
       if (await exchange.handleAdmin(route, exchange.operators.has(bearer) ? bearer : null, bearer)) return;
     }
