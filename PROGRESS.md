@@ -114,7 +114,7 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
 - [x] Persistence: PostgreSQL tables `rescue_lots`, `rescue_destinations`, append-only `rescue_events` (lot submitted/withdrawn, destination changes, plans), created by `rescue.Service.Init`; simulated demo destinations from the Bangladesh example loaded when empty
 - [ ] Persistence for offers, standing orders and shipments (with the offers API)
 - [x] Lot intake API: `POST/GET /api/v1/rescue/lots`, `GET …/lots/{id}/options` (owner or operator), `POST …/withdraw`; public `GET /api/v1/rescue/feed` (no owner or exact location), `/impact`, `/catalog`; operator `GET/PUT /api/v1/admin/rescue/destinations`, `POST /api/v1/admin/rescue/plan`
-- [ ] Lot intake screen (web form now; WhatsApp/voice intake is a later stage)
+- [x] Lot intake screen `/rescue/` (web form now; WhatsApp/voice intake is a later stage): "I have surplus" form checked like the server, the farmer's lots with clock, ranked destinations (price, costs, net, arrival) and withdraw
 - [x] Net-value ranking per lot × qualifying pathway × destination (integer money; freight entered or from a simple distance-based estimate until partner quotes exist)
 - [x] Optimiser v1 (dependency-free min-cost flow, checked against brute force) with consolidation and guaranteed fallback destinations
 - [x] Offers (engine; API/screens with the intake item): instant offer with timer, clock auction with farmer floor, split lots, standing rescue orders; all marked simulated
@@ -134,7 +134,8 @@ Design: `docs/research/surplus-rescue-engine.md` and ARCHITECTURE.md D11. Build 
     - [ ] Reefer telemetry ingest (temperature/humidity/O2/CO2 datalog push, Captain Peter-style) → shelf-life clock adjustment and arrival-quality flag
     - [ ] Finish DEPLOYMENT.md Part C: exact sign-up steps for each account (verified against the live sign-up pages) and `farmexc-set-keys` with tests
     - [x] Consolidated-load reverse auction (carriers bid per lane and date; simulated carriers in v0) and partner scoring (on-time, temperature breaches, claims)
-- [ ] Rescue feed for buyers, farmer "I have surplus" flow, impact counter; Playwright coverage like other screens
+- [x] Rescue feed for buyers (no farmer or exact location), farmer "I have surplus" flow, impact counter; Playwright coverage like other screens (layout, axe, 6 baselines + a flow test with its own baseline)
+- [ ] Add "No Harvest Wasted" to the main navigation and home page (deferred so as not to churn every screen baseline while Phase 3–4 screens are still changing)
 - [ ] Right after go-live, first in Phase 5: `BACKLOG.md` G3–G5 (verified badge, settlement prices and CSV, warehouse stock report); build G6 (liquidity dashboard) together with the automatic order-book opening rule below
 - [ ] Fold `BACKLOG.md` R1–R6 into the items above as they are built (plot traceability and co-op accounts → data model/intake; buyer tenders → offers; buyer alerts → rescue feed; inspection-gated escrow → shipment record; counterparty score → ranking)
 - [ ] Automatic order-book opening rule per product (participant/volume threshold), with tests
