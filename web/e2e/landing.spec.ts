@@ -106,6 +106,8 @@ test.describe("contract directory", () => {
     const cco = page.getByTestId("product-CCO");
     await cco.getByText(/Listed contracts/).click();
     await expect(cco.getByRole("rowheader", { name: /FX-CCO-Z26/ })).toContainText("halted");
+    // Every contract in the directory opens its trading screen.
+    await expect(cco.getByRole("link", { name: "FX-CCO-Z26" })).toHaveAttribute("href", "/trade/?s=FX-CCO-Z26");
     await expect(page.getByTestId("product-DTE").getByText("Listed contracts (spot)")).toBeVisible();
     expect(await layoutProblems(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);

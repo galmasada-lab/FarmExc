@@ -173,6 +173,83 @@ test("trading screen: place, amend, cancel, fill, position and margin on the rea
   expect(await axeViolations(page)).toEqual([]);
 });
 
+test("the whole journey in one browser: open an account, find a contract, place, amend, cancel, fill, then see position and margin", async ({ page, request }) => {
+  // Everything the user does here goes through the screens; only the counterparty's offer comes from another account's API session.
+  const me = `e2e-j-${run}`;
+  const all = (await (await request.get("/api/v1/instruments")).json()).data as { symbol: string; product: string; month?: string; lastTradingDay?: string }[];
+  const today = new Date().toISOString().slice(0, 10);
+  const sym = all.filter((i) => i.product === "CRN" && i.month && i.lastTradingDay! >= today).sort((a, b) => a.month!.localeCompare(b.month!))[0]!.symbol;
+  const crn = (await (await request.get("/api/v1/instruments")).json()).data.find((i: { symbol: string }) => i.symbol === sym) as { settlementCents: number; tickCents: number };
+  const px = crn.settlementCents;
+  const fmt = (c: number) => (c / 100).toFixed(2);
+
+  // 1. Onboard.
+  await open(page, "/", 1280);
+  await page.getByRole("main").getByRole("link", { name: "Open a paper account" }).first().click();
+  await expect(page).toHaveURL(/\/start\/$/);
+  await page.getByLabel("Account name").fill(me);
+  await page.getByLabel("Password").fill(PW);
+  await page.getByLabel(/I understand/).check();
+  await page.getByRole("button", { name: "Open paper account" }).click();
+  await expect(page.getByTestId("welcome")).toContainText("$1,000,000.00");
+
+  // 2. View the market: directory → the corn card → the contract's trading screen.
+  await page.getByRole("link", { name: "Browse contracts" }).click();
+  await expect(page).toHaveURL(/\/markets\/$/);
+  const card = page.getByTestId("product-CRN");
+  await card.locator("summary").first().click();
+  await card.getByRole("link", { name: sym }).click();
+  await expect(page).toHaveURL(new RegExp(`/trade/\\?s=${sym}$`));
+  await expect(page.getByTestId("stream-status")).toHaveText("Live");
+  await expect(page.getByTestId("quote")).toContainText(sym);
+  const t = page.getByTestId("ticket");
+  const price = t.getByRole("textbox", { name: /Limit price/ });
+  const qty = t.getByRole("textbox", { name: /Quantity/ });
+
+  // 3. Place a resting bid, amend it, cancel it.
+  const bid = px - 4 * crn.tickCents;
+  await price.fill(fmt(bid));
+  await qty.fill("1");
+  await t.getByRole("button", { name: `Buy 1 ${sym} @ ${fmt(bid)}` }).click();
+  await expect(page.getByTestId("ticket-result")).toHaveText(/Order \d+ is working\./);
+  const row = page.getByTestId("open-order");
+  await expect(row).toContainText(`Buy 1 ${sym} @ ${fmt(bid)}`);
+  await row.getByRole("button", { name: /Amend order/ }).click();
+  await row.getByLabel("New price").fill(fmt(bid - crn.tickCents));
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText(`Buy 1 ${sym} @ ${fmt(bid - crn.tickCents)}`);
+  await row.getByRole("button", { name: /Cancel order/ }).click();
+  await expect(page.getByTestId("no-orders")).toBeVisible();
+
+  // 4. Another account offers 2; take them from the ladder: fill, tape, position, margin.
+  const other = await session(request, `e2e-k-${run}`);
+  const ask = px + crn.tickCents;
+  const offer = await request.post("/api/v1/orders", {
+    headers: { Authorization: `Bearer ${other}` },
+    data: { symbol: sym, side: "sell", type: "limit", tif: "gtc", priceCents: ask, qty: 2 },
+  });
+  expect(offer.status()).toBe(200);
+  await page.getByTestId("ladder").getByRole("button", { name: new RegExp(`^${fmt(ask).replace(".", "\\.")}: 2 contracts offered`) }).click();
+  await qty.fill("2");
+  await t.getByRole("button", { name: `Buy 2 ${sym} @ ${fmt(ask)}` }).click();
+  await expect(page.getByTestId("ticket-result")).toHaveText(`Filled 2 at ${fmt(ask)}.`);
+  await expect(page.getByTestId("ticket-position")).toHaveText("Position: +2");
+  await expect(page.getByTestId("tape-row").first()).toContainText(fmt(ask));
+  await expect(page.getByTestId("account-strip")).toContainText(/Initial margin\$[1-9]/);
+
+  // 5. The portfolio, reached from the navigation, shows the same position, margin and trade.
+  await page.getByRole("navigation").getByRole("link", { name: "Portfolio" }).first().click();
+  await expect(page).toHaveURL(/\/portfolio\/$/);
+  await expect(page.getByTestId("position-row").filter({ hasText: sym })).toContainText("Long 2");
+  await expect(page.getByTestId("health-level")).toHaveText("Healthy");
+  await expect(page.getByTestId("health-used")).toHaveText(/^0\.[1-9]\d*%$/); // a small but non-zero share of $1M
+  const fill = page.getByTestId("fill-row").filter({ hasText: sym });
+  await expect(fill).toContainText(`Buy 2 ${sym}`);
+  await expect(fill).toContainText("Took liquidity");
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test("trading screen chart draws the real exchange's bars", async ({ page }) => {
   await open(page, "/trade/?s=FX-WHT-SPOT", 768);
   await expect(page.getByTestId("stream-status")).toHaveText("Live");
