@@ -50,6 +50,8 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
+	"github.com/galmasada-lab/farmexc/server/internal/logistics"
+	"github.com/galmasada-lab/farmexc/server/internal/logistics/connect"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/marketmaker"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
@@ -288,6 +290,14 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		l.Close()
 		return nil, nil, fmt.Errorf("rescue: %w", err)
 	}
+	// Logistics partner connectors: off unless FARMEXC_PARTNERS=live and keys are set (DEPLOYMENT.md
+	// Part C). They only read prices and events; bookings stay simulated (D1).
+	if lanes := connect.Build(connect.FromEnv(os.Getenv), nil, now).Lanes(); len(lanes) > 0 {
+		if t, ok := rescueSvc.Rates.(*logistics.Tables); ok {
+			t.Live = lanes
+			log.Info("live logistics partner rates on", "sources", len(lanes))
+		}
+	}
 	if owners, err := profiles.Owners(ctx); err != nil {
 		alerts.Close()
 		l.Close()
@@ -449,6 +459,16 @@ func main() {
 		if err := adminToken(os.Args[2:], os.Getenv, time.Now, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "farmexcd admin-token:", err)
 			os.Exit(2)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "partners-check" {
+		// One read call per logistics partner connector that is on (farmexc-set-keys runs it).
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ok := connect.PrintChecks(os.Stdout, connect.Build(connect.FromEnv(os.Getenv), nil, time.Now).Check(ctx, time.Now()))
+		cancel()
+		if !ok {
+			os.Exit(1)
 		}
 		return
 	}

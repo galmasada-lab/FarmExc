@@ -114,13 +114,30 @@ The script downloads the code (public repository, nothing to add on GitHub), bui
 - **Security updates:** installed automatically (unattended-upgrades).
 - **Costs:** €0 on the existing server (A-1); about €6 a month for a separate CX23/CAX11 with IPv4 (A-2), billed from creation. Do not add Hetzner load balancers, volumes, backups or other paid extras; Docker, Caddy and Let's Encrypt certificates are free.
 
-## Part C — Logistics partner accounts (after go-live, about 20 minutes; Claude reminds Gal, Gal never has to remind Claude)
-Free accounts in FarmExc's name so the logistics connectors (PROGRESS.md Phase 5) can use real schedules, rates, tracking and reefer temperatures. All connectors stay off until their key is added.
-- **C1. Maersk customer account** (free; gives the customer code the Maersk APIs need) — steps to be written by the build when the Maersk connector is done.
-- **C2. Terminal49 developer key** (free tier, ~100 containers) — steps to be written by the build.
-- **C3. WebCargo (Freightos) account** for air rates/booking — steps to be written by the build.
-- **C4. Add the keys:** `sudo farmexc-set-keys` asks for each key, stores it in `/etc/farmexc/env`, switches that connector on and runs a live check — to be built with the connectors.
-- Booking freight for other people for a fee is freight forwarding and needs a licence in some countries; until a licensed forwarder partner is chosen, live booking stays off and only schedules, rates, tracking and temperatures are live.
+## Part C — Logistics partner accounts (after go-live, about 15 minutes; Claude reminds Gal, Gal never has to remind Claude)
+Free accounts in FarmExc's name, so the logistics connectors (`server/internal/logistics/connect`) can read real tracking, and later real spot prices. Every connector stays **off** until its key is added, and connectors only *read*: nothing is booked with a carrier while FarmExc runs in simulation. Checked against the providers' own pages on 7 Dec 2026.
+
+**C1. Maersk developer account: container tracking (free, 10 min)**
+1. Open https://developer.maersk.com → **Register**, and create the account with the FarmExc company email (as on maersk.com/support/faqs/how-to-start-with-api: register, create your app, get your consumer keys).
+2. Signed in, go to **My Apps → Create App** (name `farmexc`). Under the API products, pick **Track & Trace** only.
+3. Open the app and copy its **Consumer Key**.
+4. If the portal shows a price or a paid plan for the product, **stop** and tell Claude. Part C must cost nothing.
+
+**C2. Maersk spot prices (only when Maersk agrees, no cost)**
+Maersk's spot-offer API is not self-service. Maersk onboards each customer, issues a test key and then a production key. Ask through the Maersk account contact, or spotapisupport@maersk.com, for **Product Offers API access for FarmExc**. Do nothing else until they answer. When they send a Consumer Key (and maybe a secret), add it with C4. Until then FarmExc uses its own freight tables, marked as estimates.
+
+**C3. Terminal49 container tracking: skip for now (paid)**
+Terminal49's free plan cannot read containers through the API: a paid plan or a 7-day trial is needed. Maersk tracking (C1) covers FarmExc's own simulated shipments. Turn Terminal49 on only if Gal later decides to pay for it. Then: app.terminal49.com → **Developers → API Keys → Create**, copy the key once, and add it with C4.
+
+**Air rates.** No account now. Air quotes come from a simulated table until an air partner is chosen.
+
+**C4. Add the keys (2 min, copy-paste):**
+```bash
+ssh -t root@SERVER_IP farmexc-set-keys
+```
+The script asks for each key. Press **Enter** to skip one you don't have, or type `-` to remove a stored key. Keys are typed hidden and saved only in `/etc/farmexc/env`, never in GitHub. The script switches on the connectors that have keys, restarts the engine (about 10 seconds; the website stays up) and makes **one live read call per partner**. You'll see a line like `OK  DCSA track & trace  key accepted`, or `FAILED` with the partner's answer. `sudo farmexc-set-keys --off` switches every connector off again and keeps the keys.
+
+Booking freight for other people for a fee is freight forwarding, and some countries license it. Until a licensed forwarder partner is chosen, live booking stays off. Only tracking, schedules and (after C2) spot prices are live.
 
 ---
 

@@ -125,6 +125,7 @@ type Lane struct {
 	TransitDays int64
 	Reefer      bool // reefer equipment (else dry/ventilated)
 	Source      string
+	Live        bool // a partner's live quote (connectors), not a rate-table estimate
 }
 
 // Node is a port, airport or rail-head with its location and handling charges per load.
@@ -142,10 +143,60 @@ type Tables struct {
 	Lanes     []Lane
 	Nodes     map[string]Node
 	Corridors *Corridors // land borders; nil means domestic trucking only
+	// Live partner lanes (logistics/connect). Asked for each port pair the tables know plus the
+	// request's own ports; a failing partner is skipped and the tables still answer.
+	Live []LaneSource
+}
+
+// LaneSource is a partner that quotes the main-haul leg between two nodes (ports or airports).
+type LaneSource interface {
+	Lanes(ctx context.Context, mode Mode, from, to string, reefer bool) ([]Lane, error)
+}
+
+// lanes returns the table lanes plus any live partner lanes for the request.
+func (t *Tables) lanes(ctx context.Context, r Request) []Lane {
+	if len(t.Live) == 0 {
+		return t.Lanes
+	}
+	type pair struct {
+		m        Mode
+		from, to string
+	}
+	var pairs []pair
+	seen := map[pair]bool{}
+	addPair := func(p pair) {
+		if p.from != "" && p.to != "" && !seen[p] {
+			seen[p] = true
+			pairs = append(pairs, p)
+		}
+	}
+	for _, ln := range t.Lanes {
+		if ln.Mode == Ocean || ln.Mode == Air {
+			addPair(pair{ln.Mode, ln.From, ln.To})
+		}
+	}
+	addPair(pair{Ocean, r.From.Port, r.To.Port})
+	addPair(pair{Air, r.From.Airport, r.To.Airport})
+	out := append([]Lane(nil), t.Lanes...)
+	for _, p := range pairs {
+		for _, src := range t.Live {
+			ls, err := src.Lanes(ctx, p.m, p.from, p.to, r.Reefer)
+			if err != nil {
+				continue
+			}
+			for _, ln := range ls {
+				if ln.LoadKg > 0 && ln.CentsLow <= ln.CentsHigh {
+					ln.Live = true
+					out = append(out, ln)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // Quotes implements RateSource.
-func (t *Tables) Quotes(_ context.Context, r Request) ([]Quote, error) {
+func (t *Tables) Quotes(ctx context.Context, r Request) ([]Quote, error) {
 	if r.Kg <= 0 {
 		return nil, errors.New("logistics: quantity must be positive")
 	}
@@ -156,7 +207,7 @@ func (t *Tables) Quotes(_ context.Context, r Request) ([]Quote, error) {
 			CentsPerLoad: leg.CentsPerLoad, CentsLow: leg.CentsPerLoad, CentsHigh: leg.CentsPerLoad,
 			Days: leg.Days, Reefer: r.Reefer, Estimate: true, Source: t.Road.Source})
 	}
-	for _, ln := range t.Lanes {
+	for _, ln := range t.lanes(ctx, r) {
 		if r.Reefer && !ln.Reefer {
 			continue
 		}
@@ -172,7 +223,7 @@ func (t *Tables) Quotes(_ context.Context, r Request) ([]Quote, error) {
 		fixed := pre.CentsPerLoad + post.CentsPerLoad + from.OriginCents + to.DestCents
 		q := Quote{Route: "truck+" + string(ln.Mode) + "+truck", Mode: ln.Mode, Legs: []Leg{pre, main, post},
 			LoadKg: ln.LoadKg, CentsPerLoad: fixed + mid, CentsLow: fixed + ln.CentsLow, CentsHigh: fixed + ln.CentsHigh,
-			Days: pre.Days + ln.TransitDays + post.Days + 2, Reefer: ln.Reefer, Estimate: true,
+			Days: pre.Days + ln.TransitDays + post.Days + 2, Reefer: ln.Reefer, Estimate: !ln.Live,
 			Source: strings.TrimSpace(ln.Source + "; " + t.Road.Source)}
 		out = append(out, q)
 	}

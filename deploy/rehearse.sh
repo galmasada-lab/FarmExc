@@ -115,6 +115,8 @@ expect "WebSocket upgrade through Caddy" "$(curl "${ws[@]}" -H "Origin: $B" "$B/
 expect "WebSocket from another site refused" "$(curl "${ws[@]}" -H 'Origin: https://evil.example' "$B/api/v1/stream" || true)" 403
 tok="$(dc exec -T farmexcd farmexcd admin-token rehearsal | head -1)"
 [[ $tok == ey* ]] && pass "farmexc-admin-token works in the container" || fail "admin token"
+pc="$(dc exec -T farmexcd farmexcd partners-check || true)"
+[[ $pc == *"No partner connector is on"* ]] && pass "logistics partner connectors are off by default" || fail "partners-check: $pc"
 fills() { curl -sk "${R[@]}" "$B/api/v1/fills" -H "Authorization: Bearer $t1" | jq '.data.fills // .data | length'; }
 myfills="$(fills)"
 [[ $myfills -ge 1 ]] && pass "the trade is in the buyer's own history ($myfills fill)" || fail "buyer has no fills"
