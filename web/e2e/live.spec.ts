@@ -287,6 +287,11 @@ test("portfolio: position, margin, open order and spot delivery from the real ex
     data: { symbol: sym, side: "buy", type: "limit", tif: "gtc", priceCents: px - 10 * crn.tickCents, qty: 1 },
   });
   expect(rest.status()).toBe(200);
+  // The ledger posts fills (and opens the escrow) just after the order reply, so wait for it
+  // before opening the page; otherwise the page loads first and only sees it on its 15 s refresh.
+  await expect
+    .poll(async () => ((await (await request.get("/api/v1/escrows", { headers: { Authorization: `Bearer ${token}` } })).json()).data ?? []).length)
+    .toBe(1);
 
   await page.addInitScript((v) => localStorage.setItem("farmexc-session", v), JSON.stringify(s));
   await open(page, "/portfolio/", 1280);
