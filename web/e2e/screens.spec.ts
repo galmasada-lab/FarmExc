@@ -12,6 +12,8 @@ for (const p of PAGES) {
         await setTheme(page, theme);
         await mockApi(page);
         await open(page, p.path, width);
+        // The order-book badges (D11) arrive with their own request: wait so the baseline is stable.
+        if (p.name === "markets") await expect(page.getByTestId("book-state").first()).toBeVisible();
         await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
         await expectBannerOnScreen(page);
         expect(await layoutProblems(page)).toEqual([]);

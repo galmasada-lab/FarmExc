@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Instrument } from "@/lib/api";
 import { formatCents, formatPrice } from "@/lib/money";
+import { getMarketsStatus, RULE, type BookState } from "@/lib/liquidity";
 import { contractsOf, filterProducts, live, monthLabel, quoteOf, todayUTC } from "@/lib/market";
 import { GROUPS, PRODUCTS, type Group, type Product } from "@/lib/products";
 import { Change } from "./Change";
@@ -100,16 +101,32 @@ function ContractsTable({ product, list }: { product: Product; list: Instrument[
   );
 }
 
+/** D11: a product's order book is shown as a live market only once enough real traders use it. */
+function BookBadge({ state }: { state?: BookState }) {
+  if (!state) return null;
+  return state === "live" ? (
+    <p className="mt-1 text-xs font-medium text-up" data-testid="book-state">
+      Live market
+    </p>
+  ) : (
+    <p className="mt-1 text-xs text-muted" data-testid="book-state">
+      Order book building · opens with {RULE.openParticipants} active traders
+    </p>
+  );
+}
+
 function ProductCard({
   p,
   list,
   open,
   onToggle,
+  book,
 }: {
   p: Product;
   list: Instrument[];
   open: boolean;
   onToggle: (o: boolean) => void;
+  book?: BookState;
 }) {
   const mine = contractsOf(list, p.code);
   const futures = mine.filter((i) => i.month).length;
@@ -136,6 +153,7 @@ function ProductCard({
               <span className="font-medium">{p.name}</span>
             </h2>
             <p className="text-xs text-muted">{GROUPS.find((g) => g.id === p.group)?.title}</p>
+            <BookBadge state={book} />
           </div>
           {front && (
             <div className="sm:text-right" data-testid={`front-${p.code}`}>
@@ -187,6 +205,16 @@ export function ContractDirectory() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const list = useMemo(() => live(m.list, todayUTC()), [m.list]);
   const shown = filterProducts(group, query);
+  const [books, setBooks] = useState<Record<string, BookState>>({});
+
+  // Order-book state per product (D11). Without an answer no badge is shown.
+  useEffect(() => {
+    const ac = new AbortController();
+    getMarketsStatus(ac.signal)
+      .then((st) => setBooks(Object.fromEntries(st.map((b) => [b.product, b.state]))))
+      .catch(() => {});
+    return () => ac.abort();
+  }, []);
 
   // /markets/#WHT (from the heatmap) opens that product and scrolls to it.
   useEffect(() => {
@@ -253,6 +281,7 @@ export function ContractDirectory() {
               p={p}
               list={list}
               open={!!open[p.code]}
+              book={books[p.code]}
               onToggle={(o) => setOpen((s) => (s[p.code] === o ? s : { ...s, [p.code]: o }))}
             />
           ))}
