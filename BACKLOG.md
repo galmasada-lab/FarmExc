@@ -8,7 +8,7 @@ How to use this file:
 - Every item respects the decisions on record: simulation mode (D1), integers (D3), zero-cost hosting (D7), revenue-ready not revenue-built (D10), No Harvest Wasted is core and books open on liquidity (D11).
 
 Priority tags:
-- **GO-LIVE** — small, needed before farmexc.com opens (Phases 3–4). Each fits in about ½ session.
+- **GO-LIVE** — small items. G1–G2 are built before farmexc.com opens (about 1 session, Phase 4). G3–G5 are built right after go-live as the first Phase 5 work, and G6 together with the Phase 5 order-book opening rule, so the go-live date does not move by more than about a day (owner left the call to Claude, 7 Dec).
 - **PHASE 5** — fold into the matching Phase 5 item; needed for BUILD_COMPLETE.
 - **LATER** — after BUILD_COMPLETE and the owner's go-ahead (same rule as PROGRESS.md "Post-launch").
 
