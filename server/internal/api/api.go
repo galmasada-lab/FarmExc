@@ -49,6 +49,8 @@ type Server struct {
 	Profiles Profiles
 	// Alerts, if set, serves surveillance alerts to the operator.
 	Alerts Alerts
+	// Rescue, if set, serves the No Harvest Wasted sector (lot intake, feed, impact, plans).
+	Rescue Rescue
 	// Log receives operator actions (nil = slog.Default()).
 	Log *slog.Logger
 	// Credentials, if set, makes POST /api/v1/session require a password (production always sets
@@ -146,6 +148,7 @@ func (s *Server) Handler() http.Handler {
 	s.complianceRoutes(m)
 	s.marketMakerRoutes(m)
 	s.contractRoutes(m)
+	s.rescueRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
