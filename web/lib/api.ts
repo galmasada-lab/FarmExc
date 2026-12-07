@@ -142,8 +142,14 @@ export function getInstruments(signal?: AbortSignal, fetchImpl?: Fetch): Promise
   return call<Instrument[] | null>("/api/v1/instruments", { signal }, fetchImpl).then((d) => d ?? []);
 }
 
-export function openSession(account: string, fetchImpl?: Fetch): Promise<Session> {
-  return call<Session>("/api/v1/session", { method: "POST", body: JSON.stringify({ account }) }, fetchImpl);
+/**
+ * POST /api/v1/session. `create` registers a new account with this password (Argon2id on the
+ * server); otherwise the password is checked. Wrong passwords answer 401, a taken name 409, too
+ * many attempts 429.
+ */
+export function openSession(account: string, password: string, create: boolean, fetchImpl?: Fetch): Promise<Session> {
+  const body = create ? { account, password, create: true } : { account, password };
+  return call<Session>("/api/v1/session", { method: "POST", body: JSON.stringify(body) }, fetchImpl);
 }
 
 export function getAccount(token: string, signal?: AbortSignal, fetchImpl?: Fetch): Promise<Account> {

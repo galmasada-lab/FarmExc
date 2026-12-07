@@ -325,3 +325,12 @@ END $$;
 DROP TRIGGER IF EXISTS journal_entries_balanced ON journal_entries;
 CREATE CONSTRAINT TRIGGER journal_entries_balanced AFTER INSERT ON journal_entries
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION farmexc_entry_balanced();
+
+-- Login credentials (ARCHITECTURE.md §9): one Argon2id password hash per account, in PHC string
+-- form. Never the password itself. Written once at account creation; a password change replaces
+-- the row (not built yet).
+CREATE TABLE IF NOT EXISTS account_credentials (
+    account    text   PRIMARY KEY CHECK (account ~ '^[a-z0-9][a-z0-9_-]{2,31}$'),
+    hash       text   NOT NULL CHECK (hash LIKE '$argon2id$%'),
+    created_ms bigint NOT NULL
+);

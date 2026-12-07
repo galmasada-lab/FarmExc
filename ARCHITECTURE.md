@@ -235,6 +235,15 @@ Implementation (`server/internal/surveillance`, `server/internal/kyc`, `server/i
 
 TLS everywhere (Caddy), Argon2id passwords + TOTP, short-lived JWT with WebSocket auth on connect, per-account and per-IP rate limits, parameterised SQL only, CSP + CSRF tokens, hash-chained audit log of every command (journal entries chained by SHA-256).
 
+As built (7 Dec 2026, Phase 4):
+- **Passwords:** `server/internal/credentials`. Argon2id (RFC 9106, OWASP minimum m=19 MiB, t=2, p=1) PHC strings in `account_credentials` (a table check refuses anything else); at most 4 hashes at once (memory bound); unknown names take the same time as wrong passwords and get the same answer; 10 wrong passwords in 15 minutes lock that account's sign-in for the rest of the window. Policy: 10+ characters, at most 256 bytes, must not contain the account name (the web form applies the same rule; a shared test table keeps them equal). `POST /api/v1/session` takes `{account, password, create}`: create → 409 if taken; sign-in → 401 if wrong, 429 when locked.
+- **Operators:** no operator passwords exist. An operator token is minted only by `farmexc-admin-token` on the server, i.e. by someone with root SSH access, which is stronger than password + TOTP; TOTP is therefore not built. Revisit if operator accounts that sign in over the web are ever added.
+- **Rate limits:** `server/internal/ratelimit` token buckets. Per client address: 50 requests/s (bursts of 200) on the whole API, 10 sign-ins a minute; per account: 20 order actions/s (bursts of 60). 429 with `Retry-After`. The client address is taken from Caddy's `X-Real-IP` only when the connection comes from a private or loopback address. `/healthz` is never limited. `FARMEXC_RATE_LIMITS=off` exists for load tests only.
+- **CSRF and CORS:** the API authenticates only with a bearer token the page keeps in storage, never cookies, sends no CORS headers and accepts only `application/json` bodies, so another site cannot make a signed-in browser act; tested (cookie-only request → 401, no preflight allowance, form post → 415). CSRF tokens are therefore not needed.
+- **CSP and headers:** set by Caddy (`deploy/caddy-common.caddy`): `default-src 'self'`, no third-party origins, `frame-ancestors 'none'`, HSTS, nosniff, referrer and permissions policies. Inline scripts are allowed because the Next.js static export inlines its boot data; there is no user-generated HTML anywhere. Every Playwright screen test runs under this exact policy and fails on any violation.
+- **WebSocket:** same-origin check on upgrade (cross-site 403, tested through Caddy); the private order stream needs the session token.
+- **SQL:** parameterised queries only. **Audit:** every engine command in the SHA-256 hash-chained journal; operator actions also in the server log and append-only event tables (`kyc_events`, `escrow_events`).
+
 ## 10. Deployment
 
 Step-by-step go-live, DNS records and scripts: `DEPLOYMENT.md` and `deploy/bootstrap.sh`.

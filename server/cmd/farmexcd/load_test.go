@@ -55,7 +55,7 @@ func TestEndToEndThroughput(t *testing.T) {
 	}
 	cmd := exec.Command(bin)
 	cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr,
-		"FARMEXC_DATA="+filepath.Join(tmp, "journal"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_SESSION_CLOSE=21:00")
+		"FARMEXC_DATA="+filepath.Join(tmp, "journal"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_SESSION_CLOSE=21:00", "FARMEXC_RATE_LIMITS=off")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestEndToEndThroughput(t *testing.T) {
 	ticks := map[string]int64{"FX-WHT-H27": 25, "FX-CRN-H27": 25, "FX-SOY-H27": 25, "FX-RCE-H27": 50}
 	toks := make([]string, clients)
 	for i := range toks {
-		st, b := do("POST", "/api/v1/session", "", map[string]string{"account": fmt.Sprintf("load-%02d", i)})
+		st, b := do("POST", "/api/v1/session", "", map[string]any{"account": fmt.Sprintf("load-%02d", i), "password": "load-test-password", "create": true})
 		if st != 200 {
 			t.Fatalf("session: %d %s", st, b)
 		}

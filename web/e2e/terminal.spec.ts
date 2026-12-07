@@ -192,6 +192,7 @@ test("onboarding leads straight to the trading screen, signed in", async ({ page
   await mockApi(page);
   await open(page, "/start/", 375);
   await page.getByLabel("Account name").fill("new-farm");
+  await page.getByLabel("Password").fill("planting season 26");
   await page.getByLabel(/I understand/).check();
   await page.getByRole("button", { name: "Open paper account" }).click();
   await page.getByRole("link", { name: "Start trading" }).click();

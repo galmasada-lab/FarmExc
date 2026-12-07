@@ -28,11 +28,14 @@ psql "$admin_url" -qc "CREATE DATABASE ${db}"
 (cd "$here/../server" && go build -o "$work/farmexcd" ./cmd/farmexcd)
 
 secret="e2e-secret-e2e-secret-e2e-secret-e2e"
+# Rate limits are off here because every test request comes from 127.0.0.1; deploy/rehearse.sh
+# checks them on the production stack.
 FARMEXC_MODE=simulation \
 FARMEXC_LISTEN="127.0.0.1:${port}" \
 FARMEXC_DATA="$work/journal" \
 FARMEXC_JWT_SECRET="$secret" \
 FARMEXC_DATABASE_URL="$db_url" \
+FARMEXC_RATE_LIMITS=off \
   "$work/farmexcd" >"$work/farmexcd.log" 2>&1 &
 pid=$!
 

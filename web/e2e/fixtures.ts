@@ -123,6 +123,8 @@ const json = (route: Route, status: number, body: unknown) =>
 export interface MockOptions {
   instruments?: Instrument[] | "down" | "not-simulation";
   sessionStatus?: number;
+  /** Accounts that already have a password (account → password), for sign-in tests. */
+  passwords?: Record<string, string>;
   /** Start signed in as this paper account (session in localStorage, known to the mock). */
   signedIn?: string;
 }
@@ -152,6 +154,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
       } catch {}
     }, JSON.stringify(sessionFor(opts.signedIn)));
   }
+  const passwords = new Map<string, string>(Object.entries(opts.passwords ?? {}));
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -163,9 +166,23 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     if (url.pathname === "/api/v1/session" && method === "POST") {
       if (opts.sessionStatus && opts.sessionStatus >= 500)
         return route.fulfill({ status: opts.sessionStatus, body: "down" });
-      const { account } = JSON.parse(route.request().postData() ?? "{}") as {
+      const { account, password, create } = JSON.parse(route.request().postData() ?? "{}") as {
         account: string;
+        password?: string;
+        create?: boolean;
       };
+      // Like the server: a password is required; create registers it, sign-in checks it.
+      if (!password) return json(route, 400, { mode: "simulation", error: "password is required" });
+      if (create) {
+        if (passwords.has(account))
+          return json(route, 409, {
+            mode: "simulation",
+            error: "this account name is taken; sign in instead, or choose another name",
+          });
+        passwords.set(account, password);
+      } else if (passwords.get(account) !== password) {
+        return json(route, 401, { mode: "simulation", error: "wrong account name or password" });
+      }
       accounts.add(account);
       return json(route, 200, {
         mode: "simulation",

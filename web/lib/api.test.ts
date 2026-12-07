@@ -45,6 +45,8 @@ describe("call", () => {
   it("passes the server's error message and status", async () => {
     const err = await openSession(
       "x",
+      "pw-1234567890",
+      true,
       reply(400, {
         mode: "simulation",
         error: "account must be 3-32 characters",
@@ -72,14 +74,16 @@ describe("call", () => {
     const f = vi.fn(
       async () => new Response(JSON.stringify({ mode: "simulation", data: {} })),
     ) as unknown as typeof fetch;
-    await openSession("green-farm", f);
+    await openSession("green-farm", "spring-wheat-26", true, f);
+    await openSession("green-farm", "spring-wheat-26", false, f);
     await getAccount("tok123", undefined, f);
     const calls = (f as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
     expect(calls[0]![0]).toBe("/api/v1/session");
     expect(calls[0]![1].method).toBe("POST");
-    expect(calls[0]![1].body).toBe('{"account":"green-farm"}');
+    expect(calls[0]![1].body).toBe('{"account":"green-farm","password":"spring-wheat-26","create":true}');
+    expect(calls[1]![1].body).toBe('{"account":"green-farm","password":"spring-wheat-26"}');
     expect((calls[0]![1].headers as Record<string, string>)["Content-Type"]).toBe("application/json");
-    expect(calls[1]![0]).toBe("/api/v1/account");
-    expect((calls[1]![1].headers as Record<string, string>)["Authorization"]).toBe("Bearer tok123");
+    expect(calls[2]![0]).toBe("/api/v1/account");
+    expect((calls[2]![1].headers as Record<string, string>)["Authorization"]).toBe("Bearer tok123");
   });
 });

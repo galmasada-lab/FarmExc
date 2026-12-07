@@ -14,6 +14,8 @@
 //	FARMEXC_DATABASE_URL PostgreSQL DSN of the ledger; if unset it is built from POSTGRES_HOST
 //	                    (default "postgres"), POSTGRES_PORT (5432), POSTGRES_USER, POSTGRES_PASSWORD
 //	                    and POSTGRES_DB, as written to /etc/farmexc/env by deploy/bootstrap.sh
+//	FARMEXC_RATE_LIMITS "on" (default) or "off": per-address and per-account API rate limits
+//	                    (api.DefaultLimits); "off" only for load tests
 //	GOGC, GOMEMLIMIT    Go runtime settings; default 300 and 1.5 GiB (see tuneGC)
 //
 // `farmexcd admin-token [name]` prints a 12-hour operator token for the /admin/ page instead of
@@ -40,6 +42,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/credentials"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
@@ -64,6 +67,8 @@ type Config struct {
 	Horizon int
 	DB      string
 	Close   time.Duration // daily session close, offset from midnight UTC
+	// NoRateLimits turns the API rate limits off (FARMEXC_RATE_LIMITS=off; load tests only).
+	NoRateLimits bool
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -94,6 +99,13 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	var err error
 	if c.Close, err = session.ParseClose(closeAt); err != nil {
 		return c, err
+	}
+	switch v := getenv("FARMEXC_RATE_LIMITS"); v {
+	case "", "on":
+	case "off":
+		c.NoRateLimits = true
+	default:
+		return c, fmt.Errorf("FARMEXC_RATE_LIMITS=%q: must be on or off", v)
 	}
 	c.Secret = []byte(getenv("FARMEXC_JWT_SECRET"))
 	if len(c.Secret) < 32 {
@@ -324,9 +336,16 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		}
 		return poster.Err()
 	}
+	limits := api.DefaultLimits()
+	if c.NoRateLimits {
+		limits = nil
+	}
+	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
+		Fills: l, Profiles: profiles, Alerts: alerts, Log: log,
+		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits}
 	srv := &http.Server{
 		Addr:              c.Listen,
-		Handler:           (&api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Fills: l, Profiles: profiles, Alerts: alerts, Log: log}).Handler(),
+		Handler:           gw.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
