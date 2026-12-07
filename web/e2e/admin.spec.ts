@@ -281,3 +281,37 @@ test("identity review: shared owners are flagged; approve, or ask for changes wi
   expect(await axeViolations(page)).toEqual([]);
   expect(await layoutProblems(page)).toEqual([]);
 });
+
+test("market maker: summary, switch off and on, invalid spread explained, pause a product", async ({ page }) => {
+  const ex = await mockApi(page);
+  await signInOperator(page, ex);
+  await open(page, "/admin/", 1280);
+  const mm = page.getByTestId("market-maker");
+  await expect(mm.getByTestId("mm-summary")).toContainText("quoting 4 of 4 books · 1,284 simulated customer trades");
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await mm.getByTestId("mm-toggle").click();
+  await expect(mm.getByTestId("mm-notice")).toHaveText("Market maker switched off; its quotes are withdrawn.");
+  await expect(mm.getByTestId("mm-summary")).toContainText("(off ·");
+  await mm.getByTestId("mm-toggle").click();
+  await expect(mm.getByTestId("mm-summary")).toContainText("quoting 4 of 4 books");
+
+  await mm.getByLabel("Spread (bp)").fill("1");
+  await mm.getByRole("button", { name: "Save settings" }).click();
+  await expect(mm.getByRole("alert")).toHaveText("Spread must be a whole number from 2 to 2,000 basis points.");
+  await mm.getByLabel("Spread (bp)").fill("60");
+  await mm.getByText(/Products \(0 paused\)/).click();
+  await mm.getByLabel(/WHT Milling wheat/).uncheck();
+  await expect(mm.getByText(/Products \(1 paused\)/)).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  await mm.getByRole("button", { name: "Save settings" }).click();
+  await expect(mm.getByTestId("mm-notice")).toHaveText("Market maker settings saved.");
+  await expect(mm.getByTestId("mm-summary")).toContainText("quoting 2 of 4 books");
+  const last = ex.mmUpdates.at(-1) as { spreadBps: number; paused: string[]; enabled: boolean };
+  expect(last).toMatchObject({ spreadBps: 60, paused: ["WHT"], enabled: true });
+  for (const w of [375, 768]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    expect(await layoutProblems(page)).toEqual([]);
+  }
+});

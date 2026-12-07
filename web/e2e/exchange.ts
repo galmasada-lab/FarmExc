@@ -463,6 +463,21 @@ export class MockExchange {
   }
 
   /** Operator endpoints (server/internal/api/admin.go and delivery.go). */
+  /** Simulated market maker state on the operator desk (server/internal/marketmaker). */
+  readonly mm = {
+    settings: { enabled: true, flow: true, spreadBps: 40, levels: 3, sizeLots: 5, volPct: 100, maxPosLots: 200, paused: [] as string[] },
+    accounts: ["mm-sim-maker", "mm-sim-flow"],
+    flowTrades: 1284,
+    lastTick: "2026-12-04T11:59:55Z",
+  };
+  readonly mmBooks = [
+    { symbol: "FX-WHT-SPOT", product: "WHT", fairCents: 23_050, positionLots: 12 },
+    { symbol: "FX-WHT-H27", product: "WHT", fairCents: 23_400, positionLots: -4 },
+    { symbol: "FX-CRN-SPOT", product: "CRN", fairCents: 18_975, positionLots: 0 },
+    { symbol: "FX-KCA-SPOT", product: "KCA", fairCents: 851_000, positionLots: 3 },
+  ];
+  readonly mmUpdates: unknown[] = [];
+
   async handleAdmin(route: Route, operator: string | null, bearer: string): Promise<boolean> {
     const req = route.request();
     const url = new URL(req.url());
@@ -473,6 +488,19 @@ export class MockExchange {
       return true;
     }
     const body = JSON.parse(req.postData() || "{}");
+    if (url.pathname === "/api/v1/admin/market-maker") {
+      if (req.method() === "PUT") {
+        const sp = body.spreadBps;
+        if (!Number.isInteger(sp) || sp < 2 || sp > 2000) return json(422, { mode: "simulation", error: "spreadBps must be 2-2000" }).then(() => true);
+        this.mm.settings = body;
+        this.mmUpdates.push(body);
+      }
+      const books = this.mm.settings.enabled
+        ? this.mmBooks.map((b) => ({ ...b, quoting: !this.mm.settings.paused.includes(b.product), orders: this.mm.settings.paused.includes(b.product) ? 0 : 6 }))
+        : this.mmBooks.map((b) => ({ ...b, quoting: false, orders: 0 }));
+      await json(200, { mode: "simulation", data: { ...this.mm, books } });
+      return true;
+    }
     const brk = /^\/api\/v1\/admin\/instruments\/([^/]+)\/(halt|resume)$/.exec(url.pathname);
     if (brk) {
       const i = this.bySymbol.get(decodeURIComponent(brk[1]!));

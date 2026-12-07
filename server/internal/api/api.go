@@ -56,6 +56,8 @@ type Server struct {
 	Credentials Credentials
 	// Limits, if set, rate-limits the API per client address and order entry per account.
 	Limits *Limits
+	// MarketMaker, if set, is controlled from the operator desk.
+	MarketMaker MarketMaker
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -140,6 +142,7 @@ func (s *Server) Handler() http.Handler {
 	s.deliveryRoutes(m)
 	s.adminRoutes(m)
 	s.complianceRoutes(m)
+	s.marketMakerRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
