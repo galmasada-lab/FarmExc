@@ -3,18 +3,17 @@
 Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first unchecked task.
 
 <!-- brief:start -->
-**Overall completion:** about 98% — Phases 1–5 built and verified (7 Dec); only owner steps remain (a server, then go-live)
+**Overall completion:** 100% of the build — Phases 1–5 built, tested and deployment-ready; BUILD_COMPLETE set 8 Dec. Only owner steps remain (a server, then go-live)
 
-**Built and verified since yesterday:**
-- No Harvest Wasted (Phase 5) complete in simulation: lot intake, rescue ranking, offers, auctions, shipments, logistics partners on mocks, tenders, alerts, cooperatives, traceability, inspection-gated escrow, counterparty grades
-- Liquidity dashboard and the automatic order-book opening rule (books show "building" or "live")
-- Daily settlement prices with methodology and CSV, weekly warehouse stock report, "Verified (simulated)" badge
-- Final check of Phases 1–5: all server, website and live end-to-end tests pass, the Bangladesh potatoes acceptance test passes, the go-live rehearsal passes in CI
+**Checked this morning (8 Dec) on the latest code, nothing new built:**
+- Trading engine and server: every test passes, including the stress and recovery tests
+- Website: all 243 unit tests and 232 screen checks pass, including the pixel comparison against the saved screenshots
+- The full journey on a real exchange (open account, trade, delivery, No Harvest Wasted screens) passes, and so does the go-live rehearsal
 
-**Health:** all tests passing (server, website, live end-to-end, deployment rehearsal); nothing deployed yet (no server)\
-**Next 24 hours:** nothing blocking; small follow-ups only (translatable farmer screens, more importers and dates data from outreach)\
-**Owner action:** a server: Oracle Always Free (account pending, ticket 261207-000950) or the existing Hetzner server (DEPLOYMENT.md Part A), and lower the GoDaddy DNS TTL (A3)\
-**Estimated finish:** deployment-ready now (go-live under 15 minutes once a server exists)
+**Health:** all tests passing; nothing deployed yet (no server)\
+**Next 24 hours:** keep tests green and DEPLOYMENT.md correct; no new features until Gal says go (post-launch list)\
+**Owner action:** a server: Oracle Always Free (ticket 261207-000950, pending) or the existing Hetzner server (DEPLOYMENT.md Part A), then go-live (Part B, under 15 minutes)\
+**Estimated finish:** build finished 8 Dec 2026; live on farmexc.com under 15 minutes after a server exists
 <!-- brief:end -->
 
 ## Milestone estimate (re-estimate every run)
@@ -28,8 +27,10 @@ Pace assumption: one automated build session per day at 06:12 Israel time, pushe
 | Phase 3 — terminal and public site | none | Done 7 Dec 2026 | — |
 | Phase 4 — bot, security, packaging | none | Done 7 Dec 2026 (deployment-ready) | — |
 | Live on farmexc.com (simulation mode) | DEPLOYMENT.md Part B | Under 15 minutes after Gal runs Part B | Gal: Part A done beforehand (Hetzner server, DNS TTL lowered) |
-| Phase 5 — No Harvest Wasted engine, logistics v0, partner connectors | 10 items + 14 logistics sub-items: ~17–21 sessions at plan, scaled by ~1.3 for mostly-backend work → ~13–16 sessions | 27 Dec 2026 – 1 Jan 2027 (BUILD_COMPLETE) | — |
-| Logistics partner keys (Part C) | Gal opens a free Maersk developer account (C1), asks Maersk for spot-offer access (C2) and runs `farmexc-set-keys` (C4); Terminal49 and air partners later, only if paid is approved | After go-live, once the connectors and the Part C guide are finished (about the end of Phase 5) | Gal |
+| Phase 5 — No Harvest Wasted engine, logistics v0, partner connectors | none | Done 7 Dec 2026; BUILD_COMPLETE.flag set 8 Dec after a full re-check | — |
+| Logistics partner keys (Part C) | Gal opens a free Maersk developer account (C1), asks Maersk for spot-offer access (C2) and runs `farmexc-set-keys` (C4); Terminal49 and air partners later, only if paid is approved | Right after go-live (connectors and the Part C guide finished 7 Dec) | Gal |
+
+Re-estimate 8 Dec (06:12 run): every phase is done, so nothing is left to estimate for the build. The 7 Dec threads finished Phase 5 about three weeks ahead of the 27 Dec – 1 Jan estimate, because several threads built in parallel on 7 Dec. The only open dates are the owner's: go-live follows Part A by under 15 minutes.
 
 Confidence: medium for Phase 2, lower beyond. Missed or failed sessions shift every later date by the same number of days.
 
@@ -53,8 +54,8 @@ Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessi
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
-- [ ] Server: DEPLOYMENT.md Part A. Gal decided 7 Dec: Oracle Cloud Always Free (A-0) if his account is approved (Oracle ticket 261207-000950, pending); if Oracle refuses, share his existing Hetzner server (€0); no new paid server. Also A3, lower the DNS TTL. Everything else for go-live is ready (Phases 1–5 verified 7 Dec)
-- [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min) once Phase 4 is deployment-ready
+- [ ] Server: DEPLOYMENT.md Part A. Gal decided 7 Dec: Oracle Cloud Always Free (A-0) if his account is approved (Oracle ticket 261207-000950, pending); if Oracle refuses, share his existing Hetzner server (€0); no new paid server. Also A3, lower the DNS TTL. Everything else for go-live is ready (Phases 1–5 verified 7 Dec, re-verified 8 Dec). Reminders sent: 6 Dec, 8 Dec (next due 11 Dec)
+- [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min); deployment-ready since 7 Dec, waits only on Part A. Reminders sent: 8 Dec (next due 11 Dec)
 - [ ] Logistics partner accounts: DEPLOYMENT.md Part C (guide ready 7 Dec 2026: C1 Maersk developer account, C2 ask Maersk for spot-offer access, C4 `farmexc-set-keys`). The daily build must notify Gal with the finished step-by-step guide as soon as the Phase 5 connectors are done and the site is live — Gal must never have to ask
 
 ## Phase 1 — Research, domain model, blueprint
@@ -159,6 +160,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-08 (06:12 run): All phases were already ticked and no open pull request adds build work (only #3, the audit document). Re-ran everything on the latest main: engine and server (gofmt, vet, race, full, with PostgreSQL) pass; web typecheck, 243 unit tests, 232 Playwright checks with the pixel comparison (not run in CI) pass; live end-to-end against a real farmexcd + PostgreSQL passes (14 flows); shellcheck and the set-keys test pass; `deploy/rehearse.sh` passes. Created `BUILD_COMPLETE.flag`. From now on: fix failing tests, keep DEPLOYMENT.md correct, remind Gal about Parts A, B and C. Note: the push CI run for merge commit 1fc0283 never started on GitHub; this push triggers CI on main again.
 - 2026-12-07 (Phase 5 thread): BACKLOG G3–G5 built ahead of go-live: daily settlement prices with methodology and CSV, weekly warehouse stock report (aggregates only), verified-participant badge (simulated wording only). Server `internal/reports` + `api/reports.go`; web `/markets/settlement/`, `/markets/stocks/`, `VerifiedBadge`; links from `/markets/`; Go, vitest and Playwright tests, 4 new page baselines per page and markets/portfolio baselines regenerated.
 - 2026-12-07 (Phase 5 thread): BACKLOG R1–R6 for No Harvest Wasted, simulation only (no payment provider, no outside messages). Server: `rescue/escrow.go` (R5), `score.go` (R6), `trace.go` (R1, R2), `tender.go` (R3), `alerts.go` (R4); KYC type `cooperative`; new endpoints for inspection, disputes, score, members, tenders, bids, awards and alerts. Screens on `/rescue/`: inspection form with the agreed spec, escrow state on shipments, counterparty grade, traceability fields, co-op member panel, buyer tenders with bids and award, sellers' bid form, alerts; operator "Rescue disputes" panel. Playwright: flows for each, baselines regenerated.
 - 2026-12-07 (Phase 5 thread): Offers and shipments screens. Farmer: "Sell fast" panel on an open lot (standing-order buyers with Sell now, offer to the best buyers or clock auction with tonnes and minutes, the lot's offers with time left). Buyer: desk listing offers for the buyers the account acts for (Accept; a lost race shows the server's answer), standing orders (place with tonnes and discount, cancel), and "Your shipments" for both sides with temperature-breach flag and the buyer's inspection note. New `GET /api/v1/rescue/my-destinations`. Playwright: sell-fast and buyer flow tests, buyer desk at all widths, new `rescue-buyer-1280` baseline. "No Harvest Wasted" (/rescue/) added to the main navigation after Portfolio; every screen baseline regenerated in this one change (208 Playwright tests pass).

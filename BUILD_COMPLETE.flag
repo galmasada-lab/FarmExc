@@ -1,0 +1,6 @@
+FarmExc build complete: Phases 1-5 built, tested and deployment-ready.
+Set 2026-12-08 by the 06:12 Israel-time daily build after a full re-check on main
+(engine, server with PostgreSQL, web unit + Playwright with pixel baselines,
+live end-to-end, deploy scripts, go-live rehearsal).
+From now on: fix failing tests, keep DEPLOYMENT.md correct, remind the owner
+about DEPLOYMENT.md Parts A, B and C. Post-launch items need the owner's go-ahead.
