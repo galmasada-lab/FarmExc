@@ -36,6 +36,9 @@ const (
 	WebhookSettled          = "settled" // amountMinor: goods amount paid to the seller, the rest refunded
 	WebhookRefunded         = "refunded"
 	WebhookCancelled        = "cancelled"
+	// WebhookNotice is information only (e.g. a provider's payout status); it changes nothing and
+	// is kept in the receipts. A Note starting with "attention:" is logged as a warning.
+	WebhookNotice = "notice"
 )
 
 // WebhookEvent is a provider notification in FarmExc's terms.
@@ -95,6 +98,9 @@ type HMACAdapter struct {
 
 // Provider implements WebhookAdapter.
 func (a *HMACAdapter) Provider() string { return a.Name }
+
+// Configured reports whether the webhook secret is set.
+func (a *HMACAdapter) Configured() bool { return len(a.Secret) > 0 }
 
 // Verify implements WebhookAdapter: constant-time HMAC check within SignatureTolerance.
 func (a *HMACAdapter) Verify(h http.Header, body []byte, now time.Time) error {
@@ -189,6 +195,9 @@ func (w *Webhooks) Handle(ctx context.Context, provider string, h http.Header, b
 		outcome = "ignored: unknown escrow"
 	case err != nil:
 		return WebhookResult{}, err
+	case ev.Type == WebhookNotice:
+		res.EscrowID = d.ID
+		outcome = "notice: " + oneLine(ev.Note, 200)
 	default:
 		res.EscrowID = d.ID
 		act, aerr := toAction(provider, ev)
@@ -215,7 +224,7 @@ func (w *Webhooks) Handle(ctx context.Context, provider string, h http.Header, b
 		return res, nil
 	}
 	level := slog.LevelInfo
-	if outcome != "applied" {
+	if outcome != "applied" && (ev.Type != WebhookNotice || strings.HasPrefix(ev.Note, "attention")) {
 		level = slog.LevelWarn
 	}
 	r.log().Log(ctx, level, "escrow webhook", "provider", provider, "event", ev.ID, "type", ev.Type, "escrow", res.EscrowID, "outcome", outcome)

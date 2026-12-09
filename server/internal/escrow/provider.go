@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 )
 
@@ -96,6 +97,33 @@ func (r *Records) Quote(amount int64, kind string, extra []FeeLine) (Split, erro
 // Open validates req and stores a new pending_funding escrow for provider. providerRef is the
 // provider's own id; empty means "same as ours" (sandbox).
 func (r *Records) Open(ctx context.Context, provider, refPrefix string, req CreateRequest) (Deal, error) {
+	return r.open(ctx, provider, func(id string) string { return refPrefix + id[len("esc_"):] }, "", req)
+}
+
+// OpenExternal stores a new pending_funding escrow whose provider object already exists:
+// providerRef is the provider's full id (e.g. a Tazapay checkout chk_...) and fundingURL, if any,
+// is where the buyer pays.
+func (r *Records) OpenExternal(ctx context.Context, provider, providerRef, fundingURL string, req CreateRequest) (Deal, error) {
+	if err := validRef("providerRef", providerRef, true); err != nil {
+		return Deal{}, err
+	}
+	return r.open(ctx, provider, func(string) string { return providerRef }, fundingURL, req)
+}
+
+// Existing returns the provider's escrow for req's reference: ErrNotFound if there is none,
+// ErrConflict if there is one with different parties or amount.
+func (r *Records) Existing(ctx context.Context, provider string, req CreateRequest) (Deal, error) {
+	ex, err := r.Store.ByReference(ctx, provider, req.Reference.Kind, req.Reference.DealID)
+	if err != nil {
+		return Deal{}, err
+	}
+	if ex.Buyer == req.Buyer && ex.Seller == req.Seller && ex.AmountMinor == req.AmountMinor && strings.EqualFold(ex.Currency, req.Currency) {
+		return ex, nil
+	}
+	return Deal{}, ErrConflict
+}
+
+func (r *Records) open(ctx context.Context, provider string, ref func(id string) string, fundingURL string, req CreateRequest) (Deal, error) {
 	if err := req.normalize(); err != nil {
 		return Deal{}, err
 	}
@@ -108,23 +136,19 @@ func (r *Records) Open(ctx context.Context, provider, refPrefix string, req Crea
 	}
 	now := r.now().UTC().Truncate(time.Millisecond)
 	id := newID("esc_")
-	d := Deal{ID: id, Provider: provider, ProviderRef: refPrefix + id[len("esc_"):], Reference: req.Reference,
+	d := Deal{ID: id, Provider: provider, ProviderRef: ref(id), FundingURL: fundingURL, Reference: req.Reference,
 		Buyer: req.Buyer, Seller: req.Seller, AmountMinor: req.AmountMinor, Currency: req.Currency, Terms: req.Terms,
 		Split: split, Status: StatusPendingFunding, Milestones: []MilestoneRecord{}, Payouts: []Payout{}, CreatedAt: now, UpdatedAt: now,
 		FundBy: now.Add(time.Duration(req.Terms.FundingHours) * time.Hour), Version: 1}
 	ev := Event{DealID: id, Type: "create", To: StatusPendingFunding, Actor: req.Actor, Source: SourceAPI, AtMs: now.UnixMilli(),
 		Data: map[string]any{"provider": provider, "reference": req.Reference, "amountMinor": req.AmountMinor,
 			"currency": req.Currency, "split": split}}
+	if d.ProviderRef != "" && provider != "sandbox" {
+		ev.Data["providerRef"] = d.ProviderRef
+	}
 	out, err := r.Store.Insert(ctx, d, ev)
 	if errors.Is(err, errDuplicateRef) {
-		ex, gerr := r.Store.ByReference(ctx, provider, req.Reference.Kind, req.Reference.DealID)
-		if gerr != nil {
-			return Deal{}, gerr
-		}
-		if ex.Buyer == d.Buyer && ex.Seller == d.Seller && ex.AmountMinor == d.AmountMinor && ex.Currency == d.Currency {
-			return ex, nil
-		}
-		return Deal{}, ErrConflict
+		return r.Existing(ctx, provider, req)
 	}
 	if err != nil {
 		return Deal{}, err
@@ -146,6 +170,46 @@ func (r *Records) Apply(ctx context.Context, id string, a Action) (Deal, error) 
 	}
 	r.audit(ev)
 	return d, nil
+}
+
+// ApplyWith runs one action like Apply, but under the store's lock calls effect with the escrow
+// as it would be after the action (and its new payouts, from index first on) before anything is
+// saved. effect moves the real money at the provider and may set each new payout's ProviderRef;
+// if it fails nothing is recorded and its error is returned.
+func (r *Records) ApplyWith(ctx context.Context, id string, a Action, effect func(after *Deal, first int) error) (Deal, error) {
+	var ev Event
+	d, err := r.Store.Update(ctx, id, func(d *Deal) (Event, error) {
+		first := len(d.Payouts)
+		var err error
+		if ev, err = apply(d, a, r.now()); err != nil {
+			return ev, err
+		}
+		if err := effect(d, first); err != nil {
+			return Event{}, err
+		}
+		if refs := payoutRefs(d.Payouts[first:]); len(refs) > 0 {
+			if ev.Data == nil {
+				ev.Data = map[string]any{}
+			}
+			ev.Data["providerRefs"] = refs
+		}
+		return ev, nil
+	})
+	if err != nil {
+		return Deal{}, err
+	}
+	r.audit(ev)
+	return d, nil
+}
+
+func payoutRefs(ps []Payout) []string {
+	var out []string
+	for _, p := range ps {
+		if p.ProviderRef != "" {
+			out = append(out, p.ProviderRef)
+		}
+	}
+	return out
 }
 
 func (r *Records) audit(ev Event) {

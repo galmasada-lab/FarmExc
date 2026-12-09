@@ -271,6 +271,8 @@ type Payout struct {
 	Lines         []FeeAmount `json:"lines"`            // every movement: party, kind, who paid
 	AtMs          int64       `json:"atMs"`
 	Note          string      `json:"note,omitempty"`
+	// ProviderRef is the provider's id for this movement (e.g. a Tazapay payout or refund).
+	ProviderRef string `json:"providerRef,omitempty"`
 }
 
 // feesAt returns each fee line scaled to cumulative goods g of the gross.

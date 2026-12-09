@@ -7,12 +7,12 @@
 // split (fees.go) and the audit log (one hash-chained event per change) are the same whoever
 // holds the money.
 //
-// This build ships one provider, Sandbox: it holds no money and needs no external account; it
+// Two providers ship. Sandbox (the default) holds no money and needs no external account; it
 // moves the escrow through the same states a licensed partner would and computes the payout to
-// the seller and the platform fee, for development, tests and the simulation (D1). Licensed
-// partners (Stripe Connect, Tazapay, Escrow.com) plug in later as a Provider plus a
-// WebhookAdapter (webhook.go) without changes to Deal; FromEnv refuses every provider other than
-// the sandbox until the owner approves one.
+// the seller and the platform fee, for development, tests and the simulation (D1). Tazapay
+// (tazapay.go, the owner's choice of partner) is off unless configured, uses Tazapay's sandbox
+// unless set to production, and production needs the owner's real-money approval. Other partners
+// plug in the same way: a Provider plus a WebhookAdapter (webhook.go), without changes to Deal.
 //
 // Amounts are integers in the currency's minor unit (cents for USD); no floats.
 package escrow
@@ -123,9 +123,11 @@ type MilestoneRecord struct {
 
 // Deal is one escrow: the provider-independent record.
 type Deal struct {
-	ID          string    `json:"id"`
-	Provider    string    `json:"provider"`
-	ProviderRef string    `json:"providerRef"`
+	ID          string `json:"id"`
+	Provider    string `json:"provider"`
+	ProviderRef string `json:"providerRef"`
+	// FundingURL is where the buyer pays (a provider's hosted checkout); empty in the sandbox.
+	FundingURL  string    `json:"fundingUrl,omitempty"`
 	Reference   Reference `json:"reference"`
 	Buyer       string    `json:"buyer"`
 	Seller      string    `json:"seller"`
