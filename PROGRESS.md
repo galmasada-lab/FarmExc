@@ -5,7 +5,7 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 <!-- brief:start -->
 **Overall completion:** 100% of the build — Phases 1–5 built, tested and deployment-ready; BUILD_COMPLETE set 8 Dec. Only owner steps remain (a server, then go-live)
 
-**Checked this morning (8 Dec) on the latest code, nothing new built:**
+**Status 9 Dec: no code changes since the full re-check on 8 Dec; nothing new built (build complete):**
 - Trading engine and server: every test passes, including the stress and recovery tests
 - Website: all 243 unit tests and 232 screen checks pass, including the pixel comparison against the saved screenshots
 - The full journey on a real exchange (open account, trade, delivery, No Harvest Wasted screens) passes, and so does the go-live rehearsal
@@ -160,6 +160,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-09 (06:12 run): main unchanged since 7de05dc (CI green); no open PR besides #3 (audit document). Nothing to build after BUILD_COMPLETE; brief refreshed. Owner reminders for Parts A and B next due 11 Dec.
 - 2026-12-08 (06:12 run): All phases were already ticked and no open pull request adds build work (only #3, the audit document). Re-ran everything on the latest main: engine and server (gofmt, vet, race, full, with PostgreSQL) pass; web typecheck, 243 unit tests, 232 Playwright checks with the pixel comparison (not run in CI) pass; live end-to-end against a real farmexcd + PostgreSQL passes (14 flows); shellcheck and the set-keys test pass; `deploy/rehearse.sh` passes. Created `BUILD_COMPLETE.flag`. From now on: fix failing tests, keep DEPLOYMENT.md correct, remind Gal about Parts A, B and C. Note: the push CI run for merge commit 1fc0283 never started on GitHub; this push triggers CI on main again.
 - 2026-12-07 (Phase 5 thread): BACKLOG G3–G5 built ahead of go-live: daily settlement prices with methodology and CSV, weekly warehouse stock report (aggregates only), verified-participant badge (simulated wording only). Server `internal/reports` + `api/reports.go`; web `/markets/settlement/`, `/markets/stocks/`, `VerifiedBadge`; links from `/markets/`; Go, vitest and Playwright tests, 4 new page baselines per page and markets/portfolio baselines regenerated.
 - 2026-12-07 (Phase 5 thread): BACKLOG R1–R6 for No Harvest Wasted, simulation only (no payment provider, no outside messages). Server: `rescue/escrow.go` (R5), `score.go` (R6), `trace.go` (R1, R2), `tender.go` (R3), `alerts.go` (R4); KYC type `cooperative`; new endpoints for inspection, disputes, score, members, tenders, bids, awards and alerts. Screens on `/rescue/`: inspection form with the agreed spec, escrow state on shipments, counterparty grade, traceability fields, co-op member panel, buyer tenders with bids and award, sellers' bid form, alerts; operator "Rescue disputes" panel. Playwright: flows for each, baselines regenerated.
