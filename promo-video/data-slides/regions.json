@@ -1,0 +1,20 @@
+{
+  "type": "bars",
+  "title": {"he": "אובדן מזון מהקטיף ועד הקמעונאות, לפי אזור", "en": "Food lost between harvest and retail, by region"},
+  "unit": "%",
+  "max": 25,
+  "bars": [
+    {"label": {"he": "אפריקה שמדרום לסהרה", "en": "Sub-Saharan Africa"}, "value": 23.0},
+    {"label": {"he": "המדינות הפחות מפותחות", "en": "Least developed countries"}, "value": 19.9},
+    {"label": {"he": "ממוצע עולמי", "en": "World average"}, "value": 13.3, "highlight": true},
+    {"label": {"he": "צפון אמריקה ואירופה", "en": "North America & Europe"}, "value": 10.0, "approx": true}
+  ],
+  "callout": {
+    "he": "ארה\"ב: 16.9 מיליון טון עודפי תוצרת בחוות, רובם נשארים בשדה",
+    "en": "USA: 16.9 million tons of farm surplus, most of it left in the field"
+  },
+  "source": {
+    "he": "מקורות: FAO, מדד SDG 12.3.1a; ReFED (עודפי חוות, ארה\"ב)",
+    "en": "Sources: FAO, SDG indicator 12.3.1a; ReFED (US farm surplus)"
+  }
+}

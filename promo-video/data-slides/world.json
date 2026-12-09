@@ -1,0 +1,18 @@
+{
+  "type": "bigstat",
+  "value": 1.31,
+  "decimals": 2,
+  "unit": {"he": "מיליארד טון", "en": "billion tonnes"},
+  "label": {
+    "he": "מזון שאובד בכל שנה בין הקטיף לחנות: 13.3% מכל הייצור (2023)",
+    "en": "of food lost every year between harvest and retail: 13.3% of all production (2023)"
+  },
+  "secondary": {
+    "he": "ועוד: כ-40% מכל המזון בעולם לא נאכל כלל (2.5 מיליארד טון)",
+    "en": "And about 40% of all food produced is never eaten (2.5 billion tonnes)"
+  },
+  "source": {
+    "he": "מקורות: FAO, מדד SDG 12.3.1a (2023); WWF ו-Tesco, Driven to Waste (2021)",
+    "en": "Sources: FAO, SDG indicator 12.3.1a (2023); WWF & Tesco, Driven to Waste (2021)"
+  }
+}

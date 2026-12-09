@@ -1,0 +1,60 @@
+{
+  "title": {
+    "he": "איך זה עובד ב-FarmExc",
+    "en": "How FarmExc works"
+  },
+  "steps": [
+    {
+      "icon": "upload",
+      "title": {
+        "he": "מעלים עודף",
+        "en": "List the surplus"
+      },
+      "sub": {
+        "he": "26 טון תפוחי אדמה, בוגורה",
+        "en": "26 t of potatoes, Bogura"
+      }
+    },
+    {
+      "icon": "globe",
+      "title": {
+        "he": "התאמה בינלאומית",
+        "en": "Global match"
+      },
+      "sub": {
+        "he": "יבואן במלזיה, כולל עלות הובלה",
+        "en": "Importer in Malaysia, freight priced in"
+      }
+    },
+    {
+      "icon": "lock",
+      "title": {
+        "he": "נאמנות (Escrow)",
+        "en": "Escrow"
+      },
+      "sub": {
+        "he": "הכסף מוחזק אצל שותף תשלום מורשה",
+        "en": "Funds held by a licensed payment partner"
+      }
+    },
+    {
+      "icon": "check",
+      "title": {
+        "he": "מכירה נסגרת",
+        "en": "Deal closed"
+      },
+      "sub": {
+        "he": "המכולה יוצאת, החקלאי מקבל תשלום",
+        "en": "Container ships, farmer gets paid"
+      }
+    }
+  ],
+  "disclaimer": {
+    "he": "המחשה על בסיס נתוני שוק אמיתיים. סליקה בנאמנות דרך שותף מורשה, בשלב פיילוט.",
+    "en": "Illustration based on real market data. Escrow via a licensed partner, in pilot."
+  },
+  "result": {
+    "he": "26 טון · 0.28$ לק\"ג · כ-7,300$ למכולה, במקום לפח",
+    "en": "26 t · US$0.28/kg · about US$7,300 per container, not the dump"
+  }
+}
