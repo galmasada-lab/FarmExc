@@ -301,8 +301,11 @@ def placeholder_art(W, H, tone) -> Image.Image:
 class Background:
     """Frame source: real video, still image (slow zoom) or placeholder art."""
 
-    def __init__(self, ctx, stem, tone, nframes, start=0.0, dim=0.0):
+    def __init__(self, ctx, stem, tone, nframes, start=0.0, dim=0.0, kb=None):
         self.ctx, self.n, self.dim = ctx, nframes, dim
+        kb = kb or {}
+        self.z0, self.z1 = kb.get("zoom", [1.0, 1.08])
+        self.c0, self.c1 = kb.get("center", [[0.5, 0.5], [0.5, 0.5]])
         self.proc = None
         self.path = find_file(stem, VIDEO_EXT + IMAGE_EXT) if stem else None
         self.missing = stem is not None and self.path is None
@@ -334,10 +337,16 @@ class Background:
                 self.last = Image.frombytes("RGB", (W, H), buf)
             img = self.last or Image.new("RGB", (W, H))
         else:
-            z = 1.0 + 0.08 * (i / max(1, self.n - 1))  # slow push-in
+            # Ken Burns: eased zoom + pan between kb start/end (zoom 1.0 = whole oversized still)
+            k = i / max(1, self.n - 1)
+            k = k * k * (3 - 2 * k)
+            z = self.z0 + (self.z1 - self.z0) * k
             sw, sh = self.still.size
             cw, ch = W * 1.15 / z, H * 1.15 / z
-            cx, cy = sw / 2, sh / 2
+            fx = self.c0[0] + (self.c1[0] - self.c0[0]) * k
+            fy = self.c0[1] + (self.c1[1] - self.c0[1]) * k
+            cx = min(max(fx * sw, cw / 2), sw - cw / 2)
+            cy = min(max(fy * sh, ch / 2), sh - ch / 2)
             img = self.still.resize((W, H), Image.BILINEAR, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2))
         img = img.convert("RGBA")
         if self.dim:
@@ -371,7 +380,7 @@ def missing_badge(ctx, stem):
 # Each builder returns (render(i) -> RGB Image, close(), missing: list[str])
 
 def build_media(ctx, sc, n):
-    bg = Background(ctx, sc.get("media"), sc.get("placeholder_tone"), n, sc.get("media_start", 0))
+    bg = Background(ctx, sc.get("media"), sc.get("placeholder_tone"), n, sc.get("media_start", 0), kb=sc.get("kb"))
     shade = bottom_shade(ctx.W, ctx.H)
     head = ctx.text.block("headline", tr(sc["headline"], ctx.lang),
                           (ctx.mx, 640, ctx.W - 2 * ctx.mx, 200), 150, 80, "Black", 1,
@@ -680,6 +689,23 @@ BUILDERS = {"media": build_media, "bigstat": build_bigstat, "bars": build_bars, 
 
 # ---------------------------------------------------------------- audio
 
+def probe_duration(p: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def fit_durations(cfg, lang):
+    """Stretch a scene when its voice-over clip (plus lead-in and a short tail) is longer."""
+    for sc in cfg["scenes"]:
+        p = find_file(f"audio/vo/{lang}/{sc['id']}", AUDIO_EXT)
+        sc["vo_len"] = probe_duration(p) if p else 0.0
+        need = sc.get("vo_offset", 0.3) + sc["vo_len"] + 0.4
+        sc["duration"] = round(max(sc["base_duration"], need) * cfg["fps"]) / cfg["fps"]
+
 def vo_clips(cfg, lang):
     full = find_file(f"audio/vo/{lang}/full", AUDIO_EXT)
     clips, missing, t = [], [], 0.0
@@ -695,19 +721,6 @@ def vo_clips(cfg, lang):
     return clips, missing
 
 
-def placeholder_music(path: Path, dur: float):
-    """Soft synthetic pad so the draft is not silent. Replace with audio/music/<file>."""
-    chords = [(220.00, 261.63, 329.63), (174.61, 220.00, 261.63), (196.00, 246.94, 293.66), (164.81, 207.65, 246.94)]
-    parts = []
-    for k, ch in enumerate(chords):
-        cond = f"eq(mod(floor(t/4),4),{k})"
-        parts.append(f"{cond}*(" + "+".join(f"sin(2*PI*{fq}*t)+0.4*sin(4*PI*{fq}*t)" for fq in ch) + ")")
-    expr = f"0.05*(0.75+0.25*sin(2*PI*0.25*t))*(" + "+".join(parts) + ")"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "aevalsrc=" + expr.replace(",", "\\,") + f":s=44100:d={dur}",
-                    "-af", f"lowpass=f=1400,aecho=0.8:0.7:60|120:0.3|0.2,afade=t=in:d=2,afade=t=out:st={dur - 3}:d=3",
-                    "-ac", "2", str(path)], check=True)
-
-
 def mux_audio(cfg, lang, silent: Path, out: Path, dur: float):
     music = None
     mdir = ROOT / "audio" / "music"
@@ -717,23 +730,30 @@ def mux_audio(cfg, lang, silent: Path, out: Path, dur: float):
             break
     placeholder = music is None
     if placeholder:
-        music = ROOT / "output" / "_placeholder_music.wav"
+        music = ROOT / "output" / "_music_bed.wav"
         if not music.exists():
-            placeholder_music(music, 120)
+            subprocess.run([sys.executable, str(ROOT / "engine" / "music.py"), str(music), "150"], check=True)
     clips, _ = vo_clips(cfg, lang)
     args = ["ffmpeg", "-v", "error", "-y", "-i", str(silent), "-stream_loop", "-1", "-i", str(music)]
     for _, p in clips:
         args += ["-i", str(p)]
-    mvol = 0.22 if clips else 0.55
+    mvol = 0.30 if clips else 0.55
     fil = [f"[1:a]atrim=0:{dur:.2f},asetpts=PTS-STARTPTS,volume={mvol},afade=t=in:d=1.5,"
-           f"afade=t=out:st={max(0, dur - 3):.2f}:d=3,aformat=channel_layouts=stereo[m]"]
-    labels = ["[m]"]
-    for k, (st, _) in enumerate(clips):
-        ms = int(st * 1000)
-        fil.append(f"[{k + 2}:a]aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{k}]")
-        labels.append(f"[v{k}]")
-    fil.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0,atrim=0:{dur:.2f},"
-               "loudnorm=I=-16:TP=-1.5:LRA=11[a]")
+           f"afade=t=out:st={max(0, dur - 3):.2f}:d=3,aformat=sample_rates=48000:channel_layouts=stereo[m]"]
+    if clips:
+        vl = []
+        for k, (st, _) in enumerate(clips):
+            ms = int(st * 1000)
+            fil.append(f"[{k + 2}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+                       f"highpass=f=70,acompressor=threshold=0.1:ratio=3:attack=5:release=80,"
+                       f"volume=1.6,adelay={ms}|{ms}[v{k}]")
+            vl.append(f"[v{k}]")
+        fil.append("".join(vl) + f"amix=inputs={len(vl)}:normalize=0,apad,atrim=0:{dur:.2f},asplit=2[vo][sc]")
+        # music ducks under the voice (sidechain), so narration stays clear
+        fil.append("[m][sc]sidechaincompress=threshold=0.02:ratio=10:attack=30:release=500:makeup=1[md]")
+        fil.append(f"[md][vo]amix=inputs=2:normalize=0,atrim=0:{dur:.2f},loudnorm=I=-16:TP=-1.5:LRA=11[a]")
+    else:
+        fil.append(f"[m]atrim=0:{dur:.2f},loudnorm=I=-16:TP=-1.5:LRA=11[a]")
     args += ["-filter_complex", ";".join(fil), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
              "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out)]
     subprocess.run(args, check=True)
@@ -764,6 +784,7 @@ def fade_frame(img: Image.Image, i: int, n: int, fps: int, dip=0.25) -> Image.Im
 def render(cfg, lang, args):
     out_dir = ROOT / "output"
     out_dir.mkdir(exist_ok=True)
+    fit_durations(cfg, lang)
     scenes = scenes_for(cfg, args.only)
     W, H, fps = cfg["width"], cfg["height"], cfg["fps"]
     missing_media: list[str] = []
@@ -806,7 +827,7 @@ def render(cfg, lang, args):
         placeholder = mux_audio(cfg, lang, silent, final, total)
         silent.unlink(missing_ok=True)
         print(f"\n[{lang}] wrote {final.relative_to(ROOT)}  ({total:.1f}s"
-              f"{', placeholder music' if placeholder else ''})")
+              f"{', synthesised music bed' if placeholder else ''})")
     elif args.stills:
         print(f"[{lang}] stills in {stills_dir.relative_to(ROOT)}")
     else:
@@ -829,7 +850,7 @@ def missing_report(cfg, lang, media, vo):
     lines += [f"- [ ] `{v}`" for v in vo] or ["- none"]
     has_music = any(p.suffix.lower() in AUDIO_EXT for p in (ROOT / "audio" / "music").iterdir())
     lines += ["", "## Music", "- none" if has_music else
-              "- [ ] `audio/music/<any>.mp3` — licensed background track (a synthetic placeholder pad is used now)"]
+              "- [ ] `audio/music/<any>.mp3` — optional licensed track; until then engine/music.py synthesises a royalty-free bed"]
     return "\n".join(lines) + "\n"
 
 
@@ -873,6 +894,7 @@ def main():
     ap.add_argument("--stills", action="store_true", help="write PNG stills per scene instead of video")
     ap.add_argument("--check", action="store_true", help="validate layout and list missing media")
     ap.add_argument("--script", action="store_true", help="regenerate SCRIPT.md")
+    ap.add_argument("--tts", action="store_true", help="(re)generate voice-over with edge-tts first")
     ap.add_argument("--no-subs", action="store_true", help="hide narration subtitles")
     ap.add_argument("--crf", type=int, default=20)
     ap.add_argument("--preset", default="medium")
@@ -883,6 +905,10 @@ def main():
         sys.exit("Pillow was built without libraqm: Hebrew text would render wrongly. "
                  "Install libraqm (apt install libraqm0) and reinstall Pillow.")
     cfg = json.loads((ROOT / "timeline.json").read_text(encoding="utf-8"))
+    for sc in cfg["scenes"]:
+        sc["base_duration"] = sc["duration"]
+    if args.tts:
+        subprocess.run([sys.executable, str(ROOT / "engine" / "tts.py"), "--lang", args.lang], check=True)
     if args.script:
         write_script(cfg)
         return
