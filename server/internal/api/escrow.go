@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,18 +55,22 @@ func (s *Server) escrowFail(w http.ResponseWriter, err error) {
 
 // EscrowConfig is the public description of the escrow layer.
 type EscrowConfig struct {
-	Provider      string   `json:"provider"`
-	Live          bool     `json:"live"` // false: no real money moves
-	FeeBps        int64    `json:"platformFeeBps"`
-	BuyerSharePct int64    `json:"platformFeeBuyerSharePct"`
-	Currencies    []string `json:"currencies"`
-	Webhooks      bool     `json:"webhooks"`
+	Provider      string `json:"provider"`
+	Live          bool   `json:"live"` // false: no real money moves
+	FeeBps        int64  `json:"platformFeeBps"`
+	BuyerSharePct int64  `json:"platformFeeBuyerSharePct"`
+	// ProviderFee is the payment/escrow provider's own fee, apart from the platform fee.
+	ProviderFee escrow.ProviderFee `json:"providerFee"`
+	// FarmerWaiver: the seller's platform fee on No Harvest Wasted sales is waived for farmers in
+	// their first year; FarmerFreeUntil is its end ("" = launch date not set, waiver on).
+	FarmerWaiver    bool     `json:"farmerWaiver"`
+	FarmerFreeUntil string   `json:"farmerFreeUntil"`
+	Currencies      []string `json:"currencies"`
+	Webhooks        bool     `json:"webhooks"`
 }
 
-func (s *Server) escrowConfig(w http.ResponseWriter, _ *http.Request) {
-	if !s.escrowOn(w) {
-		return
-	}
+// escrowConfigView describes the layer; Fees uses it for the public fee page.
+func (s *Server) escrowConfigView() EscrowConfig {
 	cur := make([]string, 0, len(escrow.MinorDigits))
 	for c := range escrow.MinorDigits {
 		cur = append(cur, c)
@@ -76,11 +81,28 @@ func (s *Server) escrowConfig(w http.ResponseWriter, _ *http.Request) {
 	if a, ok := s.Escrow.Webhooks.Adapters[s.Escrow.Provider.Name()].(*escrow.HMACAdapter); ok {
 		hooks = len(a.Secret) > 0
 	}
-	writeJSON(w, http.StatusOK, EscrowConfig{Provider: s.Escrow.Provider.Name(), Live: s.Escrow.Provider.Live(), FeeBps: f.Bps,
-		BuyerSharePct: f.BuyerSharePct, Currencies: cur, Webhooks: hooks}, "")
+	pf := f.Provider
+	if pf.PaidBy == "" {
+		pf.PaidBy = escrow.PaidByPlatform
+	}
+	until := ""
+	if !f.FarmerFreeUntil.IsZero() {
+		until = f.FarmerFreeUntil.UTC().Format("2006-01-02")
+	}
+	return EscrowConfig{Provider: s.Escrow.Provider.Name(), Live: s.Escrow.Provider.Live(), FeeBps: f.Bps,
+		BuyerSharePct: f.BuyerSharePct, ProviderFee: pf, FarmerWaiver: f.FarmerWaiverActive(s.now()), FarmerFreeUntil: until,
+		Currencies: cur, Webhooks: hooks}
 }
 
-// escrowQuote answers GET /api/v1/escrow/quote?amountMinor=&currency= with the split.
+func (s *Server) escrowConfig(w http.ResponseWriter, _ *http.Request) {
+	if !s.escrowOn(w) {
+		return
+	}
+	writeJSON(w, http.StatusOK, s.escrowConfigView(), "")
+}
+
+// escrowQuote answers GET /api/v1/escrow/quote?amountMinor=&currency=&kind= with the split
+// (kind is the deal's reference kind; rescue_sale shows the farmers' waiver).
 func (s *Server) escrowQuote(w http.ResponseWriter, r *http.Request) {
 	if !s.escrowOn(w) {
 		return
@@ -98,12 +120,20 @@ func (s *Server) escrowQuote(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnprocessableEntity, "currency not supported")
 		return
 	}
-	split, err := s.Escrow.Records.Quote(amt, nil)
+	kind := r.URL.Query().Get("kind")
+	if kind == "" {
+		kind = "direct"
+	}
+	if !slices.Contains(escrow.ReferenceKinds, kind) {
+		fail(w, http.StatusUnprocessableEntity, "kind must be one of "+strings.Join(escrow.ReferenceKinds, ", "))
+		return
+	}
+	split, err := s.Escrow.Records.Quote(amt, kind, nil)
 	if err != nil {
 		s.escrowFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"currency": cur, "split": split}, "")
+	writeJSON(w, http.StatusOK, map[string]any{"currency": cur, "kind": kind, "split": split}, "")
 }
 
 func (s *Server) escrowWebhook(w http.ResponseWriter, r *http.Request) {
@@ -197,13 +227,13 @@ func (s *Server) dealEscrowEvents(w http.ResponseWriter, r *http.Request, _ auth
 // dealEscrowActionReq is the body of every operator action; each action uses its own fields.
 type dealEscrowActionReq struct {
 	Ref         string `json:"ref,omitempty"`         // fund, milestone
-	AmountMinor int64  `json:"amountMinor,omitempty"` // fund
+	AmountMinor int64  `json:"amountMinor,omitempty"` // fund; partial-release and resolve settle: goods to the seller
 	Currency    string `json:"currency,omitempty"`    // fund
 	Kind        string `json:"kind,omitempty"`        // milestone
 	Passed      bool   `json:"passed,omitempty"`      // milestone
-	Note        string `json:"note,omitempty"`        // milestone, release, resolve
-	Reason      string `json:"reason,omitempty"`      // dispute, cancel
-	Outcome     string `json:"outcome,omitempty"`     // resolve: release | refund
+	Note        string `json:"note,omitempty"`        // milestone, partial-release, release, resolve
+	Reason      string `json:"reason,omitempty"`      // dispute, refund, cancel
+	Outcome     string `json:"outcome,omitempty"`     // resolve: release | refund | settle
 }
 
 func (s *Server) dealEscrowAction(w http.ResponseWriter, r *http.Request, c auth.Claims) {
@@ -223,12 +253,16 @@ func (s *Server) dealEscrowAction(w http.ResponseWriter, r *http.Request, c auth
 		d, err = p.MarkFunded(ctx, id, escrow.Funding{Actor: actor, Ref: req.Ref, AmountMinor: req.AmountMinor, Currency: req.Currency})
 	case "milestone":
 		d, err = p.ConfirmMilestone(ctx, id, escrow.Milestone{Actor: actor, Kind: req.Kind, Passed: req.Passed, Note: req.Note, Ref: req.Ref})
+	case "partial-release":
+		d, err = p.PartialRelease(ctx, id, actor, req.AmountMinor, req.Note)
 	case "release":
 		d, err = p.Release(ctx, id, actor, req.Note)
+	case "refund":
+		d, err = p.Refund(ctx, id, actor, req.Reason)
 	case "dispute":
 		d, err = p.OpenDispute(ctx, id, actor, req.Reason)
 	case "resolve":
-		d, err = p.ResolveDispute(ctx, id, actor, req.Outcome, req.Note)
+		d, err = p.ResolveDispute(ctx, id, actor, escrow.Resolution{Outcome: req.Outcome, SellerMinor: req.AmountMinor, Note: req.Note})
 	case "cancel":
 		d, err = p.Cancel(ctx, id, actor, req.Reason)
 	default:

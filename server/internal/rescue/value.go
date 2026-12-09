@@ -2,6 +2,7 @@ package rescue
 
 import (
 	"context"
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"slices"
 	"sort"
 
@@ -26,7 +27,11 @@ type Option struct {
 	DutyCentsPerT     int64 `json:"dutyCentsPerT"`
 	SpoilageCentsPerT int64 `json:"spoilageCentsPerT"`
 	RiskCentsPerT     int64 `json:"riskCentsPerT"`
-	FeeCentsPerT      int64 `json:"feeCentsPerT"`
+	FeeCentsPerT      int64 `json:"feeCentsPerT"` // the seller's platform fee (unified fee engine)
+	// FeeWaiver says why the seller's platform fee is waived (farmer_first_year), if it is.
+	FeeWaiver string `json:"feeWaiver,omitempty"`
+	// BuyerFeeCentsPerT is the buyer's part of the platform fee, on top of the price.
+	BuyerFeeCentsPerT int64 `json:"buyerFeeCentsPerT"`
 	NetCentsPerT      int64 `json:"netCentsPerT"`
 
 	Corridor  string   `json:"corridor"` // allowed | flagged
@@ -157,8 +162,14 @@ func value(ctx context.Context, env Env, p Product, l Lot, d Destination, reefer
 			DutyCentsPerT:     pct(d.PriceCentsPerT, rule.TariffBps),
 			SpoilageCentsPerT: d.PriceCentsPerT * loss * q.Days / 10000,
 			RiskCentsPerT:     pct(d.PriceCentsPerT, d.RiskBps),
-			FeeCentsPerT:      pct(d.PriceCentsPerT, d.FeeBps),
 			Corridor:          rule.Status, Documents: rule.Documents, DestPoint: d.Location.Point, BuyerGrade: d.BuyerGrade}
+		if d.PriceCentsPerT > 0 {
+			sp, err := escrow.ComputeSplit(d.PriceCentsPerT, env.Fees, escrow.QuoteOptions{Kind: "rescue_sale", At: env.Now})
+			if err != nil {
+				return Option{}, "", err
+			}
+			o.FeeCentsPerT, o.FeeWaiver, o.BuyerFeeCentsPerT = sp.SellerFeeMinor, sp.Waiver, sp.BuyerFeeMinor
+		}
 		o.NetCentsPerT = o.PriceCentsPerT - o.PrepCentsPerT - o.FreightCentsPerT - o.DutyCentsPerT - o.SpoilageCentsPerT - o.RiskCentsPerT - o.FeeCentsPerT
 		if rule.Status == logistics.Flagged && rule.Note != "" {
 			o.Flags = append(o.Flags, rule.Note)

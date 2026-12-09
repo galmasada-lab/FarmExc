@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 )
 
@@ -23,6 +25,7 @@ const (
 	EscrowReleased = "released"
 	EscrowDisputed = "disputed"
 	EscrowRefunded = "refunded"
+	EscrowSettled  = "settled" // dispute settled: part paid to the farmer, the rest refunded
 )
 
 // DefaultMaxDefectBps is the agreed defect tolerance when the deal does not set one (5%).
@@ -50,21 +53,78 @@ type Inspection struct {
 	TSMs   int64  `json:"tsMs"`
 }
 
-// Escrow is a rescue deal's simulated escrow.
+// Escrow is a rescue deal's simulated escrow. Its money is priced by the unified fee engine
+// (package escrow), the same split, payouts and balances a deal escrow with a provider has.
 type Escrow struct {
-	State       string      `json:"state"`
-	AmountCents int64       `json:"amountCents"`
-	Spec        Spec        `json:"spec"`
-	Inspection  *Inspection `json:"inspection,omitempty"`
-	Resolution  string      `json:"resolution,omitempty"` // the operator's note on a settled dispute
-	Simulated   bool        `json:"simulated"`
+	State       string `json:"state"`
+	AmountCents int64  `json:"amountCents"` // goods amount (gross)
+	// Split is the price of the deal: gross, the buyer's and seller's platform fee (the farmer's
+	// waived in the first year), what the buyer funds and what the farmer nets.
+	Split escrow.Split `json:"split"`
+	// Payouts are the release, settlement or refund movements; Totals sums them.
+	Payouts    []escrow.Payout `json:"payouts,omitempty"`
+	Totals     escrow.Totals   `json:"totals"`
+	Spec       Spec            `json:"spec"`
+	Inspection *Inspection     `json:"inspection,omitempty"`
+	Resolution string          `json:"resolution,omitempty"` // the operator's note on a settled dispute
+	Simulated  bool            `json:"simulated"`
 }
 
 // amountCents is kg × price per tonne, rounded to the cent.
 func amountCents(kg, centsPerT int64) int64 { return (kg*centsPerT + 500) / 1000 }
 
-func newEscrow(kg, centsPerT int64, grade string) Escrow {
-	return Escrow{State: EscrowHeld, AmountCents: amountCents(kg, centsPerT), Spec: Spec{Grade: grade, MaxDefectBps: DefaultMaxDefectBps}, Simulated: true}
+func newEscrow(kg, centsPerT int64, grade string, fees escrow.FeePolicy, at time.Time) Escrow {
+	e := Escrow{State: EscrowHeld, AmountCents: amountCents(kg, centsPerT), Spec: Spec{Grade: grade, MaxDefectBps: DefaultMaxDefectBps}, Simulated: true}
+	e.price(fees, at)
+	return e
+}
+
+// price sets the split (once) and the held balance. A zero amount has no fees.
+func (e *Escrow) price(fees escrow.FeePolicy, at time.Time) {
+	if e.Split.GrossMinor != 0 || e.AmountCents <= 0 {
+		return
+	}
+	sp, err := escrow.ComputeSplit(e.AmountCents, fees, escrow.QuoteOptions{Kind: "rescue_sale", At: at})
+	if err != nil { // only an amount beyond escrow.MaxAmountMinor; keep it unpriced
+		sp = escrow.Split{GrossMinor: e.AmountCents, BuyerPaysMinor: e.AmountCents, SellerNetMinor: e.AmountCents, Fees: []escrow.FeeAmount{}}
+	}
+	e.Split = sp
+	if e.State == EscrowHeld || e.State == EscrowDisputed {
+		e.Totals.HeldMinor = sp.BuyerPaysMinor
+	}
+}
+
+// pay moves goods out of escrow to the farmer (release) or the buyer (refund).
+func (e *Escrow) pay(kind string, goods int64, seller, buyer, note string, now time.Time) error {
+	if goods == 0 {
+		return nil
+	}
+	p, err := escrow.PayoutFor(e.Split, kind, e.Totals.Done(), goods)
+	if err != nil {
+		return err
+	}
+	for i := range p.Lines {
+		switch p.Lines[i].Party {
+		case "seller":
+			p.Lines[i].Party = seller
+		case "buyer":
+			p.Lines[i].Party = buyer
+		}
+	}
+	p.AtMs, p.Note = now.UnixMilli(), note
+	e.Payouts = append(e.Payouts, p)
+	e.Totals.Add(p)
+	return nil
+}
+
+// left is the goods amount still held.
+func (e *Escrow) left() int64 { return e.Split.GrossMinor - e.Totals.Done() }
+
+// Resolution is the operator's decision on a disputed rescue escrow.
+type Resolution struct {
+	Outcome     string `json:"outcome"`               // release | refund | settle
+	SellerCents int64  `json:"sellerCents,omitempty"` // settle: goods amount paid to the farmer
+	Note        string `json:"note"`
 }
 
 var (
@@ -160,9 +220,13 @@ func (s *Service) Inspect(ctx context.Context, buyer, id string, in InspectionIn
 		return ShipmentView{}, fmt.Errorf("%w: %v", ErrState, err)
 	}
 	v.Escrow.Inspection = &Inspection{InspectionInput: in, Passed: ok, Reason: reason, TSMs: now.UnixMilli()}
-	v.Escrow.State = EscrowReleased
-	if !ok {
-		v.Escrow.State = EscrowDisputed
+	v.Escrow.price(s.fees(), now)
+	v.Escrow.State = EscrowDisputed
+	if ok {
+		v.Escrow.State = EscrowReleased
+		if err := v.Escrow.pay(escrow.PayoutRelease, v.Escrow.left(), v.Farmer, v.Buyer, "inspection passed", now); err != nil {
+			return ShipmentView{}, err
+		}
 	}
 	if err := s.saveShipment(ctx, tx, v); err != nil {
 		return ShipmentView{}, err
@@ -176,10 +240,18 @@ func (s *Service) Inspect(ctx context.Context, buyer, id string, in InspectionIn
 	return v, tx.Commit()
 }
 
-// Resolve is the operator settling a disputed escrow: release to the farmer or refund the buyer.
-func (s *Service) Resolve(ctx context.Context, operator, id string, release bool, note string) (ShipmentView, error) {
+// Resolve is the operator settling a disputed escrow: release to the farmer, refund the buyer
+// (no platform fee on a refund), or settle: SellerCents of the goods amount to the farmer, the rest
+// refunded, with the fees scaled to each part.
+func (s *Service) Resolve(ctx context.Context, operator, id string, r Resolution) (ShipmentView, error) {
+	note := r.Note
 	if err := text("note", note, 200, true); err != nil {
 		return ShipmentView{}, err
+	}
+	switch r.Outcome {
+	case escrow.OutcomeRelease, escrow.OutcomeRefund, escrow.OutcomeSettle:
+	default:
+		return ShipmentView{}, invalid("outcome must be release, refund or settle")
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -193,17 +265,42 @@ func (s *Service) Resolve(ctx context.Context, operator, id string, release bool
 	if v.Escrow.State != EscrowDisputed {
 		return ShipmentView{}, ErrState
 	}
-	v.Escrow.State, v.Escrow.Resolution = EscrowRefunded, note
-	if release {
+	now := s.now()
+	v.Escrow.price(s.fees(), now)
+	left := v.Escrow.left()
+	toSeller := int64(0)
+	switch r.Outcome {
+	case escrow.OutcomeRelease:
+		toSeller = left
+	case escrow.OutcomeSettle:
+		if r.SellerCents <= 0 || r.SellerCents >= left {
+			return ShipmentView{}, invalid("a settlement pays the farmer from 1 to %d cents of the %d held (use release or refund for all of it)", left-1, left)
+		}
+		toSeller = r.SellerCents
+	}
+	if err := v.Escrow.pay(escrow.PayoutRelease, toSeller, v.Farmer, v.Buyer, note, now); err != nil {
+		return ShipmentView{}, invalid("%v", err)
+	}
+	if err := v.Escrow.pay(escrow.PayoutRefund, left-toSeller, v.Farmer, v.Buyer, note, now); err != nil {
+		return ShipmentView{}, invalid("%v", err)
+	}
+	v.Escrow.Resolution = note
+	switch {
+	case toSeller == left:
 		v.Escrow.State = EscrowReleased
+	case toSeller == 0:
+		v.Escrow.State = EscrowRefunded
+	default:
+		v.Escrow.State = EscrowSettled
 	}
 	if err := s.saveShipment(ctx, tx, v); err != nil {
 		return ShipmentView{}, err
 	}
 	if err := s.event(ctx, tx, operator, "escrow_resolved_"+v.Escrow.State, v.LotID, struct {
-		ID   string `json:"id"`
-		Note string `json:"note"`
-	}{id, note}); err != nil {
+		ID          string `json:"id"`
+		Note        string `json:"note"`
+		SellerCents int64  `json:"sellerCents"`
+	}{id, note, toSeller}); err != nil {
 		return ShipmentView{}, err
 	}
 	return v, tx.Commit()

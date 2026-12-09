@@ -1,6 +1,7 @@
 package rescue
 
 import (
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"time"
 
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
@@ -40,9 +41,6 @@ type Destination struct {
 	CapacityKg     int64    `json:"capacityKg"` // 0 = unlimited
 	Grades         []string `json:"grades,omitempty"`
 	RiskBps        int64    `json:"riskBps"` // expected rejection / counterparty loss on revenue
-	// FarmExc's fee charged to the seller. Default 0: farmers are founding members, free for the
-	// first year (D10); fees are configurable per destination for later.
-	FeeBps int64 `json:"feeBps"`
 	// Account is the FarmExc participant account that acts for this buyer: it alone may accept
 	// offers made to this destination or place standing orders for it. Empty: not on FarmExc yet.
 	Account string `json:"account,omitempty"`
@@ -57,6 +55,9 @@ type Env struct {
 	Rates     logistics.RateSource
 	Corridors *logistics.Corridors
 	Now       time.Time
+	// Fees is the unified fee policy (package escrow): the seller's platform fee is part of every
+	// option's net, waived for farmers in their first year. Zero value: no fee.
+	Fees escrow.FeePolicy
 }
 
 func daysBetween(a, b time.Time) int64 { return int64(b.Sub(a) / (24 * time.Hour)) }

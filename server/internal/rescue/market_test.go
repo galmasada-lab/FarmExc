@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 	"github.com/galmasada-lab/farmexc/server/internal/pgtest"
 )
@@ -310,7 +311,7 @@ func TestStandingOrdersAndShipments(t *testing.T) {
 	if _, err := s.Inspect(ctx, "buyer-crisps", id, pass); !errors.Is(err, ErrState) {
 		t.Fatal("inspected twice")
 	}
-	if _, err := s.Resolve(ctx, "ops", id, true, "no dispute"); !errors.Is(err, ErrState) {
+	if _, err := s.Resolve(ctx, "ops", id, Resolution{Outcome: "release", Note: "no dispute"}); !errors.Is(err, ErrState) {
 		t.Fatal("resolved an undisputed escrow")
 	}
 	if _, err := s.AdvanceShipment(ctx, "", "shp-404", logistics.Arrived, ""); !errors.Is(err, ErrNotFound) {
@@ -360,20 +361,20 @@ func TestEscrowDisputeAndRefund(t *testing.T) {
 	if ds, _ := s.Disputes(ctx); len(ds) != 1 || ds[0].ID != d.Shipment.ID {
 		t.Fatalf("disputes %+v", ds)
 	}
-	if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, false, ""); !errors.Is(err, ErrInvalid) {
+	if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, Resolution{Outcome: "refund", Note: ""}); !errors.Is(err, ErrInvalid) {
 		t.Fatal("resolved without a note")
 	}
-	sh, err = s.Resolve(ctx, "ops", d.Shipment.ID, false, "surveyor confirmed grade B")
+	sh, err = s.Resolve(ctx, "ops", d.Shipment.ID, Resolution{Outcome: "refund", Note: "surveyor confirmed grade B"})
 	if err != nil || sh.Escrow.State != EscrowRefunded || sh.Escrow.Resolution != "surveyor confirmed grade B" {
 		t.Fatalf("%+v %v", sh.Escrow, err)
 	}
 	if ds, _ := s.Disputes(ctx); len(ds) != 0 {
 		t.Fatal("settled dispute still listed")
 	}
-	if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, true, "again"); !errors.Is(err, ErrState) {
+	if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, Resolution{Outcome: "release", Note: "again"}); !errors.Is(err, ErrState) {
 		t.Fatal("resolved twice")
 	}
-	if _, err := s.Resolve(ctx, "ops", "shp-404", true, "x"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.Resolve(ctx, "ops", "shp-404", Resolution{Outcome: "release", Note: "x"}); !errors.Is(err, ErrNotFound) {
 		t.Fatal("unknown shipment")
 	}
 
@@ -384,7 +385,7 @@ func TestEscrowDisputeAndRefund(t *testing.T) {
 	if sh.Escrow.State != EscrowDisputed {
 		t.Fatalf("%+v", sh.Escrow)
 	}
-	if sh, _ = s.Resolve(ctx, "ops", d2.Shipment.ID, true, "defects within the buyer's own sorting loss"); sh.Escrow.State != EscrowReleased {
+	if sh, _ = s.Resolve(ctx, "ops", d2.Shipment.ID, Resolution{Outcome: "release", Note: "defects within the buyer's own sorting loss"}); sh.Escrow.State != EscrowReleased {
 		t.Fatalf("%+v", sh.Escrow)
 	}
 
@@ -392,5 +393,84 @@ func TestEscrowDisputeAndRefund(t *testing.T) {
 	d3 := standingSale(t, s, "farmer-c", "A", 5000)
 	if sh, err = s.AdvanceShipment(ctx, "ops", d3.Shipment.ID, logistics.Cancelled, "truck unavailable"); err != nil || sh.Escrow.State != EscrowRefunded {
 		t.Fatalf("%+v %v", sh.Escrow, err)
+	}
+}
+
+// TestRescueFeesWaiverSettleAndCancel: rescue sales are priced by the unified fee engine. The
+// farmer's platform fee is waived in the first year; after it the fee is part of every option's
+// net and of the escrow split. A dispute can be settled in part; a cancellation refunds with no fee.
+func TestRescueFeesWaiverSettleAndCancel(t *testing.T) {
+	s, c := openMarket(t)
+	ctx := context.Background()
+
+	// Default policy, no end date: the farmer's 0.5% is waived.
+	d := standingSale(t, s, "farmer-a", "A", 10000)
+	esc := d.Shipment.Escrow
+	if esc.Split.GrossMinor != esc.AmountCents || esc.Split.SellerFeeMinor != 0 || esc.Split.Waiver != escrow.WaiverFarmerFirstYear ||
+		esc.Split.WaivedMinor != (esc.AmountCents*50+5000)/10000 || esc.Split.SellerNetMinor != esc.AmountCents || esc.Totals.HeldMinor != esc.AmountCents {
+		t.Fatalf("waived split %+v totals %+v", esc.Split, esc.Totals)
+	}
+	lot, err := s.Submit(ctx, "farmer-w", bdInput("A", 10000, 8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	val, err := s.Options(ctx, "farmer-w", lot.ID)
+	if err != nil || len(val.Options) == 0 {
+		t.Fatal(err)
+	}
+	for _, o := range val.Options {
+		if !o.Fallback && o.PriceCentsPerT > 0 && (o.FeeCentsPerT != 0 || o.FeeWaiver != escrow.WaiverFarmerFirstYear) {
+			t.Fatalf("waived option %+v", o)
+		}
+	}
+
+	// The waiver ended and the buyer pays half: both sides carry 0.5% each.
+	s.Fees = &escrow.FeePolicy{Bps: 100, BuyerSharePct: 50, FarmerFreeUntil: c.now().Add(-time.Hour)}
+	val, _ = s.Options(ctx, "farmer-w", lot.ID)
+	for _, o := range val.Options {
+		if o.Fallback || o.PriceCentsPerT <= 0 {
+			continue
+		}
+		want := (o.PriceCentsPerT*100 + 5000) / 10000
+		if o.FeeCentsPerT != want-want/2 || o.BuyerFeeCentsPerT != want/2 || o.FeeWaiver != "" {
+			t.Fatalf("charged option %+v", o)
+		}
+	}
+	d2 := standingSale(t, s, "farmer-b", "A", 8000)
+	sp := d2.Shipment.Escrow.Split
+	if sp.SellerFeeMinor == 0 || sp.BuyerFeeMinor == 0 || sp.BuyerPaysMinor != sp.GrossMinor+sp.BuyerFeeMinor || sp.SellerNetMinor != sp.GrossMinor-sp.SellerFeeMinor {
+		t.Fatalf("charged split %+v", sp)
+	}
+	arrive(t, s, d2.Shipment.ID)
+	if _, err := s.Inspect(ctx, "buyer-crisps", d2.Shipment.ID, InspectionInput{Grade: "A", DefectBps: 2000}); err != nil {
+		t.Fatal(err)
+	}
+	gross := sp.GrossMinor
+	for _, bad := range []Resolution{{Outcome: "settle", SellerCents: 0, Note: "x"}, {Outcome: "settle", SellerCents: gross, Note: "x"}, {Outcome: "split", Note: "x"}} {
+		if _, err := s.Resolve(ctx, "ops", d2.Shipment.ID, bad); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%+v: %v", bad, err)
+		}
+	}
+	part := gross * 6 / 10
+	sh, err := s.Resolve(ctx, "ops", d2.Shipment.ID, Resolution{Outcome: "settle", SellerCents: part, Note: "60% usable after sorting"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tot := sh.Escrow.Totals
+	if sh.Escrow.State != EscrowSettled || len(sh.Escrow.Payouts) != 2 || tot.HeldMinor != 0 || tot.ReleasedGoodsMinor != part ||
+		tot.RefundedGoodsMinor != gross-part || tot.ToSellerMinor+tot.ToBuyerMinor+tot.PlatformMinor != sp.BuyerPaysMinor ||
+		sh.Escrow.Payouts[0].Lines[0].Party != "farmer-b" || sh.Escrow.Payouts[1].Lines[0].Party != "buyer-crisps" {
+		t.Fatalf("settled %s %+v %+v", sh.Escrow.State, tot, sh.Escrow.Payouts)
+	}
+	if ds, _ := s.Disputes(ctx); len(ds) != 0 {
+		t.Fatal("settled dispute still listed")
+	}
+
+	// Cancellation: everything back to the buyer, no platform fee.
+	d3 := standingSale(t, s, "farmer-c", "A", 5000)
+	sh, err = s.AdvanceShipment(ctx, "ops", d3.Shipment.ID, logistics.Cancelled, "truck unavailable")
+	if err != nil || sh.Escrow.State != EscrowRefunded || sh.Escrow.Totals.ToBuyerMinor != sh.Escrow.Split.BuyerPaysMinor ||
+		sh.Escrow.Totals.PlatformMinor != 0 || sh.Escrow.Totals.HeldMinor != 0 {
+		t.Fatalf("cancelled %+v %v", sh.Escrow, err)
 	}
 }

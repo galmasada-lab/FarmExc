@@ -26,6 +26,8 @@ function seed(ex: MockExchange) {
       units: 50,
       priceCents: 22_900,
       notionalCents: 1_145_000,
+      sellerFeeCents: 50,
+      buyerFeeCents: 150,
       state: "inspected",
       receiptId: 12,
       deadline: deadline(-20),
@@ -152,6 +154,10 @@ test("positions, margin and deliveries match the exchange's figures", async ({ p
   const d = page.getByTestId("delivery");
   await expect(d.nth(0)).toContainText("Sold 1 FX-WHT-SPOT @ 229.00");
   await expect(d.nth(0).getByTestId("delivery-next")).toHaveText("Inspection passed: waiting for the buyer to accept.");
+  // Gross held in escrow, this side's trading fee and the net it receives.
+  await expect(d.nth(0).getByTestId("delivery-money")).toContainText("$11,450.00");
+  await expect(d.nth(0).getByTestId("delivery-fee")).toHaveText("$0.50");
+  await expect(d.nth(0).getByTestId("delivery-net")).toHaveText("$11,449.50");
   await expect(d.nth(1)).toContainText("Sold 1 FX-WHT-SPOT @ 230.50");
   await expect(d.nth(1).getByTestId("delivery-next")).toHaveText("Ship a warehouse receipt for 50 units (due in 1 day 6 h).");
   await expect(d.nth(2)).toContainText("Bought 2 FX-CRN-SPOT");

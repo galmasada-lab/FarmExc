@@ -63,7 +63,7 @@ func TestGradeChargedInRanking(t *testing.T) {
 		if _, err := s.Inspect(ctx, "buyer-crisps", d.Shipment.ID, InspectionInput{Grade: "C"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, true, "buyer's claim not upheld"); err != nil {
+		if _, err := s.Resolve(ctx, "ops", d.Shipment.ID, Resolution{Outcome: "release", Note: "buyer's claim not upheld"}); err != nil {
 			t.Fatal(err)
 		}
 	}

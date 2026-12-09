@@ -30,12 +30,25 @@ export function saveDataChoices(token: string, c: DataChoices, f?: Fetch): Promi
   return call<DataChoices>("/api/v1/profile/consent", { method: "PUT", token, body: JSON.stringify(body) }, f);
 }
 
+/** The fee on escrowed deals and No Harvest Wasted sales (the unified fee engine). */
+export interface EscrowFees {
+  provider: string;
+  live: boolean;
+  platformFeeBps: number;
+  platformFeeBuyerSharePct: number;
+  providerFee: { bps: number; fixedMinor: number; paidBy: "seller" | "buyer" | "platform" };
+  farmerWaiver: boolean;
+  farmerFreeUntil: string;
+}
+
 export interface Fees {
   takerCents: number;
   makerCents: number;
   membershipCents: number;
   farmerFreeYears: number;
   plan: string;
+  /** Null when the escrow layer is off. */
+  escrow?: EscrowFees | null;
 }
 
 export function getFees(f?: Fetch): Promise<Fees> {

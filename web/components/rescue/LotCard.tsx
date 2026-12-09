@@ -5,7 +5,7 @@ import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
 import { gradeText } from "@/lib/rescue-market";
 import { SellFast } from "./SellFast";
-import { KIND_LABEL, formatKg, formatPerKg, getOptions, withdrawLot, type Lot, type Valuation } from "@/lib/rescue";
+import { KIND_LABEL, formatKg, formatPerKg, getOptions, withdrawLot, type Lot, type Option, type Valuation } from "@/lib/rescue";
 
 /** One of the farmer's lots: clock, status, and on request its ranked destinations. */
 export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lot; onChanged: () => void }) {
@@ -124,7 +124,9 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
               price floor).
             </p>
           )}
-          <p className="mt-1 text-xs text-muted">Freight is estimated from rate tables until carriers quote live. All buyers and prices are simulated.</p>
+          <p className="mt-1 text-xs text-muted" data-testid="option-fee-note">
+            {feeNote(val.options)} Freight is estimated from rate tables until carriers quote live. All buyers and prices are simulated.
+          </p>
         </div>
       )}
       {open && val && lot.status === "open" && lot.kg > 0 && (
@@ -141,4 +143,13 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
       )}
     </article>
   );
+}
+
+/** One line on the FarmExc fee in the costs: waived in the farmers' first year, or its amount. */
+function feeNote(options: Option[]): string {
+  const priced = options.filter((o) => !o.fallback && o.priceCentsPerT > 0);
+  if (priced.length === 0) return "";
+  if (priced.every((o) => o.feeCentsPerT === 0 && o.feeWaiver)) return "Costs include no FarmExc fee: it is waived in farmers' first year.";
+  const top = priced[0]!;
+  return `Costs include the FarmExc platform fee (${formatPerKg(top.feeCentsPerT)} on ${top.destName}).`;
 }

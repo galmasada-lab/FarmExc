@@ -93,6 +93,10 @@ func TestReleaseHappyPath(t *testing.T) {
 		!es[0].Deadline.Equal(t0.AddDate(0, 0, 2)) {
 		t.Fatalf("escrow after the trade: %+v %v", es, err)
 	}
+	// Trading fees per side (alice took: taker $1.50 × 2; bob rested: maker $0.50 × 2).
+	if es[0].BuyerFeeCents != 300 || es[0].SellerFeeCents != 100 {
+		t.Fatalf("trading fees on the escrow: buyer %d seller %d", es[0].BuyerFeeCents, es[0].SellerFeeCents)
+	}
 	if e.bal(t, "alice", ledger.Settlement) != n {
 		t.Fatal("buyer's cash not in escrow")
 	}

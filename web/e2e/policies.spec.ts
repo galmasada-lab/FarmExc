@@ -33,8 +33,29 @@ test("fee page shows the exchange's own schedule", async ({ page }) => {
   await expect(rows.nth(0)).toContainText("first year");
   await expect(rows.nth(1)).toContainText("$1.75 per contract");
   await expect(rows.nth(2)).toContainText("$0.50 per contract");
+  await expect(rows.nth(3)).toContainText("Trading fee kept");
+  // Escrowed deals and rescue sales: percentage fee, who pays it, the farmers' waiver, the provider apart.
+  const esc = page.getByTestId("escrow-fee-schedule").getByTestId("fee-row");
+  await expect(esc.nth(0)).toContainText("0.5% of the goods amount");
+  await expect(esc.nth(0)).toContainText("Paid by the seller");
+  await expect(esc.nth(1)).toContainText("Free");
+  await expect(esc.nth(2)).toContainText("None");
+  await expect(esc.nth(3)).toContainText("No platform fee");
+  await expect(page.getByText("There are no others")).toHaveCount(0);
   expect(await layoutProblems(page)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
+});
+
+test("fee page shows a split fee and a provider fee as the server sets them", async ({ page }) => {
+  const ex = await mockApi(page);
+  ex.fees.escrow = { ...ex.fees.escrow, platformFeeBps: 100, platformFeeBuyerSharePct: 50, providerFee: { bps: 30, fixedMinor: 0, paidBy: "platform" }, farmerWaiver: false };
+  await open(page, "/fees/", 1280);
+  const esc = page.getByTestId("escrow-fee-schedule").getByTestId("fee-row");
+  await expect(esc.nth(0)).toContainText("1% of the goods amount");
+  await expect(esc.nth(0)).toContainText("the buyer pays 50% of it, the seller 50%");
+  await expect(esc.nth(1)).toContainText("first year has ended");
+  await expect(esc.nth(2)).toContainText("0.3% of the goods amount");
+  await expect(esc.nth(2)).toContainText("FarmExc absorbs it");
 });
 
 test("fee page says so when the exchange is down", async ({ page }) => {

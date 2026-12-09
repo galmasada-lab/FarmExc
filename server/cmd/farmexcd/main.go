@@ -296,6 +296,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	detector := surveillance.New(surveillance.Config{}, alerts.Raise)
 	profiles := &kyc.Service{DB: l.DB, Now: now, OnOwners: detector.SetOwners}
 	rescueSvc := rescue.NewService(l.DB, now)
+	rescueSvc.Fees = &c.Escrow.Fees                   // one fee engine for escrowed deals and rescue sales
 	if err := rescueSvc.Init(ctx, true); err != nil { // simulated demo destinations (D1)
 		alerts.Close()
 		l.Close()
@@ -333,7 +334,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	escrowLayer := escrow.Build(c.Escrow, &escrow.Records{Store: escrowStore, Now: now, Log: log})
 	log.Info("escrow layer", "provider", escrowLayer.Provider.Name(), "live", escrowLayer.Provider.Live(),
-		"platformFeeBps", c.Escrow.Fees.Bps, "webhooks", len(c.Escrow.WebhookSecret) > 0)
+		"platformFeeBps", c.Escrow.Fees.Bps, "buyerSharePct", c.Escrow.Fees.BuyerSharePct, "providerFeeBps", c.Escrow.Fees.Provider.Bps, "webhooks", len(c.Escrow.WebhookSecret) > 0)
 	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
 		flows.OnCommit(id, e, applied)
 		poster.OnCommit(id, e, applied)

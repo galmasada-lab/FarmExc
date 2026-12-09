@@ -396,3 +396,74 @@ test("rescue disputes: a failed inspection is settled with a note for both parti
   expect(sh?.escrow).toMatchObject({ state: "released", resolution: "surveyor found grade A after sorting" });
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("rescue disputes: the operator settles part to the farmer, with gross and net shown first", async ({ page }) => {
+  let sh: Shipment | undefined;
+  await desk(page, 1280, (ex) => {
+    seed(ex);
+    sh = rescueOf.get(ex)!.shipments.find((s) => s.id === "shp-arrived")!;
+    sh.state = "inspected";
+    sh.escrow = { ...sh.escrow, state: "disputed", inspection: { grade: "A", defectBps: 2_000, passed: false, reason: "20% out of spec is above the agreed 5%", tsMs: 1 } };
+  });
+  const row = page.getByTestId("admin-rescue-disputes").getByTestId("rescue-dispute");
+  const gross = sh!.escrow.amountCents;
+  const split = row.getByTestId("dispute-split");
+  await expect(split.getByTestId("money-gross")).toHaveText(`$${(gross / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`);
+  await expect(split).toContainText("waived: farmers' first year");
+  await expect(row.getByRole("button", { name: "Settle" })).toBeDisabled();
+  const part = Math.round((gross * 0.6) / 100); // whole dollars
+  await row.getByTestId("settle-amount").fill(String(part));
+  await expect(row.getByTestId("settle-preview")).toContainText(`Farmer receives $${part.toLocaleString("en-US")}.00`);
+  await row.getByLabel("Decision note (shown to both)").fill("60% usable after sorting");
+  await row.getByRole("button", { name: "Settle" }).click();
+  await expect(page.getByTestId("admin-rescue-disputes").getByRole("status")).toContainText("settled:");
+  expect(sh?.escrow).toMatchObject({ state: "settled", resolution: "60% usable after sorting" });
+  expect(sh?.escrow.totals?.toSellerMinor).toBe(part * 100);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test("deal escrows: each deal shows gross, both sides' fees and the net", async ({ page }) => {
+  await desk(page, 1280, (ex) => {
+    seed(ex);
+    ex.dealEscrows.push({
+      id: "esc_1",
+      provider: "sandbox",
+      reference: { kind: "direct", dealId: "po-7" },
+      buyer: "mill-co",
+      seller: "plains-coop",
+      amountMinor: 1_000_000,
+      currency: "USD",
+      split: {
+        grossMinor: 1_000_000,
+        buyerFeeMinor: 5_000,
+        sellerFeeMinor: 5_000,
+        platformMinor: 10_000,
+        providerFeeMinor: 3_000,
+        providerFeePaidBy: "platform",
+        otherBuyerFeesMinor: 0,
+        otherSellerFeesMinor: 0,
+        buyerPaysMinor: 1_005_000,
+        sellerNetMinor: 995_000,
+        platformNetMinor: 7_000,
+        fees: [],
+      },
+      payouts: [],
+      totals: { releasedGoodsMinor: 300_000, refundedGoodsMinor: 0, toSellerMinor: 298_500, toBuyerMinor: 0, platformMinor: 3_000, providerFeeMinor: 900, otherFeesMinor: 0, heldMinor: 703_500 },
+      status: "in_transit",
+    });
+  });
+  const row = page.getByTestId("admin-deal-escrows").getByTestId("deal-escrow");
+  await expect(row).toHaveCount(1);
+  const s = row.getByTestId("deal-split");
+  await expect(s.getByTestId("money-gross")).toHaveText("$10,000.00");
+  await expect(s.getByTestId("money-buyer-fee")).toHaveText("$50.00");
+  await expect(s.getByTestId("money-seller-fee")).toHaveText("$50.00");
+  await expect(s.getByTestId("money-provider-fee")).toHaveText("$30.00");
+  await expect(s).toContainText("paid by FarmExc");
+  await expect(s.getByTestId("money-buyer-pays")).toHaveText("$10,050.00");
+  await expect(s.getByTestId("money-seller-net")).toHaveText("$9,950.00");
+  await expect(s.getByTestId("money-paid-seller")).toHaveText("$2,985.00");
+  await expect(s.getByTestId("money-held")).toHaveText("$7,035.00");
+  await expect(row.getByRole("button", { name: "Release part" })).toBeDisabled();
+  expect(await axeViolations(page)).toEqual([]);
+});

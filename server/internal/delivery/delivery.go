@@ -96,20 +96,25 @@ type Inspection struct {
 
 // Escrow is one spot trade's delivery.
 type Escrow struct {
-	ID            string       `json:"id"`
-	Symbol        string       `json:"symbol"`
-	Product       string       `json:"product"`
-	Buyer         string       `json:"buyer"`
-	Seller        string       `json:"seller"`
-	Qty           int64        `json:"qty"`
-	Units         int64        `json:"units"`
-	PriceCents    int64        `json:"priceCents"`
-	NotionalCents int64        `json:"notionalCents"`
-	State         string       `json:"state"`
-	ReceiptID     int64        `json:"receiptId,omitempty"`
-	Deadline      time.Time    `json:"deadline"`
-	Events        []Event      `json:"events,omitempty"`
-	Inspections   []Inspection `json:"inspections,omitempty"`
+	ID            string `json:"id"`
+	Symbol        string `json:"symbol"`
+	Product       string `json:"product"`
+	Buyer         string `json:"buyer"`
+	Seller        string `json:"seller"`
+	Qty           int64  `json:"qty"`
+	Units         int64  `json:"units"`
+	PriceCents    int64  `json:"priceCents"`
+	NotionalCents int64  `json:"notionalCents"` // gross: what the buyer's cash moved into escrow
+	// BuyerFeeCents and SellerFeeCents are the exchange trading fees (taker/maker, per contract)
+	// each side was charged when the trade executed. They are not part of the escrow and stay
+	// charged whatever happens to the delivery.
+	BuyerFeeCents  int64        `json:"buyerFeeCents"`
+	SellerFeeCents int64        `json:"sellerFeeCents"`
+	State          string       `json:"state"`
+	ReceiptID      int64        `json:"receiptId,omitempty"`
+	Deadline       time.Time    `json:"deadline"`
+	Events         []Event      `json:"events,omitempty"`
+	Inspections    []Inspection `json:"inspections,omitempty"`
 }
 
 var textRe = regexp.MustCompile(`^[\p{L}\p{N} .,:;()/'&+_-]{1,80}$`)
@@ -170,13 +175,20 @@ func (s *Service) Receipts(ctx context.Context, owner string) ([]Receipt, error)
 	return out, rows.Err()
 }
 
-const escrowCols = `id, symbol, product, buyer, seller, qty, units, price_cents, notional_cents, state, coalesce(receipt_id, 0), deadline`
+// tradeFee is minus the sum of an account's postings in the trade's ledger entry: the cash →
+// settlement move of a spot buyer nets to zero, so only the trading fee remains.
+const tradeFee = `COALESCE((SELECT -sum(p.amount_minor) FROM journal_entries je JOIN postings p ON p.entry_id = je.id
+	JOIN accounts a ON a.id = p.account_id WHERE je.ref_type = 'trade' AND je.ref_id = escrows.id AND a.owner = escrows.%s), 0)`
+
+var escrowCols = `id, symbol, product, buyer, seller, qty, units, price_cents, notional_cents, state, coalesce(receipt_id, 0), deadline, ` +
+	fmt.Sprintf(tradeFee, "buyer") + `, ` + fmt.Sprintf(tradeFee, "seller")
 
 type scanner interface{ Scan(...any) error }
 
 func scanEscrow(r scanner) (Escrow, error) {
 	var e Escrow
-	err := r.Scan(&e.ID, &e.Symbol, &e.Product, &e.Buyer, &e.Seller, &e.Qty, &e.Units, &e.PriceCents, &e.NotionalCents, &e.State, &e.ReceiptID, &e.Deadline)
+	err := r.Scan(&e.ID, &e.Symbol, &e.Product, &e.Buyer, &e.Seller, &e.Qty, &e.Units, &e.PriceCents, &e.NotionalCents, &e.State, &e.ReceiptID, &e.Deadline,
+		&e.BuyerFeeCents, &e.SellerFeeCents)
 	e.Deadline = e.Deadline.UTC()
 	return e, err
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"sort"
 	"strings"
 	"time"
@@ -48,6 +49,15 @@ type Service struct {
 	Now       func() time.Time
 	// Notifier, if set, also sends alerts over an outside channel (R4). Off by default.
 	Notifier Notifier
+	// Fees is the unified fee policy (package escrow) for rescue sales; nil = the default.
+	Fees *escrow.FeePolicy
+}
+
+func (s *Service) fees() escrow.FeePolicy {
+	if s.Fees != nil {
+		return *s.Fees
+	}
+	return escrow.DefaultFeePolicy
 }
 
 // NewService returns a service with the default catalogue and v0 rate tables.
@@ -64,7 +74,7 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) env() Env {
-	return Env{Catalog: s.Catalog, Rates: s.Rates, Corridors: s.Corridors, Now: s.now()}
+	return Env{Catalog: s.Catalog, Rates: s.Rates, Corridors: s.Corridors, Now: s.now(), Fees: s.fees()}
 }
 
 // Init creates the tables. With demo set and no destinations on file, it loads the simulated
@@ -437,8 +447,8 @@ func (s *Service) ValidateDestination(d Destination) error {
 	if d.Account != "" && !auth.ValidAccount(d.Account, auth.RoleTrader) {
 		return invalid("account must be a participant account name")
 	}
-	if d.PriceCentsPerT < 0 || d.CapacityKg < 0 || d.RiskBps < 0 || d.RiskBps > 10000 || d.FeeBps < 0 || d.FeeBps > 10000 {
-		return invalid("price, capacity, risk and fee must be in range")
+	if d.PriceCentsPerT < 0 || d.CapacityKg < 0 || d.RiskBps < 0 || d.RiskBps > 10000 {
+		return invalid("price, capacity and risk must be in range")
 	}
 	return nil
 }

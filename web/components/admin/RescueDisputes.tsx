@@ -1,23 +1,41 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
+import { SplitBreakdown } from "@/components/money/SplitBreakdown";
+import { formatMinor, previewSettlement } from "@/lib/fees";
+import { parsePriceToCents } from "@/lib/money";
 import { formatDollars, formatKg, formatPerKg } from "@/lib/rescue";
-import { bpsPct, getDisputes, resolveDispute, type Shipment } from "@/lib/rescue-market";
+import { bpsPct, getDisputes, resolveDispute, type Outcome, type Shipment } from "@/lib/rescue-market";
 import { btnSm, card, field } from "./ui";
 
 function Row({ token, s, onDone }: { token: string; s: Shipment; onDone: (msg: string) => void }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [toFarmer, setToFarmer] = useState("");
   const id = useId();
+  const settleId = useId();
   const insp = s.escrow.inspection;
-  const act = async (release: boolean) => {
+  const split = s.escrow.split;
+  const done = (s.escrow.totals?.releasedGoodsMinor ?? 0) + (s.escrow.totals?.refundedGoodsMinor ?? 0);
+  const settleCents = parsePriceToCents(toFarmer);
+  const preview = split && settleCents !== null ? previewSettlement(split, done, settleCents) : null;
+  const act = async (outcome: Outcome) => {
     if (note.trim().length < 3) return setError("Write a short note for both parties first.");
+    if (outcome === "settle" && !preview) return setError("Enter the part of the goods amount the farmer is paid (more than 0, less than all of it).");
     setBusy(true);
     setError(null);
     try {
-      await resolveDispute(token, s.id, release, note.trim());
-      onDone(`${s.id}: ${release ? "paid to the farmer" : "refunded to the buyer"}.`);
+      await resolveDispute(token, s.id, outcome, note.trim(), outcome === "settle" ? (settleCents ?? 0) : 0);
+      onDone(
+        `${s.id}: ${
+          outcome === "release"
+            ? "paid to the farmer"
+            : outcome === "refund"
+              ? "refunded to the buyer"
+              : `settled: ${formatMinor(preview!.toSeller)} to the farmer, ${formatMinor(preview!.toBuyer)} back to the buyer`
+        }.`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "The dispute was not settled.");
     }
@@ -34,6 +52,7 @@ function Row({ token, s, onDone }: { token: string; s: Shipment; onDone: (msg: s
           {s.tempBreaches > 0 ? `. ${s.tempBreaches} temperature breach(es) in transit` : ""}
         </span>
       </p>
+      {split && <SplitBreakdown split={split} totals={s.escrow.totals} testId="dispute-split" />}
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1 basis-48">
           <label htmlFor={id} className="block text-xs font-medium">
@@ -41,13 +60,38 @@ function Row({ token, s, onDone }: { token: string; s: Shipment; onDone: (msg: s
           </label>
           <input id={id} className={`${field} mt-1`} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
         </div>
-        <button type="button" className={btnSm} disabled={busy} onClick={() => act(true)}>
+        <button type="button" className={btnSm} disabled={busy} onClick={() => act("release")}>
           Pay the farmer
         </button>
-        <button type="button" className={btnSm} disabled={busy} onClick={() => act(false)}>
+        <button type="button" className={btnSm} disabled={busy} onClick={() => act("refund")}>
           Refund the buyer
         </button>
       </div>
+      {split && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 basis-40">
+            <label htmlFor={settleId} className="block text-xs font-medium">
+              Settle: goods amount to the farmer ($)
+            </label>
+            <input
+              id={settleId}
+              className={`${field} mt-1`}
+              inputMode="decimal"
+              value={toFarmer}
+              onChange={(e) => setToFarmer(e.target.value)}
+              data-testid="settle-amount"
+            />
+          </div>
+          <button type="button" className={btnSm} disabled={busy || !preview} onClick={() => act("settle")}>
+            Settle
+          </button>
+          <p className="basis-full text-xs text-muted" data-testid="settle-preview">
+            {preview
+              ? `Farmer receives ${formatMinor(preview.toSeller)} (fees on the paid part only); buyer gets ${formatMinor(preview.toBuyer)} back, with no platform fee on it.`
+              : "A settlement pays the farmer part of the goods amount and refunds the rest."}
+          </p>
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-sm text-down">
           {error}

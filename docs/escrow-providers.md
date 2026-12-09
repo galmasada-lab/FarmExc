@@ -3,15 +3,16 @@
 FarmExc's escrow layer (`server/internal/escrow`, ARCHITECTURE.md §6a) runs the **sandbox** today: no money moves and no external account is needed. This guide is for the day the owner picks a licensed partner (research 9 Dec 2026: Stripe Connect or Tazapay; Escrow.com as another option) and approves real money (D1). Nothing here may be switched on before that approval.
 
 ## What stays the same
-- `Deal`, its states, the fee split and the audit chain. A partner only changes who holds the money.
+- `Deal`, its states, the fee split, the payouts (partial release, settlement, refund) and the audit chain. A partner only changes who holds the money.
+- The partner's own fee goes in `FeePolicy.Provider` (`FARMEXC_ESCROW_PROVIDER_FEE_*`), never inside the platform fee. The `funded` webhook should carry the fee the partner actually charged as `providerFeeMinor`; a mismatch with the quote is refused and logged, so prices are reconciled before money moves.
 - The operator API and the webhook URL shape: `/api/v1/webhooks/escrow/<provider>`.
 
 ## Steps for a developer (about one day per partner, plus the partner's own onboarding)
 1. **Provider.** Add `server/internal/escrow/<name>.go` with a type that implements `Provider`. Each method first calls the partner's API (create transaction or payment intent, confirm shipment, release, refund, dispute), then records the result through `Records.Open` / `Records.Apply` with the partner's id as `providerRef` (pass the prefix to `Open` or set the full id). If the partner call fails, record nothing and return the error.
-   - Stripe Connect: escrow-like flow = charge to the platform, hold, then `Transfer` to the seller's connected account on release; `application_fee_amount` = `Split.PlatformMinor`.
+   - Stripe Connect: escrow-like flow = charge to the platform, hold, then `Transfer` to the seller's connected account on release (one transfer per `Payout` of kind release, amount `toSellerMinor`); FarmExc keeps `platformMinor`; refunds per `Payout` of kind refund (`toBuyerMinor`).
    - Tazapay: escrow-native; create a checkout/escrow with seller and buyer, release on confirmation; platform fee as their "fee paid by" setting.
    - Escrow.com: transaction with milestones and inspection period; map `terms.inspectionHours`.
-2. **Webhook adapter.** Implement `WebhookAdapter`: `Verify` with the partner's signature scheme (Stripe: `Stripe-Signature` HMAC; Tazapay and Escrow.com per their docs) and `Parse` mapping their event names to the normalised types in `webhook.go`. Register it in `Build` (`config.go`) under the provider's name.
+2. **Webhook adapter.** Implement `WebhookAdapter`: `Verify` with the partner's signature scheme (Stripe: `Stripe-Signature` HMAC; Tazapay and Escrow.com per their docs) and `Parse` mapping their event names to the normalised types in `webhook.go` (including `partially_released` and `settled` with the goods amount paid to the seller). Register it in `Build` (`config.go`) under the provider's name.
 3. **Settings.** Add the name to `Providers` in `config.go` and read its keys from the environment only (for example `FARMEXC_ESCROW_<NAME>_API_KEY`, `FARMEXC_ESCROW_<NAME>_WEBHOOK_SECRET`); never in code or in the repository. Add them to `deploy/bootstrap.sh`'s key script the same way the logistics keys are added (DEPLOYMENT.md Part C).
 4. **Tests.** Run the shared lifecycle test (`runLifecycle`) against the new provider with the partner's HTTP API faked by `httptest`, plus webhook tests with real signed sample payloads from the partner's docs. Keep the sandbox as the default in every test.
 5. **Switch.** Owner approves; set `FARMEXC_ESCROW_PROVIDER=<name>` and the keys in `/etc/farmexc/env`; register the webhook URL in the partner's dashboard; restart. Escrows already open in the sandbox stay with the sandbox (each deal keeps its `provider`).
