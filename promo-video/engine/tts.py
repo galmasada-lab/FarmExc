@@ -23,10 +23,19 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 async def speak(text, voice, out: Path, rate):
+    """Write the MP3 and a .words.json with each spoken word's start/end (seconds)."""
     import edge_tts
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
-    comm = edge_tts.Communicate(text, voice, rate=rate, proxy=proxy)
-    await comm.save(str(out))
+    comm = edge_tts.Communicate(text, voice, rate=rate, proxy=proxy, boundary="WordBoundary")
+    words = []
+    with open(out, "wb") as f:
+        async for chunk in comm.stream():
+            if chunk["type"] == "audio":
+                f.write(chunk["data"])
+            elif chunk["type"] == "WordBoundary":
+                st = chunk["offset"] / 1e7
+                words.append([round(st, 3), round(st + chunk["duration"] / 1e7, 3), chunk["text"]])
+    out.with_suffix(".words.json").write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
 
 
 def main():
@@ -54,7 +63,8 @@ def main():
             out = d / f"{sc['id']}.mp3"
             side = d / f"{sc['id']}.txt"
             key = f"{voice}|{rate}|{text}"
-            if out.exists() and side.exists() and side.read_text(encoding="utf-8") == key and not args.force:
+            fresh = out.exists() and side.exists() and out.with_suffix(".words.json").exists()
+            if fresh and side.read_text(encoding="utf-8") == key and not args.force:
                 print(f"  {lang} {sc['id']:<16} unchanged")
                 continue
             for attempt in range(3):
@@ -74,6 +84,7 @@ def main():
             if p.stem not in ids and p.stem != "full":
                 p.unlink()
                 p.with_suffix(".txt").unlink(missing_ok=True)
+                p.with_suffix(".words.json").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
