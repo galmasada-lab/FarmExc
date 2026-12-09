@@ -2,7 +2,10 @@
   "type": "bigstat",
   "value": 1.31,
   "decimals": 2,
-  "unit": {"he": "מיליארד טון", "en": "billion tonnes"},
+  "unit": {
+    "he": "מיליארד טון",
+    "en": "billion tonnes"
+  },
   "label": {
     "he": "מזון שאובד בכל שנה בין הקטיף לחנות: 13.3% מכל הייצור (2023)",
     "en": "of food lost every year between harvest and retail: 13.3% of all production (2023)"

@@ -1,20 +1,48 @@
 {
   "type": "bars",
-  "title": {"he": "אובדן מזון מהקטיף ועד הקמעונאות, לפי אזור", "en": "Food lost between harvest and retail, by region"},
+  "title": {
+    "he": "אובדן מזון מהקטיף ועד הקמעונאות, לפי אזור (2023)",
+    "en": "Food lost between harvest and retail, by region (2023)"
+  },
   "unit": "%",
   "max": 25,
   "bars": [
-    {"label": {"he": "אפריקה שמדרום לסהרה", "en": "Sub-Saharan Africa"}, "value": 23.0},
-    {"label": {"he": "המדינות הפחות מפותחות", "en": "Least developed countries"}, "value": 19.9},
-    {"label": {"he": "ממוצע עולמי", "en": "World average"}, "value": 13.3, "highlight": true},
-    {"label": {"he": "צפון אמריקה ואירופה", "en": "North America & Europe"}, "value": 10.0, "approx": true}
+    {
+      "label": {
+        "he": "אפריקה שמדרום לסהרה",
+        "en": "Sub-Saharan Africa"
+      },
+      "value": 23.0
+    },
+    {
+      "label": {
+        "he": "המדינות הפחות מפותחות",
+        "en": "Least developed countries"
+      },
+      "value": 19.9
+    },
+    {
+      "label": {
+        "he": "ממוצע עולמי",
+        "en": "World average"
+      },
+      "value": 13.3,
+      "highlight": true
+    },
+    {
+      "label": {
+        "he": "צפון אמריקה ואירופה",
+        "en": "North America & Europe"
+      },
+      "value": 10.0
+    }
   ],
   "callout": {
-    "he": "ארה\"ב: 16.9 מיליון טון עודפי תוצרת בחוות, רובם נשארים בשדה",
-    "en": "USA: 16.9 million tons of farm surplus, most of it left in the field"
+    "he": "ארה\"ב: 30%–40% מאספקת המזון לא נאכלת",
+    "en": "USA: 30–40% of the food supply goes uneaten"
   },
   "source": {
-    "he": "מקורות: FAO, מדד SDG 12.3.1a; ReFED (עודפי חוות, ארה\"ב)",
-    "en": "Sources: FAO, SDG indicator 12.3.1a; ReFED (US farm surplus)"
+    "he": "מקורות: FAO, מדד SDG 12.3.1a (נתוני 2023); USDA, הערכת ERS (31% ברמת הקמעונאות והצרכן, 2010)",
+    "en": "Sources: FAO, SDG indicator 12.3.1a (2023 data); USDA, ERS estimate (31% at retail and consumer level, 2010)"
   }
 }

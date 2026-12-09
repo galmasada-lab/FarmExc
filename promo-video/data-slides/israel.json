@@ -2,17 +2,20 @@
   "type": "bigstat",
   "value": 2.7,
   "decimals": 1,
-  "unit": {"he": "מיליון טון", "en": "million tonnes"},
+  "unit": {
+    "he": "מיליון טון",
+    "en": "million tonnes"
+  },
   "label": {
     "he": "מזון שאבד בישראל ב-2025: 39% מהמזון, בשווי 26.6 מיליארד ₪",
     "en": "of food lost in Israel in 2025: 39% of all food, worth NIS 26.6 billion"
   },
   "secondary": {
-    "he": "כ-10% מהתוצרת החקלאית אובדת כבר בשלב החקלאי",
-    "en": "About 10% of farm output is lost at the farm stage"
+    "he": "בשלב החקלאי לבד: כ-723,000 טון, בשווי כ-3.5 מיליארד ₪ (כמיליארד $)",
+    "en": "On farms alone: about 723,000 tonnes, worth about NIS 3.5 billion (~US$1 billion)"
   },
   "source": {
-    "he": "מקור: לקט ישראל ו-BDO, דוח אובדן והצלת מזון (2025; נתון החקלאות מדוח 2024)",
-    "en": "Source: Leket Israel & BDO, Food Waste and Rescue Report (2025; farm-stage figure from the 2024 report)"
+    "he": "מקור: לקט ישראל ו-BDO, הדוח השנתי ה-11 לאובדן והצלת מזון (נתוני 2025)",
+    "en": "Source: Leket Israel & BDO, 11th annual Food Waste and Rescue Report (2025 data)"
   }
 }
