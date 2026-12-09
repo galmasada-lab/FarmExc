@@ -5,13 +5,14 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 <!-- brief:start -->
 **Overall completion:** 100% of the build — Phases 1–5 built, tested and deployment-ready; BUILD_COMPLETE set 8 Dec. Only owner steps remain (a server, then go-live)
 
-**Status 9 Dec: no code changes since the full re-check on 8 Dec; nothing new built (build complete):**
-- Trading engine and server: every test passes, including the stress and recovery tests
-- Website: all 243 unit tests and 232 screen checks pass, including the pixel comparison against the saved screenshots
-- The full journey on a real exchange (open account, trade, delivery, No Harvest Wasted screens) passes, and so does the go-live rehearsal
+**Added 9 Dec at Gal's request (all simulated, no real money):**
+- Escrow provider layer: a test-mode escrow by default, ready for a licensed partner later
+- One fee engine for exchange, escrow and No Harvest Wasted deals, with the farmer fee waiver and gross/net amounts on screen
+- Promo video pipeline with a Hebrew and English voice-over
+- All tests pass on the latest code, and the go-live rehearsal passes again
 
-**Health:** all tests passing; nothing deployed yet (no server)\
-**Next 24 hours:** keep tests green and DEPLOYMENT.md correct; no new features until Gal says go (post-launch list)\
+**Health:** all tests passing (one GitHub check failed on a busy test machine and passed on re-run); nothing deployed yet (no server)\
+**Next 24 hours:** keep tests green and DEPLOYMENT.md correct; new features only on Gal's request\
 **Owner action:** a server: Oracle Always Free (ticket 261207-000950, pending) or the existing Hetzner server (DEPLOYMENT.md Part A), then go-live (Part B, under 15 minutes)\
 **Estimated finish:** build finished 8 Dec 2026; live on farmexc.com under 15 minutes after a server exists
 <!-- brief:end -->
@@ -161,6 +162,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-09 (14:12 run): CI on main (e99ef06, after PRs 21–24) failed only in the go-live rehearsal because port 443 was already taken on the GitHub runner before the stack started; the same commit passed on its PR, the re-run passed, and `deploy/rehearse.sh` passes locally. Brief rewritten to include the 9 Dec escrow, fee engine and promo video work.
 - 2026-12-09 (fees thread): Unified fee engine, Gal's decisions. Exchange keeps its per-contract taker/maker fee. Escrowed deals and No Harvest Wasted now share `escrow/fees.go`: platform fee split buyer/seller, the provider's fee as its own line (sandbox 0), farmers' rescue fee waived until `FARMEXC_FARMER_FREE_UNTIL`; rescue's per-destination `feeBps` removed. New: partial release, agreed refund, dispute settlement (`settled` status) with fees scaled to the released part and no platform fee on refunds or cancellations; payouts and balances on every deal and rescue escrow; webhooks `partially_released`, `settled`, amount and provider-fee checks. Spot deliveries now carry each side's trading fee. Screens: `/fees/` lists both models (the "no other fees" sentence is gone); gross / side fees / provider fee / net on rescue shipments, rescue disputes (with settle and preview), spot deliveries and a new operator "Deal escrows" panel. Tests: Go fee table, payout conservation over 4 policies × 4 amounts × 3 cut patterns × release/refund, lifecycle with partial/settle/refund, webhooks, rescue waiver/settle/cancel on PostgreSQL, API, delivery fees; vitest for the breakdown and settlement preview (numbers pinned against Go); Playwright for /fees/, admin settle and deal panel, rescue and portfolio money.
 - 2026-12-09 (escrow thread): Escrow provider layer (Gal's request): `server/internal/escrow` with the `Provider` interface, `Sandbox` (default, no money, no external account), shared status machine, platform-fee split (0.5% default, seller/buyer/split), hash-chained append-only audit (`deal_escrow_events`), signed webhooks with dedupe (`escrow_webhooks`), PostgreSQL and memory stores; public config/quote and operator endpoints; existing spot and rescue escrows untouched. Tests: fee table incl. rounding and overflow bound, full lifecycle on memory and PostgreSQL, inspection window, required milestones, disputes, cancel, validation, tamper detection, webhook signature/replay/stale/unknown/refused, concurrency, API codes; whole server suite passes.
 - 2026-12-09 (06:12 run): main unchanged since 7de05dc (CI green); no open PR besides #3 (audit document). Nothing to build after BUILD_COMPLETE; brief refreshed. Owner reminders for Parts A and B next due 11 Dec.
