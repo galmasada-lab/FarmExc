@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 )
 
@@ -474,7 +475,7 @@ func (s *Service) sell(ctx context.Context, tx *sql.Tx, lot LotView, source, buy
 	id := fmt.Sprintf("shp-%d", seq)
 	sh := logistics.Book(id, "", carrier, q, logistics.Load{Kg: kg, Pieces: []logistics.Piece{{ID: lot.ID, Kg: kg}}}, now)
 	b, _ := json.Marshal(sh)
-	esc := newEscrow(kg, price, lot.Grade)
+	esc := newEscrow(kg, price, lot.Grade, s.fees(), now)
 	e, _ := json.Marshal(esc)
 	var trace *Trace
 	if !lot.Trace.empty() {
@@ -791,7 +792,7 @@ func scanShipment(r scanner) (ShipmentView, error) {
 		return v, err
 	}
 	if v.Escrow.State == "" { // shipment booked before escrows existed
-		v.Escrow = newEscrow(v.Kg, v.PriceCentsPerT, "")
+		v.Escrow = newEscrow(v.Kg, v.PriceCentsPerT, "", escrow.DefaultFeePolicy, time.Time{})
 	}
 	return v, json.Unmarshal(b, &v.Shipment)
 }
@@ -820,10 +821,16 @@ func (s *Service) AdvanceShipment(ctx context.Context, operator, id, to, note st
 	if err != nil {
 		return ShipmentView{}, err
 	}
-	if err := v.Advance(to, note, s.now()); err != nil {
+	now := s.now()
+	if err := v.Advance(to, note, now); err != nil {
 		return ShipmentView{}, fmt.Errorf("%w: %v", ErrState, err)
 	}
 	if to == logistics.Cancelled && v.Escrow.State == EscrowHeld {
+		// Cancellation refunds everything held, with no platform fee.
+		v.Escrow.price(s.fees(), now)
+		if err := v.Escrow.pay(escrow.PayoutRefund, v.Escrow.left(), v.Farmer, v.Buyer, "shipment cancelled", now); err != nil {
+			return ShipmentView{}, err
+		}
 		v.Escrow.State, v.Escrow.Resolution = EscrowRefunded, "shipment cancelled"
 	}
 	if err := s.saveShipment(ctx, tx, v); err != nil {

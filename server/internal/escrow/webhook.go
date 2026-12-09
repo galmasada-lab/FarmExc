@@ -30,8 +30,10 @@ const (
 	WebhookInspectionPassed = "inspection_passed"
 	WebhookInspectionFailed = "inspection_failed"
 	WebhookMilestone        = "milestone"
+	WebhookPartialRelease   = "partially_released" // amountMinor: goods amount paid to the seller
 	WebhookReleased         = "released"
 	WebhookDisputed         = "disputed"
+	WebhookSettled          = "settled" // amountMinor: goods amount paid to the seller, the rest refunded
 	WebhookRefunded         = "refunded"
 	WebhookCancelled        = "cancelled"
 )
@@ -42,12 +44,17 @@ type WebhookEvent struct {
 	Type        string `json:"type"` // one of the Webhook* constants
 	EscrowID    string `json:"escrowId,omitempty"`
 	ProviderRef string `json:"providerRef,omitempty"`
+	// AmountMinor is, for funded, the amount received; for partially_released and settled, the
+	// goods amount paid to the seller; for released and refunded, if set, the goods amount the
+	// provider paid out (it must equal what is still held).
 	AmountMinor int64  `json:"amountMinor,omitempty"`
 	Currency    string `json:"currency,omitempty"`
-	FundingRef  string `json:"fundingRef,omitempty"`
-	Milestone   string `json:"milestone,omitempty"`
-	Ref         string `json:"ref,omitempty"`
-	Note        string `json:"note,omitempty"`
+	// ProviderFeeMinor, on funded, is the fee the provider charged; it must match the quote.
+	ProviderFeeMinor int64  `json:"providerFeeMinor,omitempty"`
+	FundingRef       string `json:"fundingRef,omitempty"`
+	Milestone        string `json:"milestone,omitempty"`
+	Ref              string `json:"ref,omitempty"`
+	Note             string `json:"note,omitempty"`
 }
 
 // WebhookAdapter turns one provider's webhooks into WebhookEvents. A licensed partner adds its
@@ -234,7 +241,7 @@ func toAction(provider string, ev WebhookEvent) (Action, error) {
 	a := Action{Actor: "provider:" + provider, Source: SourceWebhook, Note: ev.Note, Ref: ev.Ref}
 	switch ev.Type {
 	case WebhookFunded:
-		a.Type, a.FundingRef, a.AmountMinor, a.Currency = ActFund, ev.FundingRef, ev.AmountMinor, ev.Currency
+		a.Type, a.FundingRef, a.AmountMinor, a.Currency, a.ProviderFeeMinor = ActFund, ev.FundingRef, ev.AmountMinor, ev.Currency, ev.ProviderFeeMinor
 	case WebhookShipped:
 		a.Type, a.Milestone = ActMilestone, MilestoneShipped
 	case WebhookDelivered:
@@ -246,12 +253,19 @@ func toAction(provider string, ev WebhookEvent) (Action, error) {
 			return a, invalid("use the %s event type", ev.Milestone)
 		}
 		a.Type, a.Milestone, a.Passed = ActMilestone, ev.Milestone, true
+	case WebhookPartialRelease:
+		a.Type, a.AmountMinor = ActPartialRelease, ev.AmountMinor
 	case WebhookReleased:
-		a.Type = ActRelease
+		a.Type, a.AmountMinor = ActRelease, ev.AmountMinor
+	case WebhookSettled:
+		a.Type, a.Outcome, a.AmountMinor = ActResolve, OutcomeSettle, ev.AmountMinor
+		if a.Note == "" {
+			a.Note = "settled by provider"
+		}
 	case WebhookDisputed:
 		a.Type = ActDispute
 	case WebhookRefunded:
-		a.Type, a.Outcome = ActResolve, "refund"
+		a.Type, a.AmountMinor = ActRefund, ev.AmountMinor
 		if a.Note == "" {
 			a.Note = "refunded by provider"
 		}

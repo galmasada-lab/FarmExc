@@ -120,6 +120,7 @@ export function Deliveries({
                       {STATE_LABEL[e.state] ?? e.state}
                     </span>
                   </div>
+                  {role && <DeliveryMoney e={e} role={role} />}
                   <Tracker e={e} />
                   <p className="mt-2 text-sm" data-testid="delivery-next">
                     {nextStep(e, account, nowMs)}
@@ -168,5 +169,31 @@ export function Deliveries({
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * The money of one spot delivery for this side: the goods amount held in escrow, the trading fee
+ * this side paid when the trade executed, and the total cost (buyer) or net proceeds (seller).
+ */
+function DeliveryMoney({ e, role }: { e: Escrow; role: "buyer" | "seller" }) {
+  const fee = role === "buyer" ? (e.buyerFeeCents ?? 0) : (e.sellerFeeCents ?? 0);
+  const total = role === "buyer" ? e.notionalCents + fee : e.notionalCents - fee;
+  return (
+    <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs" data-testid="delivery-money">
+      <dt className="text-muted">Goods (gross, held in escrow)</dt>
+      <dd className="tabular text-right font-mono">{formatCents(e.notionalCents)}</dd>
+      <dt className="text-muted">
+        Your trading fee
+        <span className="block text-[11px]">charged when the trade executed; not refunded if the delivery is refunded</span>
+      </dt>
+      <dd className="tabular text-right font-mono" data-testid="delivery-fee">
+        {formatCents(fee)}
+      </dd>
+      <dt className="font-medium">{role === "buyer" ? "Your total cost" : "You receive on release (net)"}</dt>
+      <dd className="tabular text-right font-mono font-semibold" data-testid="delivery-net">
+        {formatCents(total)}
+      </dd>
+    </dl>
   );
 }

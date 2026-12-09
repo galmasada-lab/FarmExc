@@ -1,4 +1,5 @@
 import type { Route } from "@playwright/test";
+import type { Split } from "../lib/fees";
 import type { FeedItem, Lot, LotInput, Option, PublicImpact, Valuation } from "../lib/rescue";
 import type { Alert, Bid, BuyerDestination, Deal, Escrow, InspectionInput, Member, Offer, Tender, TenderInput, OfferInput, Score, Shipment, ShipmentState, StandingOrder } from "../lib/rescue-market";
 
@@ -62,12 +63,36 @@ export const BUYER_DEST: BuyerDestination = { id: "my", name: "Simulated importe
 
 const QUOTE = { route: "truck+ocean+truck", mode: "ocean", days: 15, reefer: false, estimate: true };
 
-const escrow = (kg: number, price: number, grade = "A"): Escrow => ({
-  state: "held",
-  amountCents: Math.round((kg * price) / 1000),
-  spec: { grade, maxDefectBps: 500 },
-  simulated: true,
+/** The server's split for a rescue sale under the default policy: 0.5%, the farmer's part waived. */
+export const rescueSplit = (gross: number): Split => ({
+  grossMinor: gross,
+  buyerFeeMinor: 0,
+  sellerFeeMinor: 0,
+  platformMinor: 0,
+  waivedMinor: Math.floor((gross * 50 + 5_000) / 10_000),
+  waiver: "farmer_first_year",
+  providerFeeMinor: 0,
+  otherBuyerFeesMinor: 0,
+  otherSellerFeesMinor: 0,
+  buyerPaysMinor: gross,
+  sellerNetMinor: gross,
+  platformNetMinor: 0,
+  fees: [],
 });
+
+const NO_MOVES = { releasedGoodsMinor: 0, refundedGoodsMinor: 0, toSellerMinor: 0, toBuyerMinor: 0, platformMinor: 0, providerFeeMinor: 0, otherFeesMinor: 0 };
+
+const escrow = (kg: number, price: number, grade = "A"): Escrow => {
+  const amountCents = Math.round((kg * price) / 1000);
+  return {
+    state: "held",
+    amountCents,
+    split: rescueSplit(amountCents),
+    totals: { ...NO_MOVES, heldMinor: amountCents },
+    spec: { grade, maxDefectBps: 500 },
+    simulated: true,
+  };
+};
 
 const gradeOK = (got: string, want = "") => !want || (/^[A-Z]$/i.test(got) && /^[A-Z]$/i.test(want) ? got.toUpperCase() <= want.toUpperCase() : got.trim().toUpperCase() === want.trim().toUpperCase());
 
@@ -207,8 +232,13 @@ export class RescueMock {
     const s = m && this.shipments.find((x) => x.id === m[1]);
     if (!s) return err(route, 404, "not found").then(() => true);
     if (s.escrow.state !== "disputed") return err(route, 409, "not allowed in the escrow's current state").then(() => true);
-    const in_ = this.body<{ release: boolean; note: string }>(route);
-    s.escrow = { ...s.escrow, state: in_.release ? "released" : "refunded", resolution: in_.note };
+    const in_ = this.body<{ outcome: "release" | "refund" | "settle"; sellerCents?: number; note: string }>(route);
+    const gross = s.escrow.amountCents;
+    const toSeller = in_.outcome === "release" ? gross : in_.outcome === "settle" ? (in_.sellerCents ?? 0) : 0;
+    if (in_.outcome === "settle" && (toSeller <= 0 || toSeller >= gross)) return err(route, 422, "invalid: sellerCents").then(() => true);
+    const state = toSeller === gross ? "released" : toSeller === 0 ? "refunded" : "settled";
+    const totals = { ...NO_MOVES, releasedGoodsMinor: toSeller, refundedGoodsMinor: gross - toSeller, toSellerMinor: toSeller, toBuyerMinor: gross - toSeller, heldMinor: 0 };
+    s.escrow = { ...s.escrow, state, totals, resolution: in_.note };
     return ok(route, 200, s).then(() => true);
   }
 
@@ -418,7 +448,9 @@ export class RescueMock {
           : undefined;
       s.state = "inspected";
       s.events = [...s.events, { ts: new Date(this.nowMs).toISOString(), state: "inspected", note: in_.note || `grade ${in_.grade}` }];
-      s.escrow = { ...s.escrow, state: reason ? "disputed" : "released", inspection: { ...in_, passed: !reason, reason, tsMs: this.nowMs } };
+      const g = s.escrow.amountCents;
+      const totals = reason ? s.escrow.totals : { ...NO_MOVES, releasedGoodsMinor: g, toSellerMinor: g, heldMinor: 0 };
+      s.escrow = { ...s.escrow, state: reason ? "disputed" : "released", totals, inspection: { ...in_, passed: !reason, reason, tsMs: this.nowMs } };
       return done(ok(route, 200, s));
     }
     m = p.match(/^\/api\/v1\/rescue\/lots\/([^/]+)\/(options|withdraw|offers|sell)$/);

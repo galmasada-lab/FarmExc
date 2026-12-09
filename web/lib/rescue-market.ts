@@ -1,5 +1,6 @@
 import { call, type Fetch } from "./api";
 import type { FeedItem, Kind, Quote, Trace } from "./rescue";
+import type { Payout, Split, Totals } from "./fees";
 
 // Fast sales and shipments (server/internal/api/rescue.go, rescue/market.go). Everything is
 // simulated: no goods or money move and no carrier is booked.
@@ -43,7 +44,7 @@ export interface ShipmentEvent {
   note?: string;
 }
 
-export type EscrowState = "held" | "released" | "disputed" | "refunded";
+export type EscrowState = "held" | "released" | "disputed" | "refunded" | "settled";
 
 export interface InspectionInput {
   grade: string;
@@ -55,6 +56,10 @@ export interface InspectionInput {
 export interface Escrow {
   state: EscrowState;
   amountCents: number;
+  /** The unified fee engine's split (gross, each side's fee, nets); absent on very old shipments. */
+  split?: Split;
+  payouts?: Payout[];
+  totals?: Totals;
   spec: { grade?: string; maxDefectBps: number };
   inspection?: InspectionInput & { passed: boolean; reason?: string; tsMs: number };
   resolution?: string;
@@ -158,14 +163,22 @@ export const removeMember = (token: string, id: string, f?: Fetch) =>
 
 export const getMyScore = (token: string, f?: Fetch) => call<Score>("/api/v1/rescue/my-score", { token }, f);
 export const getDisputes = (token: string, f?: Fetch) => call<Shipment[]>("/api/v1/admin/rescue/disputes", { token }, f);
-export const resolveDispute = (token: string, id: string, release: boolean, note: string, f?: Fetch) =>
-  call<Shipment>(`/api/v1/admin/rescue/shipments/${encodeURIComponent(id)}/resolve`, { token, method: "POST", body: JSON.stringify({ release, note }) }, f);
+export type Outcome = "release" | "refund" | "settle";
+
+/** Settles a dispute: release to the farmer, refund the buyer, or settle (sellerCents of the goods to the farmer, the rest refunded). */
+export const resolveDispute = (token: string, id: string, outcome: Outcome, note: string, sellerCents = 0, f?: Fetch) =>
+  call<Shipment>(`/api/v1/admin/rescue/shipments/${encodeURIComponent(id)}/resolve`, {
+    token,
+    method: "POST",
+    body: JSON.stringify({ outcome, note, ...(outcome === "settle" ? { sellerCents } : {}) }),
+  }, f);
 
 export const ESCROW_LABEL: Record<EscrowState, string> = {
   held: "Payment held until inspection",
   released: "Paid to the farmer",
   disputed: "Disputed: FarmExc is reviewing",
   refunded: "Refunded to the buyer",
+  settled: "Settled: part paid to the farmer, the rest refunded",
 };
 
 /** Basis points as a percent: 500 → "5%", 501 → "5.01%". */

@@ -21,12 +21,18 @@ type Provider interface {
 	MarkFunded(ctx context.Context, id string, f Funding) (Deal, error)
 	// ConfirmMilestone records shipment, delivery, an inspection result or a custom milestone.
 	ConfirmMilestone(ctx context.Context, id string, m Milestone) (Deal, error)
-	// Release pays the seller and the fees.
+	// PartialRelease pays the seller part of the goods amount (with the fees on that part, scaled
+	// to it); the rest stays held.
+	PartialRelease(ctx context.Context, id, actor string, goodsMinor int64, note string) (Deal, error)
+	// Release pays the seller everything still held and the fees on it.
 	Release(ctx context.Context, id, actor, note string) (Deal, error)
+	// Refund returns everything still held to the buyer (agreed refund, no platform fee on it).
+	Refund(ctx context.Context, id, actor, reason string) (Deal, error)
 	// OpenDispute freezes the escrow until the operator resolves it.
 	OpenDispute(ctx context.Context, id, actor, reason string) (Deal, error)
-	// ResolveDispute ends a dispute: outcome release or refund.
-	ResolveDispute(ctx context.Context, id, actor, outcome, note string) (Deal, error)
+	// ResolveDispute ends a dispute: release, refund, or settle (r.SellerMinor of the goods to the
+	// seller, the rest refunded).
+	ResolveDispute(ctx context.Context, id, actor string, r Resolution) (Deal, error)
 	// Cancel closes an unfunded escrow.
 	Cancel(ctx context.Context, id, actor, reason string) (Deal, error)
 	// Status returns the escrow.
@@ -39,6 +45,13 @@ type Funding struct {
 	Ref         string `json:"ref,omitempty"`         // provider payment id or bank reference
 	AmountMinor int64  `json:"amountMinor,omitempty"` // 0 = the full amount due
 	Currency    string `json:"currency,omitempty"`
+}
+
+// Resolution is the operator's decision on a dispute.
+type Resolution struct {
+	Outcome     string `json:"outcome"`               // release | refund | settle
+	SellerMinor int64  `json:"sellerMinor,omitempty"` // settle: goods amount paid to the seller
+	Note        string `json:"note"`
 }
 
 // Milestone is a milestone confirmation.
@@ -75,9 +88,9 @@ func (r *Records) log() *slog.Logger {
 	return slog.Default()
 }
 
-// Quote returns the split of amount under the platform fee policy and extra fees.
-func (r *Records) Quote(amount int64, extra []FeeLine) (Split, error) {
-	return ComputeSplit(amount, r.Fees, extra)
+// Quote returns the split of amount under the fee policy for a deal of the given kind.
+func (r *Records) Quote(amount int64, kind string, extra []FeeLine) (Split, error) {
+	return ComputeSplit(amount, r.Fees, QuoteOptions{Kind: kind, At: r.now(), Extra: extra})
 }
 
 // Open validates req and stores a new pending_funding escrow for provider. providerRef is the
@@ -89,7 +102,7 @@ func (r *Records) Open(ctx context.Context, provider, refPrefix string, req Crea
 	if req.Actor == "" {
 		return Deal{}, invalid("actor is required")
 	}
-	split, err := r.Quote(req.AmountMinor, req.ExtraFees)
+	split, err := r.Quote(req.AmountMinor, req.Reference.Kind, req.ExtraFees)
 	if err != nil {
 		return Deal{}, err
 	}
@@ -97,7 +110,7 @@ func (r *Records) Open(ctx context.Context, provider, refPrefix string, req Crea
 	id := newID("esc_")
 	d := Deal{ID: id, Provider: provider, ProviderRef: refPrefix + id[len("esc_"):], Reference: req.Reference,
 		Buyer: req.Buyer, Seller: req.Seller, AmountMinor: req.AmountMinor, Currency: req.Currency, Terms: req.Terms,
-		Split: split, Status: StatusPendingFunding, Milestones: []MilestoneRecord{}, CreatedAt: now, UpdatedAt: now,
+		Split: split, Status: StatusPendingFunding, Milestones: []MilestoneRecord{}, Payouts: []Payout{}, CreatedAt: now, UpdatedAt: now,
 		FundBy: now.Add(time.Duration(req.Terms.FundingHours) * time.Hour), Version: 1}
 	ev := Event{DealID: id, Type: "create", To: StatusPendingFunding, Actor: req.Actor, Source: SourceAPI, AtMs: now.UnixMilli(),
 		Data: map[string]any{"provider": provider, "reference": req.Reference, "amountMinor": req.AmountMinor,
@@ -168,6 +181,16 @@ func (s *Sandbox) ConfirmMilestone(ctx context.Context, id string, m Milestone) 
 	return s.R.Apply(ctx, id, Action{Type: ActMilestone, Actor: m.Actor, Milestone: m.Kind, Passed: m.Passed, Note: m.Note, Ref: m.Ref})
 }
 
+// PartialRelease implements Provider.
+func (s *Sandbox) PartialRelease(ctx context.Context, id, actor string, goodsMinor int64, note string) (Deal, error) {
+	return s.R.Apply(ctx, id, Action{Type: ActPartialRelease, Actor: actor, AmountMinor: goodsMinor, Note: note})
+}
+
+// Refund implements Provider.
+func (s *Sandbox) Refund(ctx context.Context, id, actor, reason string) (Deal, error) {
+	return s.R.Apply(ctx, id, Action{Type: ActRefund, Actor: actor, Note: reason})
+}
+
 // Release implements Provider.
 func (s *Sandbox) Release(ctx context.Context, id, actor, note string) (Deal, error) {
 	return s.R.Apply(ctx, id, Action{Type: ActRelease, Actor: actor, Note: note})
@@ -179,8 +202,8 @@ func (s *Sandbox) OpenDispute(ctx context.Context, id, actor, reason string) (De
 }
 
 // ResolveDispute implements Provider.
-func (s *Sandbox) ResolveDispute(ctx context.Context, id, actor, outcome, note string) (Deal, error) {
-	return s.R.Apply(ctx, id, Action{Type: ActResolve, Actor: actor, Outcome: outcome, Note: note})
+func (s *Sandbox) ResolveDispute(ctx context.Context, id, actor string, r Resolution) (Deal, error) {
+	return s.R.Apply(ctx, id, Action{Type: ActResolve, Actor: actor, Outcome: r.Outcome, AmountMinor: r.SellerMinor, Note: r.Note})
 }
 
 // Cancel implements Provider.

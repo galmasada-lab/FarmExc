@@ -100,7 +100,12 @@ export interface Option {
   dutyCentsPerT: number;
   spoilageCentsPerT: number;
   riskCentsPerT: number;
+  /** The seller's platform fee per tonne (unified fee engine); 0 while the farmers' first year is free. */
   feeCentsPerT: number;
+  /** Why the seller's fee is waived (farmer_first_year), if it is. */
+  feeWaiver?: string;
+  /** The buyer's part of the platform fee per tonne, on top of the price. */
+  buyerFeeCentsPerT?: number;
   netCentsPerT: number;
   corridor: string;
   documents?: string[];

@@ -69,7 +69,7 @@ func TestComputeSplit(t *testing.T) {
 		{"max amount does not overflow", MaxAmountMinor, FeePolicy{Bps: 1000}, nil, MaxAmountMinor, MaxAmountMinor / 10 * 9, MaxAmountMinor / 10},
 	}
 	for _, c := range cases {
-		s, err := ComputeSplit(c.amount, c.policy, c.extra)
+		s, err := ComputeSplit(c.amount, c.policy, QuoteOptions{Extra: c.extra})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -78,7 +78,9 @@ func TestComputeSplit(t *testing.T) {
 		}
 		var fees int64
 		for _, f := range s.Fees {
-			fees += f.Minor
+			if f.PaidBy != PaidByPlatform {
+				fees += f.Minor
+			}
 		}
 		if s.BuyerPaysMinor != s.SellerNetMinor+fees {
 			t.Fatalf("%s: money not conserved: %+v", c.name, s)
@@ -98,7 +100,7 @@ func TestComputeSplit(t *testing.T) {
 		{100, DefaultFeePolicy, []FeeLine{{Party: "lab-co", Kind: "x", FixedMinor: 101, PaidBy: "seller"}}},
 		{100, DefaultFeePolicy, []FeeLine{{Party: "lab-co", Kind: "x", FixedMinor: 60, PaidBy: "seller"}, {Party: "lab-co", Kind: "y", FixedMinor: 60, PaidBy: "seller"}}},
 	} {
-		if _, err := ComputeSplit(bad.amount, bad.policy, bad.extra); !errors.Is(err, ErrInvalid) {
+		if _, err := ComputeSplit(bad.amount, bad.policy, QuoteOptions{Extra: bad.extra}); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("%+v: want ErrInvalid, got %v", bad, err)
 		}
 	}
@@ -177,11 +179,15 @@ func runLifecycle(t *testing.T, st Store) {
 	}
 	last := evs[len(evs)-1]
 	raw, _ := json.Marshal(last.Data["payouts"])
-	var payouts []FeeAmount
-	if err := json.Unmarshal(raw, &payouts); err != nil || len(payouts) != 2 || last.Actor != "ops" ||
-		payouts[0] != (FeeAmount{Party: "farmer-ann", Kind: "seller_payout", Minor: 2_487_500}) ||
-		payouts[1] != (FeeAmount{Party: "farmexc", Kind: "platform", PaidBy: "seller", Minor: 12_500}) {
+	var payouts []Payout
+	if err := json.Unmarshal(raw, &payouts); err != nil || len(payouts) != 1 || last.Actor != "ops" ||
+		len(payouts[0].Lines) != 2 ||
+		payouts[0].Lines[0] != (FeeAmount{Party: "farmer-ann", Kind: "seller_payout", Minor: 2_487_500}) ||
+		payouts[0].Lines[1] != (FeeAmount{Party: "farmexc", Kind: "platform", PaidBy: "seller", Minor: 12_500}) {
 		t.Fatalf("release event: %s", raw)
+	}
+	if got.Totals != (Totals{ReleasedGoodsMinor: 2_500_000, ToSellerMinor: 2_487_500, PlatformMinor: 12_500}) {
+		t.Fatalf("totals: %+v", got.Totals)
 	}
 	if _, _, err := st.Events(ctx, "esc_missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing: %v", err)
@@ -241,10 +247,10 @@ func TestDisputesRefundsAndCancel(t *testing.T) {
 	if d.Status != StatusDisputed || d.Dispute != "inspection failed: 12% bruised" {
 		t.Fatalf("%+v", d)
 	}
-	if _, err := p.ResolveDispute(ctx, d.ID, "ops", "split", "half"); !errors.Is(err, ErrInvalid) {
+	if _, err := p.ResolveDispute(ctx, d.ID, "ops", Resolution{Outcome: "split", Note: "half"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad outcome: %v", err)
 	}
-	d = must(t)(p.ResolveDispute(ctx, d.ID, "ops", "refund", "lab confirmed"))
+	d = must(t)(p.ResolveDispute(ctx, d.ID, "ops", Resolution{Outcome: "refund", Note: "lab confirmed"}))
 	if d.Status != StatusRefunded || d.Resolution != "refund: lab confirmed" {
 		t.Fatalf("%+v", d)
 	}
@@ -252,7 +258,7 @@ func TestDisputesRefundsAndCancel(t *testing.T) {
 	d = must(t)(p.CreateEscrow(ctx, deal("d-transit", 50_000)))
 	must(t)(p.MarkFunded(ctx, d.ID, Funding{Actor: "ops"}))
 	must(t)(p.OpenDispute(ctx, d.ID, "buyer-co", "truck lost"))
-	if _, err := p.ResolveDispute(ctx, d.ID, "ops", "release", "pay anyway"); !errors.Is(err, ErrState) {
+	if _, err := p.ResolveDispute(ctx, d.ID, "ops", Resolution{Outcome: "release", Note: "pay anyway"}); !errors.Is(err, ErrState) {
 		t.Fatalf("release undelivered: %v", err)
 	}
 	if _, err := p.OpenDispute(ctx, d.ID, "buyer-co", "x"); !errors.Is(err, ErrInvalid) && !errors.Is(err, ErrState) {
@@ -328,8 +334,12 @@ func TestFromEnv(t *testing.T) {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
 	c, err = FromEnv(env(map[string]string{"FARMEXC_ESCROW_PROVIDER": "sandbox", "FARMEXC_ESCROW_PLATFORM_FEE_BPS": "75",
-		"FARMEXC_ESCROW_PLATFORM_FEE_BUYER_SHARE_PCT": "50", "FARMEXC_ESCROW_WEBHOOK_SECRET": strings.Repeat("s", 32)}))
-	if err != nil || c.Fees != (FeePolicy{Bps: 75, BuyerSharePct: 50}) || len(c.WebhookSecret) != 32 {
+		"FARMEXC_ESCROW_PLATFORM_FEE_BUYER_SHARE_PCT": "50", "FARMEXC_ESCROW_WEBHOOK_SECRET": strings.Repeat("s", 32),
+		"FARMEXC_ESCROW_PROVIDER_FEE_BPS": "30", "FARMEXC_ESCROW_PROVIDER_FEE_FIXED_MINOR": "25", "FARMEXC_ESCROW_PROVIDER_FEE_PAID_BY": "buyer",
+		"FARMEXC_FARMER_FREE_UNTIL": "2027-12-31"}))
+	want := FeePolicy{Bps: 75, BuyerSharePct: 50, Provider: ProviderFee{Bps: 30, FixedMinor: 25, PaidBy: PaidByBuyer},
+		FarmerFreeUntil: time.Date(2027, 12, 31, 0, 0, 0, 0, time.UTC)}
+	if err != nil || c.Fees != want || len(c.WebhookSecret) != 32 {
 		t.Fatalf("set: %+v %v", c, err)
 	}
 	for _, bad := range []map[string]string{
@@ -338,6 +348,9 @@ func TestFromEnv(t *testing.T) {
 		{"FARMEXC_ESCROW_PLATFORM_FEE_BPS": "abc"},
 		{"FARMEXC_ESCROW_PLATFORM_FEE_BPS": "5000"},
 		{"FARMEXC_ESCROW_PLATFORM_FEE_BUYER_SHARE_PCT": "-1"},
+		{"FARMEXC_ESCROW_PROVIDER_FEE_BPS": "1001"},
+		{"FARMEXC_ESCROW_PROVIDER_FEE_PAID_BY": "nobody"},
+		{"FARMEXC_FARMER_FREE_UNTIL": "next year"},
 		{"FARMEXC_ESCROW_WEBHOOK_SECRET": "short"},
 	} {
 		if _, err := FromEnv(env(bad)); err == nil {

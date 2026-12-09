@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { clearOperator, getAllEscrows, loadOperator, parseOperatorToken, saveOperator, type Operator } from "@/lib/admin";
 import { ApiError } from "@/lib/api";
+import { DealEscrows } from "./DealEscrows";
 import { DeliveryDesk } from "./DeliveryDesk";
 import { IssueReceipt } from "./IssueReceipt";
 import { KycReview } from "./KycReview";
@@ -135,6 +136,7 @@ export function Admin() {
               <MarketMaker token={op.token} />
               <Liquidity token={op.token} />
               <RescueDisputes token={op.token} />
+              <DealEscrows token={op.token} />
               <ContractWizard token={op.token} />
             </div>
           </div>

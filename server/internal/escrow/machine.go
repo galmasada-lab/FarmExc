@@ -12,12 +12,21 @@ import (
 
 // Action types.
 const (
-	ActFund      = "fund"
-	ActMilestone = "milestone"
-	ActRelease   = "release"
-	ActDispute   = "dispute"
-	ActResolve   = "resolve"
-	ActCancel    = "cancel"
+	ActFund           = "fund"
+	ActMilestone      = "milestone"
+	ActPartialRelease = "partial_release" // pay the seller part of the goods amount; the rest stays held
+	ActRelease        = "release"         // pay the seller everything still held
+	ActRefund         = "refund"          // agreed refund of everything still held
+	ActDispute        = "dispute"
+	ActResolve        = "resolve" // outcome release | refund | settle
+	ActCancel         = "cancel"
+)
+
+// Resolve outcomes.
+const (
+	OutcomeRelease = "release"
+	OutcomeRefund  = "refund"
+	OutcomeSettle  = "settle" // compromise: AmountMinor of the goods to the seller, the rest refunded
 )
 
 // Built-in milestones. Any other milestone name is custom: it is recorded without changing the
@@ -45,16 +54,21 @@ type Action struct {
 	Actor  string
 	Source string
 	// fund
-	FundingRef  string
-	AmountMinor int64 // 0 = the full BuyerPaysMinor
+	FundingRef string
+	// AmountMinor is, for fund, the amount received (0 = the full BuyerPaysMinor); for
+	// partial_release and a settle resolution, the goods amount paid to the seller.
+	AmountMinor int64
 	Currency    string
+	// ProviderFeeMinor, for fund from a provider webhook, is the fee the provider reports; it
+	// must match the quoted split (-1 = not reported).
+	ProviderFeeMinor int64
 	// milestone
 	Milestone string
 	Passed    bool
 	Ref       string
 	// dispute reason, resolve and cancel note, milestone note
 	Note string
-	// resolve: release | refund
+	// resolve: release | refund | settle
 	Outcome string
 }
 
@@ -149,7 +163,11 @@ func apply(d *Deal, a Action, now time.Time) (Event, error) {
 		if err := validRef("fundingRef", a.FundingRef, false); err != nil {
 			return Event{}, err
 		}
+		if a.ProviderFeeMinor > 0 && a.ProviderFeeMinor != d.Split.ProviderFeeMinor {
+			return Event{}, invalid("provider reports a fee of %d but %d was quoted; reconcile the fee settings before funding", a.ProviderFeeMinor, d.Split.ProviderFeeMinor)
+		}
 		d.Status, d.FundingRef, d.FundedAt = StatusFunded, a.FundingRef, &now
+		d.Totals.HeldMinor = d.Split.BuyerPaysMinor
 		ev.Data = map[string]any{"amountMinor": d.Split.BuyerPaysMinor, "currency": d.Currency, "fundingRef": a.FundingRef}
 	case ActMilestone:
 		if ev.Note, err = cleanText("note", a.Note, 240); err != nil {
@@ -201,6 +219,38 @@ func apply(d *Deal, a Action, now time.Time) (Event, error) {
 		}
 		d.Milestones = append(d.Milestones, rec)
 		ev.Data = map[string]any{"milestone": a.Milestone, "passed": rec.Passed, "ref": a.Ref}
+	case ActPartialRelease:
+		if ev.Note, err = cleanText("note", a.Note, 240); err != nil {
+			return Event{}, err
+		}
+		switch d.Status {
+		case StatusFunded, StatusInTransit, StatusInInspection, StatusApproved:
+		default:
+			return Event{}, stateErr(d, "release part of the escrow")
+		}
+		left := d.Split.GrossMinor - d.Totals.Done()
+		if a.AmountMinor <= 0 || a.AmountMinor >= left {
+			return Event{}, invalid("a partial release must be from 1 to %d (less than the %d goods amount still held; release the rest with release)", left-1, left)
+		}
+		if err := pay(d, &ev, PayoutRelease, a.AmountMinor, now); err != nil {
+			return Event{}, err
+		}
+	case ActRefund:
+		if ev.Note, err = note("reason", a.Note, 3, 240); err != nil {
+			return Event{}, err
+		}
+		switch d.Status {
+		case StatusFunded, StatusInTransit, StatusInInspection, StatusApproved, StatusDisputed:
+		default:
+			return Event{}, stateErr(d, "refund (cancel an unfunded escrow instead)")
+		}
+		if left := d.Split.GrossMinor - d.Totals.Done(); a.AmountMinor != 0 && a.AmountMinor != left {
+			return Event{}, invalid("refund of %d does not match the %d goods amount still held", a.AmountMinor, left)
+		}
+		d.Resolution = "refund: " + ev.Note
+		if err := closeRefund(d, &ev, now); err != nil {
+			return Event{}, err
+		}
 	case ActRelease:
 		if ev.Note, err = cleanText("note", a.Note, 240); err != nil {
 			return Event{}, err
@@ -220,7 +270,12 @@ func apply(d *Deal, a Action, now time.Time) (Event, error) {
 				return Event{}, fmt.Errorf("%w: milestone %s is required before release", ErrState, m)
 			}
 		}
-		release(d, &ev, now)
+		if left := d.Split.GrossMinor - d.Totals.Done(); a.AmountMinor != 0 && a.AmountMinor != left {
+			return Event{}, invalid("release of %d does not match the %d goods amount still held", a.AmountMinor, left)
+		}
+		if err := release(d, &ev, now); err != nil {
+			return Event{}, err
+		}
 	case ActDispute:
 		if ev.Note, err = note("reason", a.Note, 3, 240); err != nil {
 			return Event{}, err
@@ -240,16 +295,30 @@ func apply(d *Deal, a Action, now time.Time) (Event, error) {
 		}
 		d.Resolution = a.Outcome + ": " + ev.Note
 		switch a.Outcome {
-		case "release":
+		case OutcomeRelease:
 			if d.DeliveredAt == nil {
-				return Event{}, fmt.Errorf("%w: release only after delivery; refund instead", ErrState)
+				return Event{}, fmt.Errorf("%w: release only after delivery; refund or settle instead", ErrState)
 			}
-			release(d, &ev, now)
-		case "refund":
-			d.Status, d.ClosedAt = StatusRefunded, &now
-			ev.Data = map[string]any{"payouts": []FeeAmount{{Party: d.Buyer, Kind: "refund", Minor: d.Split.BuyerPaysMinor}}}
+			if err := release(d, &ev, now); err != nil {
+				return Event{}, err
+			}
+		case OutcomeRefund:
+			if err := closeRefund(d, &ev, now); err != nil {
+				return Event{}, err
+			}
+		case OutcomeSettle:
+			left := d.Split.GrossMinor - d.Totals.Done()
+			if a.AmountMinor <= 0 || a.AmountMinor >= left {
+				return Event{}, invalid("a settlement pays the seller from 1 to %d of the %d still held (use release or refund for all of it)", left-1, left)
+			}
+			if err := pay(d, &ev, PayoutRelease, a.AmountMinor, now); err != nil {
+				return Event{}, err
+			}
+			if err := closeRefund(d, &ev, now); err != nil {
+				return Event{}, err
+			}
 		default:
-			return Event{}, invalid("outcome must be release or refund")
+			return Event{}, invalid("outcome must be release, refund or settle")
 		}
 	case ActCancel:
 		if ev.Note, err = note("reason", a.Note, 3, 240); err != nil {
@@ -268,16 +337,58 @@ func apply(d *Deal, a Action, now time.Time) (Event, error) {
 	return ev, nil
 }
 
-// release pays out: the seller's net and each fee to its party.
-func release(d *Deal, ev *Event, now time.Time) {
-	payouts := []FeeAmount{{Party: d.Seller, Kind: "seller_payout", PaidBy: "", Minor: d.Split.SellerNetMinor}}
-	payouts = append(payouts, d.Split.Fees...)
+// pay records one payout of goods (release to the seller or refund to the buyer) on the deal and
+// in the event. The seller and buyer lines carry the account names.
+func pay(d *Deal, ev *Event, kind string, goods int64, now time.Time) error {
+	p, err := PayoutFor(d.Split, kind, d.Totals.Done(), goods)
+	if err != nil {
+		return err
+	}
+	if d.Totals.HeldMinor == 0 && d.Totals.Done() == 0 && d.FundedAt != nil {
+		d.Totals.HeldMinor = d.Split.BuyerPaysMinor // escrow funded before balances were kept
+	}
+	for i := range p.Lines {
+		switch p.Lines[i].Party {
+		case "seller":
+			p.Lines[i].Party = d.Seller
+		case "buyer":
+			p.Lines[i].Party = d.Buyer
+		}
+	}
+	p.AtMs, p.Note = now.UnixMilli(), ev.Note
+	d.Payouts = append(d.Payouts, p)
+	d.Totals.Add(p)
 	if ev.Data == nil {
 		ev.Data = map[string]any{}
 	}
-	ev.Data["payouts"] = payouts
+	list, _ := ev.Data["payouts"].([]Payout)
+	ev.Data["payouts"] = append(list, p)
 	ev.Data["currency"] = d.Currency
+	return nil
+}
+
+// release pays the seller everything still held and closes the deal as released.
+func release(d *Deal, ev *Event, now time.Time) error {
+	if err := pay(d, ev, PayoutRelease, d.Split.GrossMinor-d.Totals.Done(), now); err != nil {
+		return err
+	}
 	d.Status, d.ClosedAt = StatusReleased, &now
+	return nil
+}
+
+// closeRefund refunds the buyer everything still held and closes the deal: refunded if the seller
+// got nothing, settled if part was released before.
+func closeRefund(d *Deal, ev *Event, now time.Time) error {
+	if left := d.Split.GrossMinor - d.Totals.Done(); left > 0 {
+		if err := pay(d, ev, PayoutRefund, left, now); err != nil {
+			return err
+		}
+	}
+	d.Status, d.ClosedAt = StatusRefunded, &now
+	if d.Totals.ReleasedGoodsMinor > 0 {
+		d.Status = StatusSettled
+	}
+	return nil
 }
 
 func milestonePassed(d *Deal, kind string) bool {

@@ -112,6 +112,10 @@ test("farmer sells a lot fast and sees the shipment", async ({ page }) => {
   await expect(ship).toContainText("you are the seller");
   await expect(ship.getByTestId("shipment-state")).toHaveText("Booked");
   await expect(ship.getByTestId("escrow")).toContainText("Payment held until inspection");
+  // The farmer sees gross, the waived platform fee and the net before anything moves.
+  const split = ship.getByTestId("shipment-split");
+  await expect(split).toContainText("waived: farmers' first year");
+  await expect(split.getByTestId("money-seller-net")).toHaveText(await split.getByTestId("money-gross").innerText());
   await expect(page.getByTestId("my-score")).toContainText("new (0 of 3 finished deals)");
   await expect(ship.getByRole("button", { name: "Record inspection" })).toHaveCount(0);
 });

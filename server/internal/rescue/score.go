@@ -68,7 +68,7 @@ func ScoreOf(account string, ships []ShipmentView) Score {
 	deals := 0
 	for _, v := range ships {
 		esc := v.Escrow
-		if esc.State == EscrowReleased || esc.State == EscrowRefunded {
+		if esc.State == EscrowReleased || esc.State == EscrowRefunded || esc.State == EscrowSettled {
 			if v.Farmer == account || v.Buyer == account {
 				deals++
 			}
@@ -88,7 +88,7 @@ func ScoreOf(account string, ships []ShipmentView) Score {
 				prompt.add(inspected.Sub(arrived) <= PromptInspection)
 			}
 			if esc.Inspection != nil && !esc.Inspection.Passed && esc.State != EscrowDisputed {
-				upheld.add(esc.State == EscrowRefunded)
+				upheld.add(esc.State != EscrowReleased) // refunded or settled: the claim stood, at least in part
 			}
 		}
 	}

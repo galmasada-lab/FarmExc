@@ -26,6 +26,9 @@ type FeeView struct {
 	MembershipCents int64  `json:"membershipCents"`
 	FarmerFreeYears int64  `json:"farmerFreeYears"`
 	Plan            string `json:"plan"`
+	// Escrow is the fee on escrowed deals and No Harvest Wasted sales (the unified fee engine),
+	// or nil if the escrow layer is off. The exchange's per-contract fees above are separate.
+	Escrow *EscrowConfig `json:"escrow"`
 }
 
 func (s *Server) dataRoutes(m *http.ServeMux) {
@@ -83,5 +86,10 @@ func (s *Server) fees(w http.ResponseWriter, _ *http.Request) {
 	if f == nil {
 		f = &ledger.DefaultFees
 	}
-	writeJSON(w, http.StatusOK, FeeView{TakerCents: f.TakerCents, MakerCents: f.MakerCents, MembershipCents: 0, FarmerFreeYears: 1, Plan: "free"}, "")
+	v := FeeView{TakerCents: f.TakerCents, MakerCents: f.MakerCents, MembershipCents: 0, FarmerFreeYears: 1, Plan: "free"}
+	if s.Escrow != nil {
+		c := s.escrowConfigView()
+		v.Escrow = &c
+	}
+	writeJSON(w, http.StatusOK, v, "")
 }

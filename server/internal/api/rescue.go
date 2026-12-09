@@ -35,7 +35,7 @@ type Rescue interface {
 	Shipments(ctx context.Context, account string) ([]rescue.ShipmentView, error)
 	AdvanceShipment(ctx context.Context, operator, id, to, note string) (rescue.ShipmentView, error)
 	Inspect(ctx context.Context, buyer, id string, in rescue.InspectionInput) (rescue.ShipmentView, error)
-	Resolve(ctx context.Context, operator, id string, release bool, note string) (rescue.ShipmentView, error)
+	Resolve(ctx context.Context, operator, id string, r rescue.Resolution) (rescue.ShipmentView, error)
 	Disputes(ctx context.Context) ([]rescue.ShipmentView, error)
 	MyScore(ctx context.Context, account string) (rescue.Score, error)
 	Members(ctx context.Context, coop string) ([]rescue.Member, error)
@@ -302,16 +302,26 @@ func (s *Server) rescueDisputes(w http.ResponseWriter, r *http.Request, _ auth.C
 }
 
 func (s *Server) rescueResolve(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	// outcome is release, refund or settle (sellerCents of the goods to the farmer); the older
+	// {release: true|false} form still works.
 	var in struct {
-		Release bool   `json:"release"`
-		Note    string `json:"note"`
+		Release     bool   `json:"release"`
+		Outcome     string `json:"outcome"`
+		SellerCents int64  `json:"sellerCents"`
+		Note        string `json:"note"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	s.logger().Info("operator rescue dispute", "operator", c.Sub, "id", r.PathValue("id"), "release", in.Release)
+	if in.Outcome == "" {
+		in.Outcome = "refund"
+		if in.Release {
+			in.Outcome = "release"
+		}
+	}
+	s.logger().Info("operator rescue dispute", "operator", c.Sub, "id", r.PathValue("id"), "outcome", in.Outcome, "sellerCents", in.SellerCents)
 	rescueDo(s, w, http.StatusOK, func() (rescue.ShipmentView, error) {
-		return s.Rescue.Resolve(r.Context(), c.Sub, r.PathValue("id"), in.Release, in.Note)
+		return s.Rescue.Resolve(r.Context(), c.Sub, r.PathValue("id"), rescue.Resolution{Outcome: in.Outcome, SellerCents: in.SellerCents, Note: in.Note})
 	})
 }
 

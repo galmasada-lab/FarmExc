@@ -318,6 +318,9 @@ export interface Escrow {
   units: number;
   priceCents: number;
   notionalCents: number;
+  /** Exchange trading fees each side was charged when the trade executed (taker/maker, per contract). */
+  buyerFeeCents?: number;
+  sellerFeeCents?: number;
   state: EscrowState | string;
   receiptId?: number;
   deadline: string; // RFC 3339

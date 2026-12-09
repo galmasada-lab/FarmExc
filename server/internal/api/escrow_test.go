@@ -48,8 +48,17 @@ func TestEscrowProviderEndpoints(t *testing.T) {
 	if r.Status != 200 || q.Currency != "EUR" || q.Split.SellerNetMinor != 995_000 || q.Split.PlatformMinor != 5_000 {
 		t.Fatalf("quote: %d %s", r.Status, r.Data)
 	}
+	r = e.call("GET", "/api/v1/escrow/quote?amountMinor=1000000&kind=rescue_sale", "", nil)
+	json.Unmarshal(r.Data, &q)
+	if r.Status != 200 || q.Split.SellerNetMinor != 1_000_000 || q.Split.Waiver != escrow.WaiverFarmerFirstYear {
+		t.Fatalf("rescue quote: %d %s", r.Status, r.Data)
+	}
+	if !conf.FarmerWaiver || conf.FarmerFreeUntil != "" || conf.ProviderFee.PaidBy != "platform" {
+		t.Fatalf("config fees: %s", r.Data)
+	}
 	for path, want := range map[string]int{
-		"/api/v1/escrow/quote?amountMinor=abc": 400, "/api/v1/escrow/quote?amountMinor=0": 422,
+		"/api/v1/escrow/quote?amountMinor=1&kind=barter": 422,
+		"/api/v1/escrow/quote?amountMinor=abc":           400, "/api/v1/escrow/quote?amountMinor=0": 422,
 		"/api/v1/escrow/quote?amountMinor=5&currency=XRP": 422,
 	} {
 		if r := e.call("GET", path, "", nil); r.Status != want {
@@ -69,7 +78,9 @@ func TestEscrowProviderEndpoints(t *testing.T) {
 	r = e.call("POST", "/api/v1/admin/deal-escrows", ops, create)
 	var d escrow.Deal
 	json.Unmarshal(r.Data, &d)
-	if r.Status != 201 || d.Status != escrow.StatusPendingFunding || d.Split.SellerNetMinor != 417_900 {
+	// A No Harvest Wasted sale: the farmer's platform fee is waived in the first year.
+	if r.Status != 201 || d.Status != escrow.StatusPendingFunding || d.Split.SellerNetMinor != 420_000 || d.Split.WaivedMinor != 2_100 ||
+		d.Split.Waiver != escrow.WaiverFarmerFirstYear {
 		t.Fatalf("create: %d %s %s", r.Status, r.Error, r.Data)
 	}
 	base := "/api/v1/admin/deal-escrows/" + d.ID
@@ -114,6 +125,53 @@ func TestEscrowProviderEndpoints(t *testing.T) {
 	}
 	if r := e.call("GET", "/api/v1/admin/deal-escrows?status=released", ops, nil); r.Status != 200 || !strings.Contains(string(r.Data), d.ID) {
 		t.Fatalf("list: %d", r.Status)
+	}
+
+	// Partial release, agreed refund and a settled dispute through the operator API.
+	open := func(id string, amt int64) string {
+		t.Helper()
+		r := e.call("POST", "/api/v1/admin/deal-escrows", ops, map[string]any{"reference": map[string]any{"kind": "direct", "dealId": id},
+			"buyer": "buyer-co", "seller": "farmer-ann", "amountMinor": amt, "currency": "USD"})
+		var x escrow.Deal
+		json.Unmarshal(r.Data, &x)
+		if r := e.call("POST", "/api/v1/admin/deal-escrows/"+x.ID+"/fund", ops, map[string]any{}); r.Status != 200 {
+			t.Fatalf("fund %s: %d %s", id, r.Status, r.Error)
+		}
+		return "/api/v1/admin/deal-escrows/" + x.ID
+	}
+	act := func(path string, body any, want int) escrow.Deal {
+		t.Helper()
+		r := e.call("POST", path, ops, body)
+		if r.Status != want {
+			t.Fatalf("%s: %d %s", path, r.Status, r.Error)
+		}
+		var x escrow.Deal
+		json.Unmarshal(r.Data, &x)
+		return x
+	}
+	p1 := open("pr-1", 1_000_000)
+	act(p1+"/partial-release", map[string]any{"amountMinor": 1_000_000}, 422)
+	x := act(p1+"/partial-release", map[string]any{"amountMinor": 400_000, "note": "first container"}, 200)
+	if x.Totals.ToSellerMinor != 398_000 || x.Totals.HeldMinor != 600_000 {
+		t.Fatalf("partial: %+v", x.Totals)
+	}
+	act(p1+"/dispute", map[string]any{"reason": "second container short"}, 200)
+	act(p1+"/resolve", map[string]any{"outcome": "settle", "amountMinor": 600_000, "note": "x x"}, 422)
+	x = act(p1+"/resolve", map[string]any{"outcome": "settle", "amountMinor": 300_000, "note": "half of the rest delivered"}, 200)
+	if x.Status != escrow.StatusSettled || x.Totals.ToSellerMinor != 696_500 || x.Totals.ToBuyerMinor != 300_000 || x.Totals.PlatformMinor != 3_500 || x.Totals.HeldMinor != 0 {
+		t.Fatalf("settled: %s %+v", x.Status, x.Totals)
+	}
+	p2 := open("rf-1", 50_000)
+	if x = act(p2+"/refund", map[string]any{"reason": "both parties agreed"}, 200); x.Status != escrow.StatusRefunded || x.Totals.PlatformMinor != 0 || x.Totals.ToBuyerMinor != 50_000 {
+		t.Fatalf("refund: %s %+v", x.Status, x.Totals)
+	}
+
+	// The public fee page lists the escrow fee next to the exchange's.
+	r = e.call("GET", "/api/v1/fees", "", nil)
+	var fv FeeView
+	json.Unmarshal(r.Data, &fv)
+	if r.Status != 200 || fv.Escrow == nil || fv.Escrow.FeeBps != 50 || !fv.Escrow.FarmerWaiver {
+		t.Fatalf("fees: %d %s", r.Status, r.Data)
 	}
 
 	// Webhook endpoint: needs a valid signature; no auth token; errors carry no detail.

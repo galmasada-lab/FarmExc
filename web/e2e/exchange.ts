@@ -1,6 +1,7 @@
 import type { Page, Route, WebSocketRoute } from "@playwright/test";
 import type { Escrow, Fill, Instrument, Level, OpenOrder, OrderEvent, OrderRequest, Receipt, Trade } from "../lib/api";
 import type { Alert, Profile } from "../lib/compliance";
+import type { DealEscrow } from "../lib/admin";
 import { NAME_RE, NOTE_RE } from "../lib/compliance";
 import { FIXED_NOW } from "./fixtures";
 
@@ -31,6 +32,8 @@ export class MockExchange {
   readonly bySymbol: Map<string, Instrument>;
   /** Spot deliveries; spot fills add one (the resting side is a simulated seller/buyer "mm-sim-1"). */
   readonly escrows: Escrow[] = [];
+  /** Deal escrows of the provider layer (operator panel); read-only in the mock. */
+  readonly dealEscrows: DealEscrow[] = [];
   /** Warehouse receipts by owner. */
   readonly receipts: Receipt[] = [];
   /** Every account's own trades, oldest first (GET /api/v1/fills serves them newest first). */
@@ -51,7 +54,22 @@ export class MockExchange {
   /** Data choices by account (server/internal/consent); absent = both off. */
   readonly consents = new Map<string, { shareWithBuyers: boolean; contactByPartners: boolean; updatedMs?: number }>();
   /** The fee schedule the mock ledger charges (taker $1.50, maker $0.50 a contract). */
-  readonly fees = { takerCents: 150, makerCents: 50, membershipCents: 0, farmerFreeYears: 1, plan: "free" };
+  readonly fees = {
+    takerCents: 150,
+    makerCents: 50,
+    membershipCents: 0,
+    farmerFreeYears: 1,
+    plan: "free",
+    escrow: {
+      provider: "sandbox",
+      live: false,
+      platformFeeBps: 50,
+      platformFeeBuyerSharePct: 0,
+      providerFee: { bps: 0, fixedMinor: 0, paidBy: "platform" as const },
+      farmerWaiver: true,
+      farmerFreeUntil: "",
+    },
+  };
   /** Bodies the public form sent, including bots and repeats. */
   readonly waitlistPosts: Record<string, unknown>[] = [];
 
@@ -567,6 +585,10 @@ export class MockExchange {
         this.haltLog.push(`${i.symbol}: ${body.reason}`);
       } else i.status = "open";
       await json(200, { mode: "simulation", data: { symbol: i.symbol, status: i.status } });
+      return true;
+    }
+    if (url.pathname === "/api/v1/admin/deal-escrows") {
+      await json(200, { mode: "simulation", data: this.dealEscrows });
       return true;
     }
     if (url.pathname === "/api/v1/admin/escrows") {

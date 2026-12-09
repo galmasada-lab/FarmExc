@@ -42,12 +42,17 @@ const (
 	StatusReleased       Status = "released"        // seller paid, fees taken (final)
 	StatusDisputed       Status = "disputed"        // frozen until the operator resolves it
 	StatusRefunded       Status = "refunded"        // buyer repaid (final)
+	StatusSettled        Status = "settled"         // closed part paid to the seller, part refunded (final)
 	StatusCancelled      Status = "cancelled"       // closed before funding (final)
 )
 
+// Statuses lists every status.
+var Statuses = []Status{StatusPendingFunding, StatusFunded, StatusInTransit, StatusInInspection, StatusApproved,
+	StatusReleased, StatusDisputed, StatusRefunded, StatusSettled, StatusCancelled}
+
 // Final reports whether no further change is possible.
 func (s Status) Final() bool {
-	return s == StatusReleased || s == StatusRefunded || s == StatusCancelled
+	return s == StatusReleased || s == StatusRefunded || s == StatusSettled || s == StatusCancelled
 }
 
 // Errors. The API maps them to 404, 409 and 422; their text never carries secrets.
@@ -101,7 +106,7 @@ type CreateRequest struct {
 	AmountMinor int64  `json:"amountMinor"`
 	Currency    string `json:"currency"`
 	Terms       Terms  `json:"terms"`
-	// ExtraFees are fees besides the platform fee (e.g. inspection or logistics agent).
+	// ExtraFees are fees besides the platform and provider fees (e.g. inspection or logistics agent).
 	ExtraFees []FeeLine `json:"extraFees,omitempty"`
 	Actor     string    `json:"-"`
 }
@@ -118,16 +123,20 @@ type MilestoneRecord struct {
 
 // Deal is one escrow: the provider-independent record.
 type Deal struct {
-	ID          string            `json:"id"`
-	Provider    string            `json:"provider"`
-	ProviderRef string            `json:"providerRef"`
-	Reference   Reference         `json:"reference"`
-	Buyer       string            `json:"buyer"`
-	Seller      string            `json:"seller"`
-	AmountMinor int64             `json:"amountMinor"`
-	Currency    string            `json:"currency"`
-	Terms       Terms             `json:"terms"`
-	Split       Split             `json:"split"`
+	ID          string    `json:"id"`
+	Provider    string    `json:"provider"`
+	ProviderRef string    `json:"providerRef"`
+	Reference   Reference `json:"reference"`
+	Buyer       string    `json:"buyer"`
+	Seller      string    `json:"seller"`
+	AmountMinor int64     `json:"amountMinor"`
+	Currency    string    `json:"currency"`
+	Terms       Terms     `json:"terms"`
+	Split       Split     `json:"split"`
+	// Payouts are the money movements out of escrow so far (partial releases, the final release,
+	// settlement or refund); Totals sums them and keeps the balance still held.
+	Payouts     []Payout          `json:"payouts"`
+	Totals      Totals            `json:"totals"`
 	Status      Status            `json:"status"`
 	Milestones  []MilestoneRecord `json:"milestones"`
 	FundingRef  string            `json:"fundingRef,omitempty"`

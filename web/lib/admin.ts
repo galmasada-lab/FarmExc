@@ -2,6 +2,7 @@
 // An operator token is printed on the server by `farmexc-admin-token`; it is kept only for this
 // browser tab (sessionStorage) and checked by the server on every call.
 import { call, type Escrow, type Fetch, type Receipt } from "./api";
+import type { Payout, Split, Totals } from "./fees";
 
 export const OPERATOR_KEY = "farmexc-operator";
 
@@ -247,4 +248,36 @@ export function getContractSpec(token: string, product: string, f?: Fetch) {
 
 export function listContract(token: string, symbol: string, openingCents: number, f?: Fetch) {
   return call<ListableMonth>("/api/v1/admin/contracts", { method: "POST", token, body: JSON.stringify({ symbol, openingCents }) }, f);
+}
+
+/** A deal escrow of the provider layer (server/internal/escrow): sandbox until a licensed partner is chosen. */
+export interface DealEscrow {
+  id: string;
+  provider: string;
+  reference: { kind: string; dealId: string; orderId?: string };
+  buyer: string;
+  seller: string;
+  amountMinor: number;
+  currency: string;
+  split: Split;
+  payouts: Payout[] | null;
+  totals: Totals;
+  status: string;
+  dispute?: string;
+  resolution?: string;
+}
+
+export function getDealEscrows(token: string, f?: Fetch): Promise<DealEscrow[]> {
+  return call<DealEscrow[] | null>("/api/v1/admin/deal-escrows", { token }, f).then((d) => d ?? []);
+}
+
+export type DealAction =
+  | { action: "partial-release"; amountMinor: number; note?: string }
+  | { action: "release"; note?: string }
+  | { action: "refund"; reason: string }
+  | { action: "resolve"; outcome: "release" | "refund" | "settle"; amountMinor?: number; note: string };
+
+export function dealEscrowAction(token: string, id: string, a: DealAction, f?: Fetch): Promise<DealEscrow> {
+  const { action, ...body } = a;
+  return call<DealEscrow>(`/api/v1/admin/deal-escrows/${encodeURIComponent(id)}/${action}`, { method: "POST", token, body: JSON.stringify(body) }, f);
 }
