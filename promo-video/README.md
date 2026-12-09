@@ -43,6 +43,13 @@ Other modes:
 
 Scenes: 1 grew it (packhouse) · 2 ...and dumped it · 3 world data · 4 Israel data · 5 regions + USA · 6 Bangladesh case · 7 FarmExc flow · 8 buyer inspects and approves · 9 truck loading, "sold, not dumped" · 10 end card. Exact timings per language are in `SCRIPT.md`.
 
+## Transitions, subtitles, pronunciation
+
+- Scenes cross-dissolve (`crossfade` in `timeline.json`, default 0.5 s); the incoming scene's clock stays aligned with its voice-over.
+- Hebrew and English share one timeline: each scene is as long as its longest voice-over clip needs.
+- Subtitles show one short chunk at a time (split at punctuation), timed to the spoken words from the TTS word boundaries.
+- `vo_tts` holds the text sent to the voice when pronunciation needs help: "פארם אקס" and "אסקרו" in Hebrew, "Farm Ex" in English (the voice otherwise reads FarmExc as "Farmy XC"). Subtitles keep the brand spelling.
+
 ## Layout safety
 
 Every text block is fitted to a fixed box: the font steps down, then wraps, up to a line limit. If text still does not fit, if two boxes overlap, or if a box leaves the title-safe area (5 % / 6 % margins), the render stops with `LAYOUT ERROR` naming the scene and block, so a long translation can never silently overflow.

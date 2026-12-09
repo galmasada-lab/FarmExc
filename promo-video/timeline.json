@@ -52,8 +52,8 @@
         "en": "...and thrown away."
       },
       "vo": {
-        "he": "ביום הקטיף המחיר נמוך מעלות הקטיף, והתוצרת נזרקת.",
-        "en": "At harvest the price drops below the cost of picking, and the crop is dumped."
+        "he": "ביום הקטיף, המחיר נמוך מעלות הקטיף. התוצרת נזרקת.",
+        "en": "At harvest, the price falls below the cost of picking. The crop is dumped."
       },
       "kb": {
         "zoom": [
@@ -79,7 +79,7 @@
       "data": "data-slides/world.json",
       "vo": {
         "he": "בעולם, 1.3 מיליארד טון מזון אובדים בכל שנה, עוד לפני החנות.",
-        "en": "Worldwide, 1.3 billion tonnes of food are lost every year before reaching a store."
+        "en": "Worldwide, 1.3 billion tonnes of food are lost every year, before reaching a store."
       }
     },
     {
@@ -88,8 +88,8 @@
       "duration": 7.0,
       "data": "data-slides/israel.json",
       "vo": {
-        "he": "בישראל: 2.7 מיליון טון, 39 אחוז מהמזון. 723 אלף טון מהם בשלב החקלאי.",
-        "en": "In Israel: 2.7 million tonnes, 39 percent of all food. 723 thousand tonnes on farms alone."
+        "he": "בישראל: 2.7 מיליון טון, 39 אחוז מהמזון. 723 אלף טון מהם בחקלאות.",
+        "en": "In Israel: 2.7 million tonnes, 39 percent of all food. 723 thousand tonnes on farms."
       }
     },
     {
@@ -98,7 +98,7 @@
       "duration": 8.0,
       "data": "data-slides/regions.json",
       "vo": {
-        "he": "באפריקה כמעט רבע מהמזון אובד. באירופה ובצפון אמריקה, עשירית. ובארצות הברית, עד 40 אחוז לא נאכל.",
+        "he": "באפריקה, כמעט רבע אובד. באירופה ובצפון אמריקה, עשירית. בארצות הברית, עד 40 אחוז לא נאכל.",
         "en": "Africa loses almost a quarter. Europe and North America, a tenth. In the US, up to 40 percent goes uneaten."
       }
     },
@@ -118,43 +118,64 @@
       "duration": 11.5,
       "data": "flow/flow.json",
       "vo": {
-        "he": "ב-FarmExc החקלאי מעלה את העודף. המערכת מוצאת קונה בחו\"ל ומחשבת הובלה. הכסף בנאמנות, והעסקה נסגרת.",
-        "en": "On FarmExc, the farmer lists the surplus. The platform finds a buyer abroad and prices the freight. Funds go into escrow, and the deal closes."
+        "he": "ב-FarmExc החקלאי מעלה את העודף. המערכת מוצאת קונה בחו\"ל ומחשבת הובלה. הכסף מוחזק בנאמנות (Escrow), והעסקה נסגרת.",
+        "en": "On FarmExc, the farmer lists the surplus. The platform finds a buyer abroad and prices the freight. Funds are held in escrow, and the deal closes."
       },
       "vo_tts": {
-        "he": "בפארם אקס, החקלאי מעלה את העודף. המערכת מוצאת קונה בחו\"ל ומחשבת הובלה. הכסף בנאמנות, והעסקה נסגרת."
+        "he": "בפארם אקס, החקלאי מעלה את העודף. המערכת מוצאת קונה בחו\"ל ומחשבת הובלה. הכסף מוחזק בנאמנות, אסקרו, והעסקה נסגרת.",
+        "en": "On Farm Ex, the farmer lists the surplus. The platform finds a buyer abroad and prices the freight. Funds are held in escrow, and the deal closes."
       }
     },
     {
       "id": "s08_buyer",
       "type": "media",
-      "duration": 5.0,
+      "duration": 5.5,
       "media": "scenes/03_buyer_inspecting",
       "media_brief": "Trusted commercial buyer inspecting and approving the produce.",
       "placeholder_tone": "buyer",
       "kb": {
         "zoom": [
-          1.0,
-          1.1
+          1.28,
+          1.08
         ],
         "center": [
           [
             0.5,
-            0.5
+            0.66
           ],
           [
-            0.55,
-            0.45
+            0.5,
+            0.55
           ]
         ]
       },
       "headline": {
-        "he": "נבדק. אושר.",
-        "en": "Inspected. Approved."
+        "he": "הקונה בודק ומאשר.",
+        "en": "The buyer checks and approves."
       },
       "vo": {
-        "he": "קונה מסחרי אמין בודק את הסחורה ומאשר.",
-        "en": "A trusted commercial buyer inspects the produce and approves it."
+        "he": "הקונה המסחרי בודק את המשלוח מול המפרט, ומאשר.",
+        "en": "The commercial buyer checks the shipment against the spec, and approves it."
+      },
+      "inspection": {
+        "role": {
+          "he": "קונה מסחרי · בדיקת קליטה",
+          "en": "Commercial buyer · intake inspection"
+        },
+        "checks": [
+          {
+            "he": "תואם למפרט",
+            "en": "Matches the spec"
+          },
+          {
+            "he": "איכות ומשקל תקינים",
+            "en": "Quality and weight OK"
+          },
+          {
+            "he": "מאושר לתשלום",
+            "en": "Approved for payment"
+          }
+        ]
       }
     },
     {
@@ -210,11 +231,12 @@
         ]
       },
       "vo": {
-        "he": "FarmExc. מה שגדל, נמכר. חקלאים מצטרפים חינם בשנה הראשונה.",
+        "he": "FarmExc. מה שגדל, נמכר. הצטרפות חינם לחקלאים.",
         "en": "FarmExc. What's grown gets sold. Farmers join free for the first year."
       },
       "vo_tts": {
-        "he": "פארם אקס. מה שגדל, נמכר. חקלאים מצטרפים חינם בשנה הראשונה."
+        "he": "פארם אקס. מה שגדל, נמכר. הצטרפות חינם לחקלאים.",
+        "en": "Farm Ex. What's grown gets sold. Farmers join free for the first year."
       }
     }
   ],
@@ -223,7 +245,8 @@
     "en": "en-US-AndrewMultilingualNeural"
   },
   "voice_rate": {
-    "he": "+18%",
-    "en": "+8%"
-  }
+    "he": "+10%",
+    "en": "+5%"
+  },
+  "crossfade": 0.5
 }

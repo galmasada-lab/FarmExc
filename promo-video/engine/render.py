@@ -135,13 +135,14 @@ class Text:
 
     def block(self, name, text, box, size, min_size=None, weight="Regular", max_lines=2,
               align="start", valign="top", fill=COL["text"], line_gap=1.22, pill=None,
-              direction=None) -> Layer:
+              direction=None, register=True) -> Layer:
         """Fit `text` into box=(x, y, w, h) and return it as a Layer.
 
         Font size steps down from `size` to `min_size`; raises LayoutError if the
         text cannot fit in `max_lines` lines inside the box at `min_size`."""
         x, y, w, h = box
-        self.ctx.register(name, box)
+        if register:
+            self.ctx.register(name, box)
         d = direction or self.ctx.direction
         min_size = min_size or max(14, int(size * 0.6))
         pad = pill or 0
@@ -188,13 +189,78 @@ class Text:
         return Layer(img, x, y)
 
 
+def split_chunks(text: str, limit: int) -> list[str]:
+    """Split narration into short subtitle chunks at punctuation, each <= limit chars."""
+    phrases, cur = [], []
+    for w in text.split():
+        cur.append(w)
+        if w[-1] in ".,:;!?":
+            phrases.append(" ".join(cur))
+            cur = []
+    if cur:
+        phrases.append(" ".join(cur))
+    out = []
+    for ph in phrases:
+        if len(ph) > limit:  # split a long phrase into balanced halves at a word boundary
+            ws = ph.split()
+            best = min(range(1, len(ws)), key=lambda k: abs(len(" ".join(ws[:k])) - len(ph) / 2))
+            out += [" ".join(ws[:best]), " ".join(ws[best:])]
+        else:
+            out.append(ph)
+    merged = []
+    for ph in out:
+        if merged and len(merged[-1]) + 1 + len(ph) <= limit and merged[-1][-1] not in ".!?":
+            merged[-1] += " " + ph
+        else:
+            merged.append(ph)
+    return merged
+
+
+class SubTrack:
+    """Narration subtitles shown one short chunk at a time, timed to the spoken words."""
+    BOX_Y, BOX_H = 940, 76
+
+    def __init__(self, ctx, text):
+        sc, W = ctx.scene, ctx.W
+        self.chunks = split_chunks(text, 48 if ctx.rtl else 56)
+        box = (int(W * 0.08), self.BOX_Y, int(W * 0.84), self.BOX_H)
+        ctx.register("subtitle", box)
+        self.layers = [ctx.text.block("subtitle", c, box, 42, 30, "Medium", 1, align="center",
+                                      valign="center", pill=14, register=False) for c in self.chunks]
+        off = sc.get("vo_offset", 0.3)
+        words = sc.get("vo_words", {}).get(ctx.lang) or []
+        vo_len = sc.get("vo_lens", {}).get(ctx.lang) or max(0.1, sc["duration"] - off - 0.4)
+        n_disp = sum(len(c.split()) for c in self.chunks)
+        starts, acc, chars, tot = [], 0, 0, sum(len(c) for c in self.chunks)
+        for c in self.chunks:
+            if words:
+                idx = min(len(words) - 1, round(acc * len(words) / n_disp))
+                starts.append(off + words[idx][0])
+            else:
+                starts.append(off + vo_len * chars / tot)
+            acc += len(c.split())
+            chars += len(c)
+        starts[0] = min(starts[0], off)
+        self.starts = starts
+
+    def draw(self, f, t):
+        k = -1
+        for j, st in enumerate(self.starts):
+            if t >= st - 0.05:
+                k = j
+        if k < 0:
+            return
+        self.layers[k].draw(f, ramp(t, self.starts[k] - 0.05, 0.12))
+
+
 class Ctx:
-    def __init__(self, cfg, lang, scene_id, subs=True):
+    def __init__(self, cfg, lang, scene_id, subs=True, scene=None):
         self.W, self.H, self.fps = cfg["width"], cfg["height"], cfg["fps"]
         self.lang = lang
         self.direction = "rtl" if lang == "he" else "ltr"
         self.rtl = lang == "he"
         self.scene_id = scene_id
+        self.scene = scene or {}
         self.subs = subs
         self.mx, self.my = int(self.W * 0.05), int(self.H * 0.06)  # title-safe margins
         self.boxes: list[tuple[str, tuple]] = []
@@ -218,8 +284,7 @@ class Ctx:
     def subtitle(self, text):
         if not self.subs or not text:
             return None
-        return self.text.block("subtitle", text, (int(self.W * 0.08), 900, int(self.W * 0.84), 116),
-                               40, 26, "Medium", 2, align="center", valign="bottom", pill=14)
+        return SubTrack(self, text)
 
     def source(self, text, name="source"):
         if not text:
@@ -315,7 +380,7 @@ class Background:
                   f"fps={ctx.fps},format=rgb24")
             self.proc = subprocess.Popen(
                 ["ffmpeg", "-v", "error", "-stream_loop", "-1", "-ss", str(start), "-i", str(self.path),
-                 "-an", "-vf", vf, "-frames:v", str(nframes), "-f", "rawvideo", "-"],
+                 "-an", "-vf", vf, "-frames:v", str(nframes + 2 * ctx.fps), "-f", "rawvideo", "-"],
                 stdout=subprocess.PIPE)
             self.still = None
         else:
@@ -338,7 +403,7 @@ class Background:
             img = self.last or Image.new("RGB", (W, H))
         else:
             # Ken Burns: eased zoom + pan between kb start/end (zoom 1.0 = whole oversized still)
-            k = i / max(1, self.n - 1)
+            k = min(1.0, max(0.0, i / max(1, self.n - 1)))
             k = k * k * (3 - 2 * k)
             z = self.z0 + (self.z1 - self.z0) * k
             sw, sh = self.still.size
@@ -376,6 +441,45 @@ def missing_badge(ctx, stem):
                           valign="center", fill=(30, 20, 0), line_gap=1.3), box
 
 
+def inspection_card(ctx, spec):
+    """Buyer intake card: role line + checklist ticking in, so the scene reads as a buyer's QC."""
+    L = ctx.lang
+    w, h = 640, 300
+    x = ctx.sx(ctx.W - ctx.mx - w, w)
+    y = ctx.my + 64
+    ctx.register("inspection-card", (x, y, w, h))
+    bg = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(bg).rounded_rectangle((0, 0, w - 1, h - 1), radius=22, fill=(10, 22, 16, 215),
+                                         outline=COL["accent"] + (255,), width=3)
+    panel = Layer(bg, x, y)
+    pad = 28
+    role = ctx.text.block("insp-role", tr(spec["role"], L), (x + pad, y + 18, w - 2 * pad, 56), 34, 24, "Bold", 1,
+                          align="start", valign="center", fill=COL["accent"], register=False)
+    rows = []
+    for j, c in enumerate(spec["checks"]):
+        ry = y + 92 + j * 66
+        tx = x + pad + 64 if not ctx.rtl else x + pad
+        rows.append((ry, ctx.text.block(f"insp-{j}", tr(c, L), (tx, ry, w - 2 * pad - 64, 56), 36, 24, "Medium", 1,
+                                        align="start", valign="center", register=False)))
+
+    def draw(f, t):
+        a = ramp(t, 0.3, 0.5)
+        panel.draw(f, a * 0.95)
+        role.draw(f, a)
+        d = ImageDraw.Draw(f)
+        for j, (ry, lay) in enumerate(rows):
+            on = ramp(t, 1.0 + 0.7 * j, 0.35)
+            if on <= 0:
+                continue
+            cx = (x + pad + 24) if not ctx.rtl else (x + w - pad - 24)
+            cy = ry + 28
+            col = COL["accent"] + (int(255 * on),)
+            d.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=col)
+            d.line((cx - 10, cy + 1, cx - 3, cy + 9, cx + 11, cy - 8), fill=COL["bg"] + (int(255 * on),), width=5)
+            lay.draw(f, on)
+    return draw
+
+
 # ---------------------------------------------------------------- scene builders
 # Each builder returns (render(i) -> RGB Image, close(), missing: list[str])
 
@@ -396,16 +500,19 @@ def build_media(ctx, sc, n):
                                                radius=14, fill=COL["warn"] + (235,))
         pill.alpha_composite(layer.img)
         badge = Layer(pill, layer.x, layer.y)
+    card = inspection_card(ctx, sc["inspection"]) if sc.get("inspection") else None
     fps = ctx.fps
 
     def render(i):
         t = i / fps
         f = bg.frame(i)
         f.alpha_composite(shade)
+        if card:
+            card(f, t)
         a = ramp(t, 0.35, 0.6)
         head.draw(f, a, dy=int((1 - a) * 40))
         if sub:
-            sub.draw(f, ramp(t, 0.6, 0.4))
+            sub.draw(f, t)
         wm.draw(f, 0.85)
         if badge:
             badge.draw(f)
@@ -446,7 +553,7 @@ def build_bigstat(ctx, sc, n):
         txt = f"{value * k:,.{dec}f}"
         layer = Image.new("RGBA", (num_box[2], num_box[3]), (0, 0, 0, 0))
         ImageDraw.Draw(layer).text((num_box[2] // 2, num_box[3] // 2), txt, font=nf,
-                                   fill=COL["text"] + (int(255 * min(1, t / .4)),), anchor="mm")
+                                   fill=COL["text"] + (int(255 * max(0.0, min(1, t / .4))),), anchor="mm")
         f.alpha_composite(layer, (num_box[0], num_box[1]))
         unit.draw(f, ramp(t, 0.9, 0.5))
         a = ramp(t, 1.6, 0.6)
@@ -456,7 +563,7 @@ def build_bigstat(ctx, sc, n):
         if src:
             src.draw(f, ramp(t, 1.0, 0.5))
         if sub:
-            sub.draw(f, ramp(t, 0.3, 0.4))
+            sub.draw(f, t)
         wm.draw(f, 0.85)
         return f
 
@@ -532,7 +639,7 @@ def build_bars(ctx, sc, n):
         if src:
             src.draw(f, ramp(t, 1.0, 0.5))
         if sub:
-            sub.draw(f, ramp(t, 0.3, 0.4))
+            sub.draw(f, t)
         wm.draw(f, 0.85)
         return f
 
@@ -630,7 +737,7 @@ def build_flow(ctx, sc, n):
         if disc:
             disc.draw(f, ramp(t, 1.0, 0.5))
         if sub:
-            sub.draw(f, ramp(t, 0.3, 0.4))
+            sub.draw(f, t)
         wm.draw(f, 0.85)
         return f
 
@@ -678,7 +785,7 @@ def build_end(ctx, sc, n):
         for j, c in enumerate(ctas):
             c.draw(f, ramp(t, 2.0 + 0.4 * j, 0.6))
         if sub:
-            sub.draw(f, ramp(t, 0.3, 0.4))
+            sub.draw(f, t)
         return f
 
     return render, (bg.close if bg else (lambda: None)), []
@@ -698,13 +805,26 @@ def probe_duration(p: Path) -> float:
         return 0.0
 
 
-def fit_durations(cfg, lang):
-    """Stretch a scene when its voice-over clip (plus lead-in and a short tail) is longer."""
+def fit_durations(cfg):
+    """Give every scene one length for all languages: long enough for the longest
+    voice-over clip (plus lead-in and a short tail), so Hebrew and English share a timeline."""
     for sc in cfg["scenes"]:
-        p = find_file(f"audio/vo/{lang}/{sc['id']}", AUDIO_EXT)
-        sc["vo_len"] = probe_duration(p) if p else 0.0
-        need = sc.get("vo_offset", 0.3) + sc["vo_len"] + 0.4
-        sc["duration"] = round(max(sc["base_duration"], need) * cfg["fps"]) / cfg["fps"]
+        need = sc["base_duration"]
+        sc["vo_lens"], sc["vo_words"] = {}, {}
+        for lang in cfg["languages"]:
+            p = find_file(f"audio/vo/{lang}/{sc['id']}", AUDIO_EXT)
+            if not p:
+                continue
+            ln = probe_duration(p)
+            wj = p.with_suffix(".words.json")
+            if wj.exists():
+                words = json.loads(wj.read_text(encoding="utf-8"))
+                sc["vo_words"][lang] = words
+                if words:
+                    ln = min(ln, words[-1][1] + 0.15)  # ignore trailing silence in the clip
+            sc["vo_lens"][lang] = ln
+            need = max(need, sc.get("vo_offset", 0.3) + ln + 0.45)
+        sc["duration"] = round(need * cfg["fps"]) / cfg["fps"]
 
 def vo_clips(cfg, lang):
     full = find_file(f"audio/vo/{lang}/full", AUDIO_EXT)
@@ -771,20 +891,9 @@ def scenes_for(cfg, only):
     return sel
 
 
-def fade_frame(img: Image.Image, i: int, n: int, fps: int, dip=0.25) -> Image.Image:
-    t, T = i / fps, n / fps
-    k = min(1.0, t / dip, (T - t) / dip)
-    if k >= 1:
-        return img.convert("RGB")
-    black = Image.new("RGBA", img.size, (0, 0, 0, int(255 * (1 - max(0, k)))))
-    img.alpha_composite(black)
-    return img.convert("RGB")
-
-
 def render(cfg, lang, args):
     out_dir = ROOT / "output"
     out_dir.mkdir(exist_ok=True)
-    fit_durations(cfg, lang)
     scenes = scenes_for(cfg, args.only)
     W, H, fps = cfg["width"], cfg["height"], cfg["fps"]
     missing_media: list[str] = []
@@ -801,19 +910,44 @@ def render(cfg, lang, args):
                                 "-preset", args.preset, "-crf", str(args.crf), "-pix_fmt", "yuv420p", str(silent)],
                                stdin=subprocess.PIPE)
     total = 0.0
-    for sc in scenes:
+    X = int(round(cfg.get("crossfade", 0.5) * fps))  # crossfade frames between scenes
+
+    def build(sc):
         n = int(round(sc["duration"] * fps))
-        ctx = Ctx(cfg, lang, sc["id"], subs=not args.no_subs)
+        ctx = Ctx(cfg, lang, sc["id"], subs=not args.no_subs, scene=sc)
         fn, close, miss = BUILDERS[sc["type"]](ctx, sc, n)
-        missing_media += miss
+        missing_media.extend(miss)
+        return n, fn, close
+
+    built = [None] * len(scenes)
+    built[0] = build(scenes[0])
+    frame_no, total_frames = 0, sum(int(round(s["duration"] * fps)) for s in scenes)
+    for k, sc in enumerate(scenes):
+        n, fn, close = built[k]
+        if k + 1 < len(scenes):
+            built[k + 1] = build(scenes[k + 1])
         if args.check:
             fn(n - 1)
         elif args.stills:
             for tag, frac in (("a", 0.45), ("b", 0.92)):
-                fade_frame(fn(int(n * frac)), int(n * frac), n, fps).save(stills_dir / f"{sc['id']}-{tag}.png")
+                fn(int(n * frac)).convert("RGB").save(stills_dir / f"{sc['id']}-{tag}.png")
         else:
+            nxt = built[k + 1] if k + 1 < len(scenes) else None
             for i in range(n):
-                enc.stdin.write(fade_frame(fn(i), i, n, fps).tobytes())
+                img = fn(i)
+                if nxt and i >= n - X:
+                    # next scene runs at negative local time during the overlap, so its
+                    # own timing (and its voice-over) stays aligned with the soundtrack
+                    j = i - n  # -X .. -1
+                    a = (i - (n - X) + 1) / (X + 1)
+                    a = a * a * (3 - 2 * a)
+                    img = Image.blend(img, nxt[1](j), a)
+                g = frame_no / fps
+                edge = min(1.0, g / 0.5, (total_frames - frame_no) / fps / 0.8)
+                if edge < 1:
+                    img = Image.blend(Image.new("RGBA", img.size, (0, 0, 0, 255)), img, max(0.0, edge))
+                enc.stdin.write(img.convert("RGB").tobytes())
+                frame_no += 1
             print(f"  {sc['id']:<16} {sc['duration']:>5.1f}s  ok", flush=True)
         close()
         total += sc["duration"]
@@ -907,6 +1041,7 @@ def main():
     cfg = json.loads((ROOT / "timeline.json").read_text(encoding="utf-8"))
     for sc in cfg["scenes"]:
         sc["base_duration"] = sc["duration"]
+    fit_durations(cfg)
     if args.tts:
         subprocess.run([sys.executable, str(ROOT / "engine" / "tts.py"), "--lang", args.lang], check=True)
     if args.script:
