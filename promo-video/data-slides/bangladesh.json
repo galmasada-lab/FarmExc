@@ -1,0 +1,19 @@
+{
+  "type": "bars",
+  "title": {"he": "מקרה אמיתי: בנגלדש, נובמבר 2026", "en": "Real case: Bangladesh, November 2026"},
+  "subtitle": {"he": "כמיליון טון תפוחי אדמה תקועים בקירור", "en": "About 1 million tonnes of potatoes stuck in cold storage"},
+  "unit": "",
+  "max": 20,
+  "bars": [
+    {"label": {"he": "עלות ייצור לק\"ג", "en": "Cost to grow, per kg"}, "value": 19, "text": "Tk 18–20"},
+    {"label": {"he": "מחיר לחקלאי לק\"ג", "en": "Price paid to farmer, per kg"}, "value": 8, "text": "Tk 7–9", "warn": true}
+  ],
+  "callout": {
+    "he": "באותו זמן במלזיה: יבואנים קונים ב-0.28$ לק\"ג",
+    "en": "Meanwhile in Malaysia: importers pay US$0.28 per kg"
+  },
+  "source": {
+    "he": "מקורות: איגוד בתי הקירור של בנגלדש (18.11.2026); מחיר יצוא למלזיה (דצמבר 2025)",
+    "en": "Sources: Bangladesh Cold Storage Association (18 Nov 2026); export price to Malaysia (Dec 2025)"
+  }
+}
