@@ -25,7 +25,8 @@ func envOf(m map[string]string) func(string) string { return func(k string) stri
 
 func TestLoadConfig(t *testing.T) {
 	c, err := LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL}))
-	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" || c.DB != dbURL || c.Close != 21*time.Hour {
+	if err != nil || c.Listen != ":8080" || c.Shards != 2 || c.Horizon != 12 || c.Data != "/var/lib/farmexc/journal" || c.DB != dbURL || c.Close != 21*time.Hour ||
+		c.Escrow.Provider != "sandbox" || c.Escrow.Fees.Bps != 50 || c.Escrow.WebhookSecret != nil {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
 	c, err = LoadConfig(envOf(map[string]string{"FARMEXC_JWT_SECRET": secret, "POSTGRES_PASSWORD": "p@ss/w:rd", "POSTGRES_USER": "fx"}))
@@ -37,13 +38,15 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatalf("overrides: %+v %v", c, err)
 	}
 	for name, env := range map[string]map[string]string{
-		"live mode refused": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "live", "FARMEXC_DATABASE_URL": dbURL},
-		"missing secret":    {"FARMEXC_DATABASE_URL": dbURL},
-		"short secret":      {"FARMEXC_JWT_SECRET": "short", "FARMEXC_DATABASE_URL": dbURL},
-		"bad shards":        {"FARMEXC_JWT_SECRET": secret, "FARMEXC_SHARDS": "0", "FARMEXC_DATABASE_URL": dbURL},
-		"bad horizon":       {"FARMEXC_JWT_SECRET": secret, "FARMEXC_HORIZON": "x", "FARMEXC_DATABASE_URL": dbURL},
-		"no database":       {"FARMEXC_JWT_SECRET": secret},
-		"bad session close": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL, "FARMEXC_SESSION_CLOSE": "25:00"},
+		"live mode refused":   {"FARMEXC_JWT_SECRET": secret, "FARMEXC_MODE": "live", "FARMEXC_DATABASE_URL": dbURL},
+		"missing secret":      {"FARMEXC_DATABASE_URL": dbURL},
+		"short secret":        {"FARMEXC_JWT_SECRET": "short", "FARMEXC_DATABASE_URL": dbURL},
+		"bad shards":          {"FARMEXC_JWT_SECRET": secret, "FARMEXC_SHARDS": "0", "FARMEXC_DATABASE_URL": dbURL},
+		"bad horizon":         {"FARMEXC_JWT_SECRET": secret, "FARMEXC_HORIZON": "x", "FARMEXC_DATABASE_URL": dbURL},
+		"no database":         {"FARMEXC_JWT_SECRET": secret},
+		"bad session close":   {"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL, "FARMEXC_SESSION_CLOSE": "25:00"},
+		"real escrow refused": {"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL, "FARMEXC_ESCROW_PROVIDER": "tazapay"},
+		"bad escrow fee":      {"FARMEXC_JWT_SECRET": secret, "FARMEXC_DATABASE_URL": dbURL, "FARMEXC_ESCROW_PLATFORM_FEE_BPS": "99999"},
 	} {
 		if _, err := LoadConfig(envOf(env)); err == nil {
 			t.Errorf("%s: accepted", name)

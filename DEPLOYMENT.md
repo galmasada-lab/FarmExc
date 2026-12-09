@@ -148,6 +148,7 @@ Booking freight for other people for a fee is freight forwarding, and some count
 | All state under `/var/lib/farmexc` (`journal/`, `postgres/`, `caddy/`) | compose volumes; farmexcd runs as uid 10001, a one-shot `journal-perms` service owns the journal for it |
 | Caddy on `80/tcp`, `443/tcp`, `443/udp`; `https://www.farmexc.com` with automatic Let's Encrypt; `farmexc.com` (http and https) → `https://www.farmexc.com` in one hop | `deploy/Caddyfile`, `deploy/caddy-common.caddy` (shared site config, security headers incl. CSP and HSTS) |
 | Shared-host mode (another web server owns 80/443) | `deploy/Caddyfile.behind-proxy`, selected by `FARMEXC_CADDYFILE`; ports from `FARMEXC_HTTP_PORT`/`FARMEXC_HTTPS_PORT` (bound to 127.0.0.1) |
+| Escrow provider layer: sandbox by default, nothing to set. Optional in `/etc/farmexc/env`: `FARMEXC_ESCROW_PLATFORM_FEE_BPS` (default 50), `FARMEXC_ESCROW_PLATFORM_FEE_BUYER_SHARE_PCT` (default 0), `FARMEXC_ESCROW_WEBHOOK_SECRET` (≥32 characters, turns on `/api/v1/webhooks/escrow/sandbox`). `FARMEXC_ESCROW_PROVIDER` other than `sandbox` refuses to start (D1) | `server/internal/escrow/config.go`, ARCHITECTURE.md §6a |
 | `GET /healthz` 200 when engine, database and website are up | Caddy (website) proxies `/healthz` to farmexcd, which checks every engine shard and pings PostgreSQL |
 | `arm64` and `amd64` | `server/Dockerfile`, `deploy/web.Dockerfile`: cross-compiled on the build machine, no `RUN` in runtime stages; CI builds arm64 |
 | `restart: unless-stopped` | every long-running service |
