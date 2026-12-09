@@ -19,6 +19,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
@@ -44,6 +45,9 @@ type Server struct {
 	Risk Risk
 	// Delivery, if set, serves warehouse receipts and spot escrows.
 	Delivery *delivery.Service
+	// Escrow, if set, is the escrow provider layer (sandbox by default): deal escrows, the fee
+	// quote and provider webhooks.
+	Escrow *escrow.Layer
 	// Fills, if set, serves the account's own trade history (GET /api/v1/fills).
 	Fills FillHistory
 	// Profiles, if set, serves participant profiles and the identity review queue.
@@ -164,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 	s.dataRoutes(m)
 	s.liquidityRoutes(m)
 	s.reportsRoutes(m)
+	s.escrowRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 

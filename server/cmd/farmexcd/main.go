@@ -49,6 +49,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/consent"
 	"github.com/galmasada-lab/farmexc/server/internal/credentials"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
+	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/liquidity"
@@ -85,6 +86,8 @@ type Config struct {
 	NoMarketMaker bool
 	// MMInterval is the market maker's tick (default 5 s).
 	MMInterval time.Duration
+	// Escrow is the escrow provider layer (FARMEXC_ESCROW_*; default sandbox, ARCHITECTURE.md §6a).
+	Escrow escrow.Config
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -164,6 +167,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	}
 	if c.DB == "" {
 		return c, errors.New("FARMEXC_DATABASE_URL or POSTGRES_PASSWORD must be set (the ledger database)")
+	}
+	if c.Escrow, err = escrow.FromEnv(getenv); err != nil {
+		return c, err
 	}
 	return c, nil
 }
@@ -318,6 +324,16 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		l.Close()
 		return nil, nil, fmt.Errorf("liquidity: %w", err)
 	}
+	// Escrow provider layer (§6a): sandbox by default, records and audit chain in the ledger DB.
+	escrowStore := &escrow.PGStore{DB: l.DB}
+	if err := escrowStore.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("escrow layer: %w", err)
+	}
+	escrowLayer := escrow.Build(c.Escrow, &escrow.Records{Store: escrowStore, Now: now, Log: log})
+	log.Info("escrow layer", "provider", escrowLayer.Provider.Name(), "live", escrowLayer.Provider.Live(),
+		"platformFeeBps", c.Escrow.Fees.Bps, "webhooks", len(c.Escrow.WebhookSecret) > 0)
 	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
 		flows.OnCommit(id, e, applied)
 		poster.OnCommit(id, e, applied)
@@ -421,7 +437,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	if c.NoRateLimits {
 		limits = nil
 	}
-	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv,
+	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
