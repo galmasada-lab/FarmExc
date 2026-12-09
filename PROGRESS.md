@@ -9,6 +9,7 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 - Escrow provider layer: a test-mode escrow by default, ready for a licensed partner later
 - One fee engine for exchange, escrow and No Harvest Wasted deals, with the farmer fee waiver and gross/net amounts on screen
 - Promo video pipeline with a Hebrew and English voice-over
+- Tazapay chosen as the real-money escrow partner; its connection is built and tested, switched off until Gal opens an account (docs/tazapay.md)
 - All tests pass on the latest code, and the go-live rehearsal passes again
 
 **Health:** all tests passing (one GitHub check failed on a busy test machine and passed on re-run); nothing deployed yet (no server)\

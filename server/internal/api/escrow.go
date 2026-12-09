@@ -47,6 +47,9 @@ func (s *Server) escrowFail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusConflict, err.Error())
 	case errors.Is(err, escrow.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, err.Error())
+	case errors.Is(err, escrow.ErrProvider):
+		s.logger().Error("escrow provider", "err", err)
+		fail(w, http.StatusBadGateway, err.Error())
 	default:
 		s.logger().Error("escrow layer", "err", err)
 		fail(w, http.StatusServiceUnavailable, "escrow service unavailable")
@@ -78,8 +81,8 @@ func (s *Server) escrowConfigView() EscrowConfig {
 	sort.Strings(cur)
 	f := s.Escrow.Records.Fees
 	hooks := false
-	if a, ok := s.Escrow.Webhooks.Adapters[s.Escrow.Provider.Name()].(*escrow.HMACAdapter); ok {
-		hooks = len(a.Secret) > 0
+	if a, ok := s.Escrow.Webhooks.Adapters[s.Escrow.Provider.Name()].(interface{ Configured() bool }); ok {
+		hooks = a.Configured()
 	}
 	pf := f.Provider
 	if pf.PaidBy == "" {
