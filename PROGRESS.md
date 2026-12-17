@@ -11,7 +11,7 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 - Tazapay escrow connection built and switched off until Gal approves it
 - Promo video with a Hebrew and English voice-over, polished
 - Tazapay chosen as the real-money escrow partner; its connection is built and tested, switched off until Gal opens an account (docs/tazapay.md)
-- All checks pass on the latest code (GitHub, 14 Dec); no code changes since 10 Dec
+- All checks pass on the latest code (GitHub, 17 Dec); no code changes since 10 Dec
 
 **Health:** all tests passing ; nothing deployed yet (no server)\
 **Next 24 hours:** keep tests green and DEPLOYMENT.md correct; new features only on Gal's request\
@@ -57,8 +57,8 @@ Re-estimate 1 Dec: the 1 Dec session finished two items estimated at 4–5 sessi
 
 ## Blockers needing the owner
 - [x] Claude GitHub App access to `galmasada-lab/farmexc` (done 2026-11-30)
-- [ ] Server: DEPLOYMENT.md Part A. Gal decided 7 Dec: Oracle Cloud Always Free (A-0) if his account is approved (Oracle ticket 261207-000950, pending); if Oracle refuses, share his existing Hetzner server (€0); no new paid server. Also A3, lower the DNS TTL. Everything else for go-live is ready (Phases 1–5 verified 7 Dec, re-verified 8 Dec). Oracle account exists since 8 Dec but A1 creation keeps failing "Out of capacity" in Frankfurt. Reminders sent: 6 Dec, 8 Dec, 11 Dec, 14 Dec (next due 17 Dec)
-- [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min); deployment-ready since 7 Dec, waits only on Part A. Reminders sent: 8 Dec, 11 Dec, 14 Dec (next due 17 Dec)
+- [ ] Server: DEPLOYMENT.md Part A. Gal decided 7 Dec: Oracle Cloud Always Free (A-0) if his account is approved (Oracle ticket 261207-000950, pending); if Oracle refuses, share his existing Hetzner server (€0); no new paid server. Also A3, lower the DNS TTL. Everything else for go-live is ready (Phases 1–5 verified 7 Dec, re-verified 8 Dec). Oracle account exists since 8 Dec but A1 creation keeps failing "Out of capacity" in Frankfurt. Through 16 Dec about 43 tries, all Frankfurt availability domains still out of capacity. Reminders sent: 6 Dec, 8 Dec, 11 Dec, 14 Dec, 17 Dec (next due 20 Dec)
+- [ ] Go-live: DEPLOYMENT.md Part B (GoDaddy DNS + `sudo farmexc-golive`, under 15 min); deployment-ready since 7 Dec, waits only on Part A. Reminders sent: 8 Dec, 11 Dec, 14 Dec, 17 Dec (next due 20 Dec)
 - [ ] Logistics partner accounts: DEPLOYMENT.md Part C (guide ready 7 Dec 2026: C1 Maersk developer account, C2 ask Maersk for spot-offer access, C4 `farmexc-set-keys`). The daily build must notify Gal with the finished step-by-step guide as soon as the Phase 5 connectors are done and the site is live — Gal must never have to ask
 
 ## Phase 1 — Research, domain model, blueprint
@@ -164,6 +164,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-17 (06:12 run): main unchanged (CI green); no open PR besides #3. Parts A and B reminder sent (Oracle still out of capacity after ~43 tries; Hetzner fallback suggested); next due 20 Dec.
 - 2026-12-14 (06:12 run): main unchanged since 11 Dec (CI green); no open PR besides #3. Parts A and B reminder sent; next due 17 Dec.
 - 2026-12-11 (06:12 run): main unchanged (018405f, CI green); no open PR besides #3. Parts A and B reminder sent (Hebrew phone notification, Hetzner fallback while Oracle has no capacity); next due 14 Dec.
 - 2026-12-10 (06:12 run): main at a58b9db (PRs 25, 26: promo video polish, Tazapay adapter off by default); CI green; no open PR besides #3. Brief refreshed. Owner reminders for Parts A and B due 11 Dec.
