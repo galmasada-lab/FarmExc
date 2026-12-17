@@ -64,6 +64,8 @@ type Server struct {
 	Alerts Alerts
 	// Rescue, if set, serves the No Harvest Wasted sector (lot intake, feed, impact, plans).
 	Rescue Rescue
+	// Anchor, if set, serves the public blockchain proofs (package anchor).
+	Anchor Anchor
 	// Liquidity is the G6 dashboard and order-book opening rule (package liquidity); nil disables it.
 	Liquidity Liquidity
 	// Log receives operator actions (nil = slog.Default()).
@@ -169,6 +171,7 @@ func (s *Server) Handler() http.Handler {
 	s.liquidityRoutes(m)
 	s.reportsRoutes(m)
 	s.escrowRoutes(m)
+	s.proofRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 

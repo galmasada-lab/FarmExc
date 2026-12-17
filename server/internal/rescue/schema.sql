@@ -145,3 +145,7 @@ CREATE TABLE IF NOT EXISTS rescue_alerts (
     read       boolean NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS rescue_alerts_account ON rescue_alerts (account, id);
+
+-- Shipment passport: a public code (the QR) per shipment, issued on request by a party.
+ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS passport text NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS rescue_shipments_passport ON rescue_shipments (passport) WHERE passport <> '';
