@@ -57,4 +57,7 @@ func TestPGAuditAppendOnlyAndWebhooks(t *testing.T) {
 	if err != nil || !ok || len(evs) != 2 || evs[1].Source != SourceWebhook {
 		t.Fatalf("events: %v %v %+v", ok, err, evs)
 	}
+	if h, err := st.Heads(ctx); err != nil || len(h) != 1 || h[d.ID] != evs[1].Hash {
+		t.Fatalf("heads %v %v", h, err)
+	}
 }

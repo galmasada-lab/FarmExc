@@ -49,6 +49,29 @@ type Shipment struct {
 	Simulated bool            `json:"simulated"`
 	// Temperature breaches reported by reefer telemetry; they flag the arrival inspection.
 	TempBreaches int `json:"tempBreaches"`
+	// Customs steps on the way (export and import), for the shipment passport.
+	Customs []CustomsEntry `json:"customs,omitempty"`
+}
+
+// Customs statuses.
+const (
+	CustomsLodged   = "lodged"   // declaration filed
+	CustomsCleared  = "cleared"  // goods released by customs
+	CustomsHeld     = "held"     // held for inspection or documents
+	CustomsRejected = "rejected" // entry refused
+)
+
+// CustomsStatuses lists the valid customs statuses.
+var CustomsStatuses = []string{CustomsLodged, CustomsCleared, CustomsHeld, CustomsRejected}
+
+// CustomsEntry is one customs step: where, the declaration reference and its status.
+type CustomsEntry struct {
+	TS        time.Time `json:"ts"`
+	Country   string    `json:"country"`   // ISO 3166-1 alpha-2
+	Direction string    `json:"direction"` // export | import
+	Ref       string    `json:"ref"`       // declaration or entry number
+	Status    string    `json:"status"`
+	Note      string    `json:"note,omitempty"`
 }
 
 // Book creates a simulated shipment in state booked.

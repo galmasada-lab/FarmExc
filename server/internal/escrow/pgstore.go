@@ -196,3 +196,22 @@ func (s *PGStore) WebhookSeen(ctx context.Context, provider, eventID string) (bo
 	}
 	return err == nil, err
 }
+
+// Heads returns each escrow's latest audit-chain hash (the anchor source, package anchor).
+func (s *PGStore) Heads(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT ON (escrow_id) escrow_id, hash FROM deal_escrow_events
+		ORDER BY escrow_id, seq DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, h string
+		if err := rows.Scan(&id, &h); err != nil {
+			return nil, err
+		}
+		out[id] = h
+	}
+	return out, rows.Err()
+}

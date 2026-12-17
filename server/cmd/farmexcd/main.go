@@ -44,6 +44,7 @@ import (
 
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
+	"github.com/galmasada-lab/farmexc/server/internal/anchor"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/consent"
@@ -88,6 +89,9 @@ type Config struct {
 	MMInterval time.Duration
 	// Escrow is the escrow provider layer (FARMEXC_ESCROW_*; default sandbox, ARCHITECTURE.md §6a).
 	Escrow escrow.Config
+	// Anchor is public blockchain anchoring of escrow audit chains and shipment passports
+	// (FARMEXC_ANCHOR=opentimestamps; default off; free, package anchor).
+	Anchor anchor.Config
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -169,6 +173,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		return c, errors.New("FARMEXC_DATABASE_URL or POSTGRES_PASSWORD must be set (the ledger database)")
 	}
 	if c.Escrow, err = escrow.FromEnv(getenv); err != nil {
+		return c, err
+	}
+	if c.Anchor, err = anchor.FromEnv(getenv); err != nil {
 		return c, err
 	}
 	return c, nil
@@ -335,6 +342,31 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	escrowLayer := escrow.Build(c.Escrow, &escrow.Records{Store: escrowStore, Now: now, Log: log})
 	log.Info("escrow layer", "provider", escrowLayer.Provider.Name(), "live", escrowLayer.Provider.Live(),
 		"platformFeeBps", c.Escrow.Fees.Bps, "buyerSharePct", c.Escrow.Fees.BuyerSharePct, "providerFeeBps", c.Escrow.Fees.Provider.Bps, "webhooks", len(c.Escrow.WebhookSecret) > 0)
+	// Public proofs: escrow audit-chain heads and shipment passports, anchored in Bitcoin through
+	// the free OpenTimestamps calendars when FARMEXC_ANCHOR=opentimestamps.
+	anchors := &anchor.Service{DB: l.DB, Now: now, Log: log, Sources: []anchor.Source{
+		func(ctx context.Context) ([]anchor.Leaf, error) {
+			heads, err := escrowStore.Heads(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]anchor.Leaf, 0, len(heads))
+			for id, h := range heads {
+				out = append(out, anchor.Leaf{Kind: anchor.KindEscrow, Ref: id, Digest: h})
+			}
+			return out, nil
+		},
+		rescueSvc.PassportLeaves,
+	}}
+	if err := anchors.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("anchor: %w", err)
+	}
+	if c.Anchor.On {
+		anchors.Stamper, anchors.Calendars = &anchor.Calendars{URLs: c.Anchor.Calendars}, c.Anchor.Calendars
+	}
+	log.Info("public proofs", "anchoring", c.Anchor.On, "every", c.Anchor.Every.String(), "calendars", len(c.Anchor.Calendars))
 	onCommit := func(id int, e *book.Engine, applied []shard.Applied) {
 		flows.OnCommit(id, e, applied)
 		poster.OnCommit(id, e, applied)
@@ -417,7 +449,8 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		bg.Add(1)
 		go func() { defer bg.Done(); mm.Run(stopSched, c.MMInterval) }()
 	}
-	bg.Add(4)
+	bg.Add(5)
+	go func() { defer bg.Done(); anchors.Run(stopSched, c.Anchor.Every) }()
 	go func() {
 		defer bg.Done()
 		liq.Run(stopSched, time.Hour, func(err error) { log.Error("liquidity evaluation failed", "err", err) })
@@ -439,7 +472,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		limits = nil
 	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
-		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
+		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now}

@@ -50,6 +50,9 @@ type Rescue interface {
 	Alerts(ctx context.Context, account string) ([]rescue.Alert, error)
 	ReadAlerts(ctx context.Context, account string, upTo int64) (int64, error)
 	MyDestinations(ctx context.Context, account string) ([]rescue.Destination, error)
+	IssuePassport(ctx context.Context, account, id string) (rescue.SignedPassport, error)
+	PassportByCode(ctx context.Context, code string) (rescue.SignedPassport, error)
+	RecordCustoms(ctx context.Context, operator, id string, in rescue.CustomsInput) (rescue.ShipmentView, error)
 }
 
 // CatalogEntry is one product as the intake form needs it.

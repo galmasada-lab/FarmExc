@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { SplitBreakdown } from "@/components/money/SplitBreakdown";
+import { PassportButton } from "@/components/proofs/PassportButton";
 import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
 import { BuyerTenders } from "./Tenders";
@@ -428,6 +429,7 @@ export function Shipments({ session, reloadKey }: { session: Session; reloadKey:
                   {s.escrow.resolution ? `. FarmExc: ${s.escrow.resolution}` : ""}
                 </p>
                 {s.escrow.split && <SplitBreakdown split={s.escrow.split} totals={s.escrow.totals} testId="shipment-split" />}
+                {s.state !== "cancelled" && <PassportButton session={session} shipmentId={s.id} />}
                 {buyer && s.state === "arrived" && s.escrow.state === "held" && (
                   <InspectForm
                     session={session}

@@ -216,3 +216,14 @@ func (m *MemoryStore) Webhooks() []WebhookRecord {
 	sort.Slice(out, func(i, j int) bool { return out[i].AtMs < out[j].AtMs })
 	return out
 }
+
+// Heads returns each escrow's latest audit-chain hash (the anchor source, package anchor).
+func (m *MemoryStore) Heads(_ context.Context) (map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]string{}
+	for id, x := range m.deals {
+		out[id] = x.hashes[len(x.hashes)-1]
+	}
+	return out, nil
+}

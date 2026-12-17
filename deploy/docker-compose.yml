@@ -49,6 +49,8 @@ services:
       FARMEXC_MODE: simulation
       FARMEXC_LISTEN: ":8080"
       FARMEXC_DATA: /data/journal
+      # Free public proofs in Bitcoin via OpenTimestamps; set FARMEXC_ANCHOR=off in the env file to stop.
+      FARMEXC_ANCHOR: ${FARMEXC_ANCHOR:-opentimestamps}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
     volumes:
