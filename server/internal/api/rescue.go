@@ -422,6 +422,17 @@ func (s *Server) rescueSubmit(w http.ResponseWriter, r *http.Request, c auth.Cla
 	if !s.rescueOK(w) || !decode(w, r, &in) {
 		return
 	}
+	if s.Farmers != nil {
+		farmer, ok, next, err := s.Farmers.CanSell(r.Context(), c.Sub)
+		if err != nil {
+			s.farmerFail(w, err)
+			return
+		}
+		if farmer && !ok {
+			fail(w, http.StatusForbidden, "only verified sellers list produce for sale. "+next)
+			return
+		}
+	}
 	l, err := s.Rescue.Submit(r.Context(), c.Sub, in)
 	if err != nil {
 		rescueFail(w, err)

@@ -61,3 +61,7 @@ func classify(item string) string {
 	}
 	return "other"
 }
+
+// Classify returns the FarmExc commodity id for a product name, or "other" (package onboard
+// uses it to read the crop a farmer names).
+func Classify(item string) string { return classify(item) }
