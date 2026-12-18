@@ -375,10 +375,12 @@ echo "E2. api.data.gov key (USDA FAS world supply and stocks)"
 ask FARMEXC_USDA_FAS_KEY "API key" 1
 echo "E3. data.gov.in key (India Agmarknet daily mandi prices)"
 ask FARMEXC_DATA_GOV_IN_KEY "API key" 1
+echo "E4. USDA My Market News key (My Profile on mymarketnews.ams.usda.gov; daily US cash prices)"
+ask FARMEXC_USDA_MMN_KEY "API key" 1
 
 partners=$(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL)
 farmdata=$(get FARMEXC_TOMORROWNOW_TOKEN)$(get FARMEXC_GOOGLE_ALU_KEY)
-official=$(get FARMEXC_USDA_NASS_KEY)$(get FARMEXC_USDA_FAS_KEY)$(get FARMEXC_DATA_GOV_IN_KEY)
+official=$(get FARMEXC_USDA_NASS_KEY)$(get FARMEXC_USDA_FAS_KEY)$(get FARMEXC_DATA_GOV_IN_KEY)$(get FARMEXC_USDA_MMN_KEY)
 if [[ -n $partners ]]; then
   setv FARMEXC_PARTNERS live
 else
@@ -399,11 +401,12 @@ if [[ -n $farmdata ]]; then
   docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd agdata-check || ok=0
 fi
 if [[ -n $official ]]; then
-  for src in usda-nass usda-psd agmarknet; do
+  for src in usda-nass usda-psd agmarknet usda-mmn; do
     case $src in
       usda-nass) [[ -n $(get FARMEXC_USDA_NASS_KEY) ]] || continue ;;
       usda-psd) [[ -n $(get FARMEXC_USDA_FAS_KEY) ]] || continue ;;
       agmarknet) [[ -n $(get FARMEXC_DATA_GOV_IN_KEY) ]] || continue ;;
+      usda-mmn) [[ -n $(get FARMEXC_USDA_MMN_KEY) ]] || continue ;;
     esac
     docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd marketintel-sync "$src" || ok=0
   done

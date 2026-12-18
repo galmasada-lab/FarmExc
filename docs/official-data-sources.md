@@ -65,6 +65,7 @@ Package `server/internal/marketintel`, page `/markets/official/` (main navigatio
 | `worldbank-pink` | live | none | weekly (monthly prices; file link read from the commodity-markets page) | 1960 |
 | `usda-nass` | live + key | `FARMEXC_USDA_NASS_KEY` | daily (weekly condition, good+excellent %) | 2000 |
 | `usda-psd` | live + key | `FARMEXC_USDA_FAS_KEY` (api.data.gov) | daily (world production, trade, stocks) | 2000 |
+| `usda-mmn` | live + key | `FARMEXC_USDA_MMN_KEY` (My Market News profile) | every 12 h (daily cash prices; reports in `FARMEXC_USDA_MMN_REPORTS`, default Iowa and Illinois grain bids, Louisiana/Texas export bids, Kansas City wheat, national cattle/beef, Los Angeles terminal vegetables) | 1 year |
 | `agmarknet` | live + key | `FARMEXC_DATA_GOV_IN_KEY` | every 6 h (today's mandi prices only, so FarmExc's own history starts on day one) | go-live |
 
 - Storage: `ref_observations` (one row per observation, value in hundredths, upserted) and
@@ -75,8 +76,11 @@ Package `server/internal/marketintel`, page `/markets/official/` (main navigatio
 - Server: `farmexcd marketintel-sync [source]` syncs now and prints the result;
   `sudo farmexc-set-keys` section E takes the three keys and runs it.
 - Keys: NASS and api.data.gov keys were requested for gal@farmexc.com on 18 Dec 2026 (sent by
-  email). USDA MyMarketNews (needs an account with a password) and data.gov.in (OTP sign-in) are
-  owner steps; MyMarketNews is not wired yet.
+  email). My Market News account made by the owner via Login.gov on 18 Dec 2026 (key in My
+  Profile). data.gov.in dropped for now: its sign-in sends SMS only to Indian numbers.
+- My Market News reports differ in their columns: the parser tries the common price columns and,
+  if a report has rows but none of them, `marketintel-sync usda-mmn` fails naming the report's
+  columns, so the slug list or parser can be fixed after the first live run.
 - Not yet: charts on the page, wiring into the price forecast, supply board, rescue price floor
   and price alerts (next steps below).
 

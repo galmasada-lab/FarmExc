@@ -15,7 +15,7 @@ var backfillFrom = time.Date(1960, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func lookback(src string) time.Duration {
 	switch src {
-	case "eu-agrifood", "agmarknet", "usda-nass":
+	case "eu-agrifood", "agmarknet", "usda-nass", "usda-mmn":
 		return 70 * 24 * time.Hour
 	case "usda-psd":
 		return 2 * 366 * 24 * time.Hour

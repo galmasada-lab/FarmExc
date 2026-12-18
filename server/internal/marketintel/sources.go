@@ -60,6 +60,10 @@ func (s *Service) Sources() []Source {
 			On: live && c.INKey != "", Needs: "a free data.gov.in key (FARMEXC_DATA_GOV_IN_KEY)", License: "Government Open Data License – India: commercial use allowed with credit",
 			Attribution: "Source: Agmarknet, Ministry of Agriculture and Farmers Welfare, via data.gov.in", URL: "https://data.gov.in",
 			Every: 6 * time.Hour, fetch: fetchAgmarknet},
+		{ID: "usda-mmn", Name: "USDA AMS My Market News", Provides: "daily US cash prices: grain and export bids, cattle and beef, terminal-market vegetables",
+			On: live && c.MMNKey != "", Needs: "a free My Market News account API key (FARMEXC_USDA_MMN_KEY)", License: "US public domain",
+			Attribution: "Source: USDA Agricultural Marketing Service, Market News", URL: "https://mymarketnews.ams.usda.gov",
+			Every: 12 * time.Hour, fetch: fetchMMN},
 	}
 }
 
