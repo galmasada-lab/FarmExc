@@ -1,0 +1,88 @@
+# Official agricultural data feeds (historical + live)
+
+Researched 2026-12-18. Question from the owner: which of the bodies in the outreach database
+(Supabase `worldsift`, schema `farmexc`: 166 ministries, farmer bodies, 74 WFP offices, boards)
+are official/regulated publishers whose data FarmExc can use, both to **backfill history** and
+to **stay current** ("hand on the pulse"), and where each plugs into the platform.
+
+Short answer: farmer unions, co-ops and food banks do not publish usable data feeds. The value
+sits in about **15 official publishers**: a handful of global bodies that already aggregate the
+ministries of all 166 countries, plus the national statistics/market-news systems of the big
+pilot countries. Most are free; some need a free key (an owner signup, D7 still holds: zero cost).
+
+Licence rule for every source: store the source and licence per row, show the credit line on
+the site (same pattern as `GET /api/v1/agdata/sources`), never imply endorsement. Rows marked
+**verify** still need a licence read before going live.
+
+## Tier 1 — global, covers every country in the database
+
+| Publisher (regulated body) | What | History / freshness | Access | Licence (commercial) |
+|---|---|---|---|---|
+| FAO – FAOSTAT | Production (QCL), producer prices (PP), trade (TCL), food balances, land use | 1961→, yearly | Bulk CSV zips + FAOSTAT API, no key | CC BY 4.0 + FAO terms: credit, no endorsement, not "for promotion of a commercial enterprise". Using it as reference data inside the product is fine; don't put FAO in ads |
+| FAO – GIEWS FPMA tool | Retail/wholesale staple prices, ~100 countries, ~1,500 series | 2000s→, monthly (some weekly) | Tool export + API | FAO DB terms (as above) — **verify** per-series third-party notes |
+| FAO Food Price Index | World food / cereals / oils / dairy / meat / sugar index | 1990→, monthly (1st Friday) | CSV/XLS | FAO terms |
+| WFP – VAM market prices (HDX "Global WFP food prices", Data Bridges API) | Local market prices of staples in ~90 food-insecure countries, many sub-national markets | 1990→, monthly (HDX file), weekly in some via Data Bridges | HDX CSV no key; Data Bridges API needs a WFP key | **CC BY-IGO** (HDX) — commercial OK with credit. This is the data behind the 74 WFP offices in our database |
+| World Bank – Pink Sheet (CMO) | Monthly world prices: wheat, maize, rice, soy, coffee, cocoa, sugar, oils, beef, chicken, fertilizers | 1960→, monthly (2nd business day) | XLSX, no key | CC BY 4.0 |
+| AMIS (G20, hosted by FAO) | Market Monitor: wheat, maize, rice, soy balances and outlook | monthly report | PDF + data tables | FAO terms; parts come from IGC (paid) — **use only the FAO/USDA-sourced numbers** |
+| GEOGLAM Crop Monitor | Crop condition maps per country (favourable / watch / poor) | monthly | Web maps + downloadable layers | **verify** |
+| FEWS NET (USAID) | Food-security outlook, staple prices, cross-border trade in Africa/C. America/Asia | 2000s→, monthly | FEWS NET API (public endpoints) | Attribution policy, no endorsement; some third-party series not redistributable — **verify**; note: programme status uncertain after 2025 US aid cuts |
+| UN Comtrade | Bilateral trade by HS code | 1962→, monthly/yearly | API: free tier needs a key | **Restricted**: commercial API/redistribution of raw records needs a paid licence. OK only as transformed indicators (shares, rankings) or < 100k records. Keep using it as today (trade_flows seed) |
+
+## Tier 2 — national publishers in the pilot countries (best live data)
+
+| Country (ministry in DB) | Publisher | What | Freshness | Access | Licence |
+|---|---|---|---|---|---|
+| US (USDA) | **AMS Market News (MyMarketNews API)** | Daily/weekly terminal, shipping-point and auction prices: fruit, veg, grain, livestock, dairy | daily | Free API key | US public domain |
+| US (USDA) | **NASS Quick Stats** | Crop progress & condition (weekly, Apr–Nov), production, acreage, prices received | 1866→, weekly | Free API key | Public domain |
+| US (USDA) | **FAS PSD + WASDE** | World supply & demand by country/commodity (production, stocks, trade forecasts) | 1960→, monthly (WASDE day) | Free API key (PSD); WASDE files no key | Public domain |
+| US (USDA) | ERS, FAS GATS | Costs, farm income; US trade | monthly/yearly | Bulk/no key | Public domain |
+| EU 27 (ministries DE/FR/ES/IT/NL…) | **European Commission Agri-food Data Portal** | Weekly EU prices per member state: cereals, oilseeds, beef, pig, poultry, eggs, dairy, fruit & veg; production; trade | 2000s→, weekly | REST API (`agridata.ec.europa.eu/api`), no key | EU reuse decision 2011/833 (commercial OK with credit) — **verify** wording |
+| EU 27 | Eurostat | Crop production, prices, farm structure | yearly/monthly | SDMX/JSON API, no key | Commercial reuse OK with credit |
+| IN (Agriculture & Farmers Welfare) | **Agmarknet via data.gov.in** | Daily wholesale min/max/modal prices + arrivals, ~3,000 mandis, 300+ commodities | daily | data.gov.in API, free key | Govt Open Data Licence India (commercial OK with credit) |
+| BR (MAPA) | CONAB + IBGE (SIDRA) | Crop survey (safra) estimates, prices, stocks; IBGE production | monthly | Open data portals + SIDRA API, no key | Open data — **verify** |
+| AR (SAGyP) | MAGyP open-data portal | Crop estimates (weekly), production series | weekly | CSV, no key | CC BY 4.0 — **verify** |
+| CA (AAFC) | Statistics Canada + AAFC market info | Production, stocks, farm prices | monthly | StatCan WDS API, no key | Open Government Licence – Canada (commercial OK) |
+| AU (DAFF) | ABARES | Crop report, commodity outlooks | quarterly | XLSX | CC BY 4.0 |
+| MX (SADER) | SIAP (production) + SNIIM (wholesale prices) | Monthly production; daily central-market prices | daily/monthly | Web/CSV | Libre Uso MX (commercial OK) — **verify** |
+| UA (Minagro) | Ukrstat / data.gov.ua | Harvest progress, production | yearly/seasonal | CSV | Open — **verify** (wartime gaps) |
+| IL (MoAG, Plants Board) | MoAG wholesale price reports, CBS | Wholesale fruit/veg prices; production | weekly | Web reports | **verify** |
+| KE, NG, MA, TR | KAMIS (KE), NBS (NG), Morocco ministry, TÜİK (TR) | Prices / production | irregular | Web | **verify**; WFP + FAO cover KE/NG better |
+
+Not useful as data feeds: farmer unions, co-ops, chambers, food banks, importers (they stay in
+outreach). Paid/closed (skip, D7): IGC Grain Market Report, Euronext/CME/SAFEX real-time
+futures, S&P/Argus/Kpler. CME/Euronext settlement prices published with delay may be quotable —
+**verify** before any use.
+
+## Where each plugs into FarmExc
+
+New package `server/internal/marketintel` (sibling of `agdata`, same rules: env flag
+`FARMEXC_OPEN_DATA=live`, cache, `problems` list, credits endpoint). Two jobs:
+
+1. **Backfill (one-off, then yearly)** — `farmexcd marketintel-backfill`: loads FAOSTAT QCL/PP,
+   World Bank Pink Sheet, WFP HDX prices, FAO FPI into Postgres tables
+   `ref_price_series(source, country, market, commodity, unit, currency, period, value_minor)`
+   and `ref_supply_series(source, country, commodity, year, metric, value)` (integers, D3;
+   commodity names mapped to `refdata` commodities). This becomes FarmExc's own history.
+2. **Pollers (live)** — USDA AMS daily, Agmarknet daily, EU portal weekly, NASS crop condition
+   weekly, WFP monthly, Pink Sheet monthly, FAO FPI monthly, PSD/WASDE monthly. Each writes new
+   rows and emits a `marketdata` event so the site updates live (`marketdata/hub.go`).
+
+Surfaces (owner wants everything visible on the site, not API-only):
+
+| Feature | Uses |
+|---|---|
+| `/markets/` — "official reference price" line next to each FarmExc book, with history chart | Pink Sheet (world), EU portal / AMS / Agmarknet / WFP (local) |
+| Price forecast (backlog) | Backfilled history + WASDE/PSD stocks-to-use + `agdata` weather risk |
+| Supply board / "where is supply coming" | FAOSTAT production, NASS/GEOGLAM crop condition, CONAB/MAGyP estimates |
+| No Harvest Wasted (rescue) price floor and buyer routing | Local wholesale price (Agmarknet, EU, WFP market) → suggested floor; FAOSTAT trade → which country imports this crop |
+| Alerts (same mechanism as `rescue/weather.go`) | Price spike/drop vs 4-week average; crop condition drops to "poor"; WASDE revision |
+| Assistant (later) | All of the above as grounded answers with credit lines |
+| Outreach messaging | Per-country hook: "your tomato wholesale price fell 18% this month" from official data |
+
+## Order of work
+
+1. No key, biggest coverage: World Bank Pink Sheet, FAO FPI, WFP HDX prices, FAOSTAT bulk, EU
+   agri-food portal, Eurostat. Backfill + `/markets/` reference line.
+2. Free keys (owner signs up — ask first): USDA MyMarketNews, NASS Quick Stats, FAS PSD,
+   data.gov.in. Keys go in via `sudo farmexc-set-keys` (new section).
+3. National portals marked **verify**, then alerts and forecast.
