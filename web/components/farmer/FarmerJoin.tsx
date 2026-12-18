@@ -13,6 +13,9 @@ const LANGS = [
   ["en", "English"],
   ["sw", "Kiswahili"],
   ["fr", "Français"],
+  ["ar", "العربية"],
+  ["es", "Español"],
+  ["pt", "Português"],
   ["he", "עברית"],
 ] as const;
 

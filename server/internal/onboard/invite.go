@@ -41,7 +41,7 @@ type InviteInput struct {
 var (
 	codeRe = regexp.MustCompile(`^[a-z0-9]{8}$`)
 	refRe  = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,64}$`)
-	joinRe = regexp.MustCompile(`(?i)^\s*(?:join|jiunge|rejoindre|הצטרף|הצטרפות)?\s*([a-z0-9]{8})\s*$`)
+	joinRe = regexp.MustCompile(`(?i)^\s*(?:join|jiunge|rejoindre|unirse|unir|aderir|entrar|انضمام|انضم|הצטרף|הצטרפות)?\s*([a-z0-9]{8})\s*$`)
 )
 
 const codeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789" // no 0/o, 1/l/i

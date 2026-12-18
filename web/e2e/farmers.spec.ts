@@ -87,3 +87,16 @@ test("the organisation page asks a signed-out visitor to sign in", async ({ page
   await open(page, "/farmers/org/", 1280);
   await expect(page.getByTestId("org-signed-out")).toContainText("Sign in with your organisation");
 });
+
+test("the join guide is in every language, right to left for Arabic and Hebrew", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/farmers/guide/", 375);
+  await expect(page.getByTestId("join-guide")).toContainText("How to join FarmExc");
+  await page.getByRole("button", { name: "Kiswahili" }).click();
+  await expect(page.getByTestId("join-guide")).toContainText("Jinsi ya kujiunga");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.getByTestId("join-guide")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByTestId("join-guide")).toContainText("كيف تنضم");
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});

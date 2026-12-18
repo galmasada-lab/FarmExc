@@ -13,13 +13,13 @@ fail() { echo "FAIL: $*"; echo "--- env:"; cat "$env"; exit 1; }
 val() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$env"; }
 
 # 1. Nothing entered: stays off, other settings untouched.
-printf '\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > "$work/out1"
+printf '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > "$work/out1"
 [[ $(val FARMEXC_PARTNERS) == off ]] || fail "no keys must leave partners off"
 grep -q "partner connectors stay off" "$work/out1" || fail "no-keys message"
 [[ $(val POSTGRES_PASSWORD) == pw=with=equals ]] || fail "other settings must be kept"
 
 # 2. Maersk T&T key and Terminal49 key; a bad value is refused and asked again.
-printf 'maersk-key-123\n\n\nbad key with spaces\nt49_KEY.abc\n\n\n\n\n\n\n\n\n\n' | run > "$work/out2"
+printf 'maersk-key-123\n\n\nbad key with spaces\nt49_KEY.abc\n\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > "$work/out2"
 [[ $(val FARMEXC_PARTNERS) == live ]] || fail "keys must switch partners on"
 [[ $(val FARMEXC_DCSA_TNT_KEY) == maersk-key-123 ]] || fail "T&T key"
 [[ $(val FARMEXC_DCSA_TNT_URL) == https://api.maersk.com/track-and-trace-private ]] || fail "T&T url"
@@ -30,30 +30,40 @@ grep -q "maersk-key-123" "$work/out2" && fail "secrets must not be echoed"
 [[ $(stat -c %a "$env") == 600 ]] || fail "env file must be 0600"
 
 # 3. Enter keeps everything; '-' clears the Terminal49 key; each key appears once.
-printf '\n\n\n-\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
+printf '\n\n\n-\n\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
 [[ $(val FARMEXC_DCSA_TNT_KEY) == maersk-key-123 ]] || fail "Enter must keep the key"
 [[ -z $(val FARMEXC_TRACKING_KEY) ]] || fail "'-' must clear the key"
 [[ $(grep -c '^FARMEXC_DCSA_TNT_KEY=' "$env") == 1 ]] || fail "duplicate lines"
 [[ $(val FARMEXC_PARTNERS) == live ]] || fail "still live with the Maersk key"
 
 # 4. Clearing the last key switches off and removes the T&T URL; --off switches off.
-printf -- '-\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
+printf -- '-\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
 [[ $(val FARMEXC_PARTNERS) == off && -z $(val FARMEXC_DCSA_TNT_URL) ]] || fail "clearing all keys must switch off"
-printf 'k2\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
+printf 'k2\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
 run --off > /dev/null
 [[ $(val FARMEXC_PARTNERS) == off && $(val FARMEXC_DCSA_TNT_KEY) == k2 ]] || fail "--off keeps keys, switches off"
 [[ $(val FARMEXC_JWT_SECRET) == s3cret ]] || fail "other settings must be kept"
 
 # 5. Farm data keys alone: partners stay off, the tokens are saved, the engine is restarted.
-printf -- '-\n\n\n\n\n\n\ntn-token_1\nAIzaKey-2\n\n\n\n\n' | run > "$work/out5"
+printf -- '-\n\n\n\n\n\n\ntn-token_1\nAIzaKey-2\n\n\n\n\n\n\n\n\n' | run > "$work/out5"
 [[ $(val FARMEXC_PARTNERS) == off ]] || fail "farm data keys must not switch partners on"
 [[ $(val FARMEXC_TOMORROWNOW_TOKEN) == tn-token_1 && $(val FARMEXC_GOOGLE_ALU_KEY) == AIzaKey-2 ]] || fail "farm data keys"
 grep -q "no restart" "$work/out5" || fail "farm data keys must restart the engine"
 grep -q "tn-token_1" "$work/out5" && fail "secrets must not be echoed"
 # 6. Official market data keys alone: saved, engine restarted, partners stay off.
-printf -- '\n\n\n\n\n\n\n-\n-\nnass-KEY1\nfas_key.2\nin-key-3\nmmn-key-4\n' | run > "$work/out6"
+printf -- '\n\n\n\n\n\n\n-\n-\nnass-KEY1\nfas_key.2\nin-key-3\nmmn-key-4\n\n\n\n\n' | run > "$work/out6"
 [[ $(val FARMEXC_USDA_NASS_KEY) == nass-KEY1 && $(val FARMEXC_USDA_FAS_KEY) == fas_key.2 && $(val FARMEXC_DATA_GOV_IN_KEY) == in-key-3 && $(val FARMEXC_USDA_MMN_KEY) == mmn-key-4 ]] || fail "official data keys"
 [[ $(val FARMEXC_PARTNERS) == off && -z $(val FARMEXC_TOMORROWNOW_TOKEN) ]] || fail "official keys alone"
 grep -q "no restart" "$work/out6" || fail "official keys must restart the engine"
 grep -q "nass-KEY1" "$work/out6" && fail "secrets must not be echoed"
+# 7. WhatsApp keys alone: saved, a verify token is generated once, the engine is restarted.
+printf -- '\n\n\n\n\n\n\n\n\n\n\n\n\n+447700900123\n1234567890\nEAAGtoken.1\nappsecret9\n' | run > "$work/out7"
+[[ $(val FARMEXC_WHATSAPP_NUMBER) == +447700900123 && $(val FARMEXC_WHATSAPP_PHONE_ID) == 1234567890 ]] || fail "whatsapp number and id"
+[[ $(val FARMEXC_WHATSAPP_TOKEN) == EAAGtoken.1 && $(val FARMEXC_WHATSAPP_APP_SECRET) == appsecret9 ]] || fail "whatsapp secrets"
+vt=$(val FARMEXC_WHATSAPP_VERIFY_TOKEN)
+[[ $vt =~ ^[0-9a-f]{48}$ ]] || fail "verify token must be generated"
+grep -q "no restart" "$work/out7" || fail "whatsapp keys must restart the engine"
+grep -q "EAAGtoken.1" "$work/out7" && fail "secrets must not be echoed"
+printf -- '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n' | run > /dev/null
+[[ $(val FARMEXC_WHATSAPP_VERIFY_TOKEN) == "$vt" ]] || fail "verify token must stay the same"
 echo "farmexc-set-keys: all checks passed"
