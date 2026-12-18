@@ -1,0 +1,49 @@
+[ {
+  "memberStateCode" : "FR",
+  "memberStateName" : "France",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€263,65",
+  "unit" : "TONNES",
+  "weekNumber" : 24,
+  "productName" : "Feed maize",
+  "marketName" : "Rhin",
+  "stageName" : "Free On Board - Incoterm",
+  "referencePeriod" : "17/12/2026"
+}, {
+  "memberStateCode" : "FR",
+  "memberStateName" : "France",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€239,65",
+  "unit" : "TONNES",
+  "weekNumber" : 24,
+  "productName" : "Milling wheat",
+  "marketName" : "Rouen",
+  "stageName" : "Rendu Port - Delivered",
+  "referencePeriod" : "17/12/2026"
+}, {
+  "memberStateCode" : "FR",
+  "memberStateName" : "France",
+  "beginDate" : "23/11/2026",
+  "endDate" : "29/11/2026",
+  "price" : "€240,92",
+  "unit" : "TONNES",
+  "weekNumber" : 22,
+  "productName" : "Milling wheat",
+  "marketName" : "Rouen",
+  "stageName" : "Rendu Port - Delivered",
+  "referencePeriod" : "03/12/2026"
+}, {
+  "memberStateCode" : "FR",
+  "memberStateName" : "France",
+  "beginDate" : "09/11/2026",
+  "endDate" : "15/11/2026",
+  "price" : "€229,02",
+  "unit" : "TONNES",
+  "weekNumber" : 20,
+  "productName" : "Milling wheat",
+  "marketName" : "Rouen",
+  "stageName" : "Rendu Port - Delivered",
+  "referencePeriod" : "19/11/2026"
+} ]

@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import type { Instrument } from "../lib/api";
 import { PRODUCTS } from "../lib/products";
 import { handleAgdata } from "./agdata-mock";
+import { handleOfficial } from "./official-mock";
 import { MockExchange, routeStream } from "./exchange";
 import { LiquidityMock } from "./liquidity-mock";
 import { ReportsMock } from "./reports-mock";
@@ -212,6 +213,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
       });
     }
     if (await handleAgdata(route, url)) return;
+    if (await handleOfficial(route, url)) return;
     const bearer = route.request().headers()["authorization"]?.replace("Bearer ", "") ?? "";
     const who = bearer.replace(/^tok-/, "");
     if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;

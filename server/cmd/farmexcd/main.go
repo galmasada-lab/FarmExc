@@ -58,6 +58,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics/connect"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
+	"github.com/galmasada-lab/farmexc/server/internal/marketintel"
 	"github.com/galmasada-lab/farmexc/server/internal/marketmaker"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
@@ -390,6 +391,13 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		l.Close()
 		return nil, nil, fmt.Errorf("anchor: %w", err)
 	}
+	// Official market data (FAO, WFP, World Bank, EU, USDA, Agmarknet): kept in ref_observations.
+	mi := marketintel.New(marketintel.FromEnv(os.Getenv), l.DB, nil, now, log)
+	if err := mi.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("marketintel: %w", err)
+	}
 	if c.Anchor.On {
 		anchors.Stamper, anchors.Calendars = &anchor.Calendars{URLs: c.Anchor.Calendars}, c.Anchor.Calendars
 	}
@@ -504,13 +512,17 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		bg.Add(1)
 		go func() { defer bg.Done(); runWeatherAlerts(rescueSvc, ag, stopSched, log) }()
 	}
+	if mi.Live() {
+		bg.Add(1)
+		go func() { defer bg.Done(); mi.Run(stopSched) }()
+	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now,
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: ag}
+		AgData: ag, MarketIntel: mi}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}
@@ -573,6 +585,15 @@ func main() {
 		ok := agdata.PrintCheck(ctx, os.Stdout, agdata.New(agdata.FromEnv(os.Getenv), nil, time.Now))
 		cancel()
 		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "marketintel-sync" {
+		// Fetch every official data source that is on now (or only the one named), store it and
+		// print the result; farmexc-set-keys runs it after keys change. Exit 1 if any failed.
+		if err := marketIntelSync(os.Args[2:], os.Getenv, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "farmexcd marketintel-sync:", err)
 			os.Exit(1)
 		}
 		return

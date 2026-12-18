@@ -367,16 +367,25 @@ echo "D1. TomorrowNow Africa forecasts (token from TomorrowNow)"
 ask FARMEXC_TOMORROWNOW_TOKEN "API token" 1
 echo "D2. Google Agricultural Understanding field mapping (key of the allowlisted Cloud project)"
 ask FARMEXC_GOOGLE_ALU_KEY "API key" 1
+echo
+echo "E. Official market data (docs/official-data-sources.md; free keys, sent by email at signup)"
+echo "E1. USDA NASS Quick Stats key (US crop condition)"
+ask FARMEXC_USDA_NASS_KEY "API key" 1
+echo "E2. api.data.gov key (USDA FAS world supply and stocks)"
+ask FARMEXC_USDA_FAS_KEY "API key" 1
+echo "E3. data.gov.in key (India Agmarknet daily mandi prices)"
+ask FARMEXC_DATA_GOV_IN_KEY "API key" 1
 
 partners=$(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL)
 farmdata=$(get FARMEXC_TOMORROWNOW_TOKEN)$(get FARMEXC_GOOGLE_ALU_KEY)
+official=$(get FARMEXC_USDA_NASS_KEY)$(get FARMEXC_USDA_FAS_KEY)$(get FARMEXC_DATA_GOV_IN_KEY)
 if [[ -n $partners ]]; then
   setv FARMEXC_PARTNERS live
 else
   setv FARMEXC_PARTNERS off
   echo
   echo "No logistics partner keys: partner connectors stay off."
-  if [[ -z $farmdata ]]; then exit 0; fi
+  if [[ -z $farmdata$official ]]; then exit 0; fi
 fi
 echo
 echo "Saved in $ENV_FILE. Restarting the engine and checking each key with one live read call..."
@@ -388,6 +397,16 @@ if [[ -n $partners ]]; then
 fi
 if [[ -n $farmdata ]]; then
   docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd agdata-check || ok=0
+fi
+if [[ -n $official ]]; then
+  for src in usda-nass usda-psd agmarknet; do
+    case $src in
+      usda-nass) [[ -n $(get FARMEXC_USDA_NASS_KEY) ]] || continue ;;
+      usda-psd) [[ -n $(get FARMEXC_USDA_FAS_KEY) ]] || continue ;;
+      agmarknet) [[ -n $(get FARMEXC_DATA_GOV_IN_KEY) ]] || continue ;;
+    esac
+    docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd marketintel-sync "$src" || ok=0
+  done
 fi
 if [[ $ok == 1 ]]; then
   echo

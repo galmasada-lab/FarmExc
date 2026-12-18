@@ -53,6 +53,33 @@ outreach). Paid/closed (skip, D7): IGC Grain Market Report, Euronext/CME/SAFEX r
 futures, S&P/Argus/Kpler. CME/Euronext settlement prices published with delay may be quotable —
 **verify** before any use.
 
+## Built (December 2026)
+
+Package `server/internal/marketintel`, page `/markets/official/` (main navigation "Official prices").
+
+| Source id | On | Key (env) | Sync | First sync reaches back to |
+|---|---|---|---|---|
+| `eu-agrifood` | `FARMEXC_OPEN_DATA=live` | none | daily (weekly data) | 2010 |
+| `wfp` | live | none | weekly (monthly data, ~35 countries, `FARMEXC_WFP_COUNTRIES`) | 1990s |
+| `fao-ffpi` | live | none | daily (monthly index) | 1990 |
+| `worldbank-pink` | live | none | weekly (monthly prices; file link read from the commodity-markets page) | 1960 |
+| `usda-nass` | live + key | `FARMEXC_USDA_NASS_KEY` | daily (weekly condition, good+excellent %) | 2000 |
+| `usda-psd` | live + key | `FARMEXC_USDA_FAS_KEY` (api.data.gov) | daily (world production, trade, stocks) | 2000 |
+| `agmarknet` | live + key | `FARMEXC_DATA_GOV_IN_KEY` | every 6 h (today's mandi prices only, so FarmExc's own history starts on day one) | go-live |
+
+- Storage: `ref_observations` (one row per observation, value in hundredths, upserted) and
+  `ref_sync` (last good sync, rows, problem). Later syncs look back a window so revisions land.
+- API (public, read-only): `GET /api/v1/official/commodities`, `/official/prices?commodity=wheat`
+  (latest + previous per series), `/official/history?source&country&market&item&stage&unit`,
+  `/official/sources` (licence, credit, last sync).
+- Server: `farmexcd marketintel-sync [source]` syncs now and prints the result;
+  `sudo farmexc-set-keys` section E takes the three keys and runs it.
+- Keys: NASS and api.data.gov keys were requested for gal@farmexc.com on 18 Dec 2026 (sent by
+  email). USDA MyMarketNews (needs an account with a password) and data.gov.in (OTP sign-in) are
+  owner steps; MyMarketNews is not wired yet.
+- Not yet: charts on the page, wiring into the price forecast, supply board, rescue price floor
+  and price alerts (next steps below).
+
 ## Where each plugs into FarmExc
 
 New package `server/internal/marketintel` (sibling of `agdata`, same rules: env flag

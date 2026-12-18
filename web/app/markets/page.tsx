@@ -26,6 +26,10 @@ export default function MarketsPage() {
             ·{" "}
             <Link href="/markets/stocks/" className="underline">
               Warehouse stock report
+            </Link>{" "}
+            ·{" "}
+            <Link href="/markets/official/" className="underline">
+              Official market prices (FAO, WFP, World Bank, EU, USDA)
             </Link>
           </p>
         </div>
