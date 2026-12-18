@@ -10,6 +10,7 @@ export const PAGES = [
   { name: "markets", path: "/markets/" },
   { name: "settlement", path: "/markets/settlement/" },
   { name: "stocks", path: "/markets/stocks/" },
+  { name: "official", path: "/markets/official/" },
   { name: "start", path: "/start/" },
   { name: "trade", path: "/trade/" },
   { name: "portfolio", path: "/portfolio/" },

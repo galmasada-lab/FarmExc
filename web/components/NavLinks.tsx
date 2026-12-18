@@ -10,7 +10,9 @@ export function NavLinks() {
     <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex items-center gap-1">
         {NAV.map((n) => {
-          const active = path === n.href || (n.href !== "/" && path.startsWith(n.href));
+          // The longest matching entry wins, so /markets/official/ is not also "Markets".
+          const matches = (h: string) => path === h || (h !== "/" && path.startsWith(h));
+          const active = matches(n.href) && !NAV.some((o) => o.href.length > n.href.length && matches(o.href));
           return (
             <li key={n.href}>
               <Link

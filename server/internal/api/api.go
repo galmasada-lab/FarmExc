@@ -69,6 +69,9 @@ type Server struct {
 	// AgData, if set, serves outside agricultural data: weather and crop risk, field mapping and
 	// the African-language catalogue (package agdata).
 	AgData AgData
+	// MarketIntel, if set, serves official market data: reference prices, local market prices,
+	// crop condition and world supply (package marketintel).
+	MarketIntel MarketIntel
 	// Liquidity is the G6 dashboard and order-book opening rule (package liquidity); nil disables it.
 	Liquidity Liquidity
 	// Log receives operator actions (nil = slog.Default()).
@@ -176,6 +179,7 @@ func (s *Server) Handler() http.Handler {
 	s.escrowRoutes(m)
 	s.proofRoutes(m)
 	s.agdataRoutes(m)
+	s.marketIntelRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
