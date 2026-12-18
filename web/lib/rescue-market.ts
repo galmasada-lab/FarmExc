@@ -311,7 +311,7 @@ export interface TenderInput {
 
 export interface Alert {
   id: number;
-  kind: "lot" | "tender" | "bid" | "awarded";
+  kind: "lot" | "tender" | "bid" | "awarded" | "weather";
   ref: string;
   text: string;
   createdMs: number;

@@ -433,3 +433,12 @@ func tnDays(raw any) []Day {
 	sort.Slice(out, func(i, j int) bool { return out[i].Date < out[j].Date })
 	return out
 }
+
+// SignalsAt returns only the risk signals at c (rescue weather alerts).
+func (s *Service) SignalsAt(ctx context.Context, c Coord) ([]Signal, error) {
+	r, err := s.Weather(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return r.Signals, nil
+}
