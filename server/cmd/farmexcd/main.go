@@ -249,6 +249,32 @@ func runExpiry(dv *delivery.Service, stop <-chan struct{}, log *slog.Logger) {
 	}
 }
 
+// runWeatherAlerts checks open rescue lots against the forecast a minute after start, then every
+// three hours (forecasts are cached for at least 30 minutes, so this stays far inside MET
+// Norway's fair-use limits).
+func runWeatherAlerts(rs *rescue.Service, ag *agdata.Service, stop <-chan struct{}, log *slog.Logger) {
+	first := time.NewTimer(time.Minute)
+	defer first.Stop()
+	t := time.NewTicker(3 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-first.C:
+		case <-t.C:
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		n, err := rs.WeatherAlerts(ctx, ag.SignalsAt)
+		cancel()
+		if err != nil {
+			log.Error("weather alerts failed", "err", err)
+		} else if n > 0 {
+			log.Info("weather alerts sent", "count", n)
+		}
+	}
+}
+
 // preload rebuilds the in-memory trade tape and candles from the ledger's persisted trades.
 func preload(ctx context.Context, l *ledger.Ledger, hub *marketdata.Hub, r *shard.Router) error {
 	rows, err := l.RecentTrades(ctx, 0, marketdata.TapeLen)
@@ -472,13 +498,19 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	if c.NoRateLimits {
 		limits = nil
 	}
+	ag := agdata.New(agdata.FromEnv(os.Getenv), nil, now)
+	if ag.Live() {
+		// Frost, heat and heavy-rain alerts to farmers with open No Harvest Wasted lots.
+		bg.Add(1)
+		go func() { defer bg.Done(); runWeatherAlerts(rescueSvc, ag, stopSched, log) }()
+	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now,
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: agdata.New(agdata.FromEnv(os.Getenv), nil, now)}
+		AgData: ag}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}

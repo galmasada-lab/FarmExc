@@ -19,6 +19,7 @@ export const PAGES = [
   { name: "simulation", path: "/simulation/" },
   { name: "admin", path: "/admin/" },
   { name: "rescue", path: "/rescue/" },
+  { name: "weather", path: "/weather/" },
   { name: "not-found", path: "/no-such-page/" },
 ] as const;
 

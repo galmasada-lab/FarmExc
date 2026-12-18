@@ -33,6 +33,16 @@ Privacy: positions are rounded to 2 decimals (~1 km) before any outside call. An
 (MET until `Expires`, NASA 12 h, TomorrowNow 3 h, fields 7 days); at most 4 outside calls run at
 once. A failing source is listed in `problems`; the others still answer.
 
+## On the site and in alerts
+
+- `/weather/` (main navigation): place buttons, typed coordinates or the browser position
+  (rounded in the browser too), crop-risk list, forecast table, 30-day rain against the normal,
+  satellite fields, credits, and the African-language catalogue.
+- Rescue weather alerts (`rescue/weather.go`): every 3 hours (first run a minute after start)
+  each open No Harvest Wasted lot is checked; its owner gets an in-app alert (kind `weather`) for
+  heavy rain in the next 3 days, and for heat or frost when the lot is not in cold storage. Once
+  per lot, risk and day. Runs only with `FARMEXC_OPEN_DATA=live`.
+
 Check on the server: `docker compose exec farmexcd farmexcd agdata-check`.
 
 ## Not built yet
@@ -40,6 +50,5 @@ Check on the server: `docker compose exec farmexcd farmexcd agdata-check`.
 - Fields of The World global field-boundary map (CC BY, 10 m, 241 countries,
   source.coop/ftw/global-data): offline aggregation into per-region cultivated area for supply
   estimates. Large GeoParquet files; to run on the server, not in CI.
-- Using the signals in the supply board / price forecasts and in rescue alerts (a frost or flood
-  warning near a farmer's listed harvest).
+- Using the signals in the supply board and price forecasts.
 - The assistant itself (speech-to-text, translation, voice) on top of the language data.
