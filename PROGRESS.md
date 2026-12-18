@@ -5,15 +5,13 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 <!-- brief:start -->
 **Overall completion:** 100% of the build — Phases 1–5 built, tested and deployment-ready; BUILD_COMPLETE set 8 Dec. Only owner steps remain (a server, then go-live)
 
-**Added 9 Dec at Gal's request (all simulated or off, no real money):**
-- Escrow provider layer: a test-mode escrow by default, ready for a licensed partner later
-- One fee engine for exchange, escrow and No Harvest Wasted deals, with the farmer fee waiver and gross/net amounts on screen
-- Tazapay escrow connection built and switched off until Gal approves it
-- Promo video with a Hebrew and English voice-over, polished
-- Tazapay chosen as the real-money escrow partner; its connection is built and tested, switched off until Gal opens an account (docs/tazapay.md)
-- All checks pass on the latest code (GitHub, 17 Dec); no code changes since 10 Dec
+**Added since 9 Dec at Gal's request (simulated or switched off, no real money):**
+- Escrow provider layer and one fee engine (farmer fee waiver, gross/net amounts on every deal screen); Tazapay chosen as escrow partner, its connection built and off until Gal opens an account
+- Public proof in Bitcoin (free OpenTimestamps) that deal and shipment records were not changed, plus a shipment passport page with a QR code (17 Dec)
+- Promo video with Hebrew and English voice-over
+- 18 Dec: refreshed 18 saved screenshots that the fee change had made out of date; all 242 screen checks pass again, including the pixel comparison
 
-**Health:** all tests passing ; nothing deployed yet (no server)\
+**Health:** all tests passing; nothing deployed yet (no server)\
 **Next 24 hours:** keep tests green and DEPLOYMENT.md correct; new features only on Gal's request\
 **Owner action:** a server: Oracle Always Free (account open, but Oracle keeps saying "out of capacity") or the existing Hetzner server (DEPLOYMENT.md Part A), then go-live (Part B, under 15 minutes)\
 **Estimated finish:** build finished 8 Dec 2026; live on farmexc.com under 15 minutes after a server exists
@@ -164,6 +162,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-18 (06:12 run): PR 27 (OpenTimestamps proofs, shipment passport) merged 17 Dec, CI green. Local Playwright with the pixel comparison found 18 baselines (admin, portfolio, fees) stale since the 9 Dec fee engine; checked the new screenshots by eye (intended: escrow fee table, gross/net, deal escrows panel) and updated them; 242 passed. Brief rewritten.
 - 2026-12-17 (06:12 run): main unchanged (CI green); no open PR besides #3. Parts A and B reminder sent (Oracle still out of capacity after ~43 tries; Hetzner fallback suggested); next due 20 Dec.
 - 2026-12-14 (06:12 run): main unchanged since 11 Dec (CI green); no open PR besides #3. Parts A and B reminder sent; next due 17 Dec.
 - 2026-12-11 (06:12 run): main unchanged (018405f, CI green); no open PR besides #3. Parts A and B reminder sent (Hebrew phone notification, Hetzner fallback while Oracle has no capacity); next due 14 Dec.
