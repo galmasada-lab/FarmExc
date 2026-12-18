@@ -28,6 +28,7 @@ const SOURCE_SHORT: Record<string, string> = {
   "usda-nass": "USDA NASS",
   "usda-psd": "USDA FAS",
   agmarknet: "Agmarknet (India)",
+  "usda-mmn": "USDA Market News",
 };
 
 const PREFERRED = ["wheat", "maize", "rice", "soybeans", "food_index"];

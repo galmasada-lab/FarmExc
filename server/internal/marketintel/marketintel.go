@@ -13,6 +13,7 @@
 //   - USDA NASS Quick Stats (FARMEXC_USDA_NASS_KEY): weekly US crop condition.
 //   - USDA FAS PSD (FARMEXC_USDA_FAS_KEY, an api.data.gov key): world production and stocks.
 //   - India Agmarknet via data.gov.in (FARMEXC_DATA_GOV_IN_KEY): daily mandi prices.
+//   - USDA AMS My Market News (FARMEXC_USDA_MMN_KEY): daily US cash grain, cattle and produce prices.
 //
 // Values are integers in hundredths of the unit (ARCHITECTURE.md D3). Tests use recorded
 // fixtures in testdata/ and an httptest server; no test makes a network call.
@@ -47,10 +48,14 @@ type Config struct {
 	NASSURL string // FARMEXC_USDA_NASS_URL, default https://quickstats.nass.usda.gov
 	FASURL  string // FARMEXC_USDA_FAS_URL, default https://api.fas.usda.gov
 	INURL   string // FARMEXC_DATA_GOV_IN_URL, default https://api.data.gov.in
+	MMNURL  string // FARMEXC_USDA_MMN_URL, default https://marsapi.ams.usda.gov
 
 	NASSKey string // FARMEXC_USDA_NASS_KEY
 	FASKey  string // FARMEXC_USDA_FAS_KEY
 	INKey   string // FARMEXC_DATA_GOV_IN_KEY
+	MMNKey  string // FARMEXC_USDA_MMN_KEY (My Market News profile API key)
+
+	MMNReports []string // FARMEXC_USDA_MMN_REPORTS, report slug ids
 
 	EUStates     []string // FARMEXC_EU_STATES, member states for EU prices
 	WFPCountries []string // FARMEXC_WFP_COUNTRIES, ISO3 codes for WFP prices
@@ -95,6 +100,9 @@ func FromEnv(get func(string) string) Config {
 		NASSURL:      trim(v("FARMEXC_USDA_NASS_URL", "https://quickstats.nass.usda.gov")),
 		FASURL:       trim(v("FARMEXC_USDA_FAS_URL", "https://api.fas.usda.gov")),
 		INURL:        trim(v("FARMEXC_DATA_GOV_IN_URL", "https://api.data.gov.in")),
+		MMNURL:       trim(v("FARMEXC_USDA_MMN_URL", "https://marsapi.ams.usda.gov")),
+		MMNKey:       v("FARMEXC_USDA_MMN_KEY", ""),
+		MMNReports:   list("FARMEXC_USDA_MMN_REPORTS", nil),
 		NASSKey:      v("FARMEXC_USDA_NASS_KEY", ""),
 		FASKey:       v("FARMEXC_USDA_FAS_KEY", ""),
 		INKey:        v("FARMEXC_DATA_GOV_IN_KEY", ""),

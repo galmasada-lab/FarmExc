@@ -262,6 +262,31 @@ func TestParseAgmarknet(t *testing.T) {
 	}
 }
 
+const mmnJSON = `{"reportSection":"Report Detail","stats":{"totalRows":3},"results":[
+ {"report_begin_date":"12/17/2026","report_end_date":"12/17/2026","commodity":"Corn","class":"Yellow","grade":"US #2","market_location_name":"Central Iowa","market_location_state":"IA","avg_price":"4.2150","price_unit":"$ Per Bushel"},
+ {"report_begin_date":"12/17/2026","commodity":"Soybeans","class":"Yellow","grade":"US #1","market_location_name":"Central Iowa","market_location_state":"IA","price Min":"","low_price":10.12,"high_price":10.30,"price_unit":"$ Per Bushel"},
+ {"report_begin_date":"12/17/2026","commodity":"Corn","market_location_name":"Central Iowa","avg_price":"N/A"}]}`
+
+func TestParseMMN(t *testing.T) {
+	obs, err := parseMMN([]byte(mmnJSON), "2850")
+	if err != nil || len(obs) != 2 {
+		t.Fatalf("got %+v %v", obs, err)
+	}
+	c := obs[0]
+	if c.Item != "Corn, Yellow, US #2" || c.Market != "Central Iowa, IA" || c.Value != 422 || c.Unit != "$ Per Bushel" || c.Period != "2026-12-17" || c.Commodity != "maize" || c.Stage != "report 2850" {
+		t.Errorf("corn %+v", c)
+	}
+	if obs[1].Value != 1021 || obs[1].Commodity != "soybeans" {
+		t.Errorf("soybeans %+v", obs[1])
+	}
+	if _, err := parseMMN([]byte(`{"results":[{"report_begin_date":"12/17/2026","commodity":"Hogs","head_count":"12"}]}`), "1"); err == nil || !strings.Contains(err.Error(), "head_count") {
+		t.Errorf("missing price must name the columns: %v", err)
+	}
+	if obs, err := parseMMN([]byte(`{"results":[]}`), "1"); err != nil || len(obs) != 0 {
+		t.Errorf("empty report: %v %v", obs, err)
+	}
+}
+
 func TestFromEnvAndSources(t *testing.T) {
 	env := map[string]string{"FARMEXC_OPEN_DATA": "live", "FARMEXC_USDA_NASS_KEY": "k", "FARMEXC_WFP_COUNTRIES": "ken, nga"}
 	c := FromEnv(func(k string) string { return env[k] })
@@ -275,7 +300,7 @@ func TestFromEnvAndSources(t *testing.T) {
 			t.Errorf("source %s incomplete", s.ID)
 		}
 	}
-	if !on["wfp"] || !on["usda-nass"] || on["usda-psd"] || on["agmarknet"] {
+	if !on["wfp"] || !on["usda-nass"] || on["usda-psd"] || on["agmarknet"] || on["usda-mmn"] {
 		t.Errorf("on: %v", on)
 	}
 	off := New(FromEnv(func(string) string { return "" }), nil, nil, nil, nil)
@@ -329,6 +354,12 @@ func upstream(t *testing.T) (*httptest.Server, *[]string) {
 				return
 			}
 			fmt.Fprint(w, `[]`)
+		case strings.HasPrefix(r.URL.Path, "/mmn/services/v1.2/reports/"):
+			if u, p, ok := r.BasicAuth(); !ok || u != "mk" || p != "" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			fmt.Fprint(w, mmnJSON)
 		case strings.HasPrefix(r.URL.Path, "/in/resource/"):
 			fmt.Fprint(w, agmarkJSON)
 		default:
@@ -342,10 +373,10 @@ func upstream(t *testing.T) (*httptest.Server, *[]string) {
 func testService(t *testing.T, db *sql.DB, base string, now time.Time) *Service {
 	c := FromEnv(func(k string) string {
 		return map[string]string{"FARMEXC_OPEN_DATA": "live", "FARMEXC_USDA_NASS_KEY": "nk", "FARMEXC_USDA_FAS_KEY": "fk", "FARMEXC_DATA_GOV_IN_KEY": "ik",
-			"FARMEXC_WFP_COUNTRIES": "KEN", "FARMEXC_EU_STATES": "FR"}[k]
+			"FARMEXC_USDA_MMN_KEY": "mk", "FARMEXC_USDA_MMN_REPORTS": "2850", "FARMEXC_WFP_COUNTRIES": "KEN", "FARMEXC_EU_STATES": "FR"}[k]
 	})
 	c.EUURL, c.HDXURL, c.FAOURL, c.WBPage = base+"/eu", base+"/hdx", base+"/fao.csv", base+"/wb"
-	c.NASSURL, c.FASURL, c.INURL = base+"/nass", base+"/fas", base+"/in"
+	c.NASSURL, c.FASURL, c.INURL, c.MMNURL = base+"/nass", base+"/fas", base+"/in", base+"/mmn"
 	return New(c, db, nil, func() time.Time { return now }, nil)
 }
 
@@ -372,7 +403,7 @@ func TestSyncStoresAndServes(t *testing.T) {
 		}
 	}
 	for _, a := range *asked {
-		if strings.Contains(a, "key=") && !strings.Contains(a, "/nass/") && !strings.Contains(a, "/in/") {
+		if strings.Contains(a, "key=") && !strings.Contains(a, "/nass/") && !strings.Contains(a, "/in/") || strings.Contains(a, "/mmn/") && strings.Contains(a, "mk") {
 			t.Errorf("key in a URL that should not carry one: %s", a)
 		}
 	}
@@ -411,13 +442,13 @@ func TestSyncStoresAndServes(t *testing.T) {
 	for _, c := range cs {
 		ids[c.ID] = true
 	}
-	for _, want := range []string{"wheat", "maize", "beans", "food_index", "tomatoes", "beef"} {
+	for _, want := range []string{"wheat", "maize", "beans", "food_index", "tomatoes", "beef", "soybeans"} {
 		if !ids[want] {
 			t.Errorf("commodity %s missing from %v", want, ids)
 		}
 	}
 	st, err := s.Status(ctx)
-	if err != nil || len(st) != 7 {
+	if err != nil || len(st) != 8 {
 		t.Fatalf("status %+v %v", st, err)
 	}
 	for _, x := range st {

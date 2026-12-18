@@ -2,7 +2,9 @@ package marketintel
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -238,4 +240,127 @@ func parseAgmarknet(b []byte) ([]Obs, int, error) {
 			Item: item, Stage: "wholesale modal", Unit: "quintal", Currency: "INR", Freq: "D", Period: p, Value: v})
 	}
 	return out, a.Total, nil
+}
+
+// ---- USDA AMS My Market News (MARS API) ---------------------------------------------------
+
+// mmnReports are daily US cash prices: grain bids, export bids, cattle and beef, terminal-market
+// vegetables. Override with FARMEXC_USDA_MMN_REPORTS (comma-separated slug ids).
+var mmnReports = []string{"2850", "3192", "3147", "3223", "2870", "2307"}
+
+func fetchMMN(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
+	if s.Cfg.MMNKey == "" {
+		return nil, ErrOff
+	}
+	slugs := s.Cfg.MMNReports
+	if len(slugs) == 0 {
+		slugs = mmnReports
+	}
+	if earliest := s.Now().UTC().AddDate(-1, 0, 0); since.Before(earliest) {
+		since = earliest // the API answers per day; a year is plenty for the first run
+	}
+	span := since.Format("01/02/2006") + ":" + s.Now().UTC().Format("01/02/2006")
+	auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(s.Cfg.MMNKey+":"))
+	var out []Obs
+	var problems []string
+	for _, slug := range slugs {
+		u := fmt.Sprintf("%s/services/v1.2/reports/%s?q=report_begin_date=%s", s.Cfg.MMNURL, url.PathEscape(slug), span)
+		b, err := s.get(ctx, u, map[string]string{"Authorization": auth, "Accept": "application/json"}, 64<<20)
+		if err != nil {
+			problems = append(problems, slug+": "+err.Error())
+			continue
+		}
+		obs, err := parseMMN(b, slug)
+		if err != nil {
+			problems = append(problems, slug+": "+err.Error())
+			continue
+		}
+		out = append(out, obs...)
+	}
+	if len(problems) > 0 && len(out) == 0 {
+		return nil, fmt.Errorf("My Market News: %s", strings.Join(problems, "; "))
+	}
+	if len(problems) > 0 {
+		s.Log.Warn("marketintel mmn", "problems", strings.Join(problems, "; "))
+	}
+	return out, nil
+}
+
+// parseMMN reads one MARS report. Reports differ in their columns, so the common names are
+// tried in order; a report with rows but no recognisable price is an error that names the
+// columns it has, so the slug list can be fixed.
+func parseMMN(b []byte, slug string) ([]Obs, error) {
+	var rows []map[string]any
+	var wrapped struct {
+		Results []map[string]any `json:"results"`
+	}
+	if err := json.Unmarshal(b, &wrapped); err == nil && wrapped.Results != nil {
+		rows = wrapped.Results
+	} else if err := json.Unmarshal(b, &rows); err != nil {
+		return nil, fmt.Errorf("unreadable answer")
+	}
+	str := func(m map[string]any, keys ...string) string {
+		for _, k := range keys {
+			switch v := m[k].(type) {
+			case string:
+				if strings.TrimSpace(v) != "" {
+					return strings.TrimSpace(v)
+				}
+			case float64:
+				return strconv.FormatFloat(v, 'f', -1, 64)
+			}
+		}
+		return ""
+	}
+	var out []Obs
+	for _, r := range rows {
+		d := str(r, "report_begin_date", "report_date", "published_date")
+		if len(d) > 10 {
+			d = d[:10]
+		}
+		t, err := time.Parse("01/02/2006", d)
+		if err != nil {
+			continue
+		}
+		commodity := str(r, "commodity", "commodity_desc", "Commodity")
+		if commodity == "" {
+			continue
+		}
+		var v int64
+		if p := str(r, "avg_price", "wtd_avg_price", "weighted_avg_price", "price_avg", "avg_price_wtd", "price", "mostly_avg"); p != "" {
+			v, err = hundredths(p)
+		} else {
+			lo, e1 := hundredths(str(r, "low_price", "price_low", "price_min", "mostly_low", "low_price_min"))
+			hi, e2 := hundredths(str(r, "high_price", "price_high", "price_max", "mostly_high", "high_price_max"))
+			v, err = (lo+hi)/2, errors.Join(e1, e2)
+		}
+		if err != nil || v == 0 {
+			continue
+		}
+		item := commodity
+		for _, k := range []string{"class", "variety", "grade", "quality", "package"} {
+			if x := str(r, k); x != "" && x != "N/A" {
+				item += ", " + x
+			}
+		}
+		market := str(r, "market_location_name", "location", "city_name", "office_name", "market_location_city")
+		if st := str(r, "market_location_state", "state"); st != "" && !strings.Contains(market, st) {
+			market = strings.TrimPrefix(market+", "+st, ", ")
+		}
+		unit := str(r, "price_unit", "price Unit", "unit", "sale_unit", "price_unit_desc")
+		if unit == "" {
+			unit = "unit"
+		}
+		out = append(out, Obs{Source: "usda-mmn", Country: "US", Market: market, Commodity: classify(commodity), Item: item,
+			Stage: "report " + slug, Unit: unit, Currency: "USD", Freq: "D", Period: t.Format("2006-01-02"), Value: v})
+	}
+	if len(rows) > 0 && len(out) == 0 {
+		var cols []string
+		for k := range rows[0] {
+			cols = append(cols, k)
+		}
+		sort.Strings(cols)
+		return nil, fmt.Errorf("%d rows but no price column found (columns: %s)", len(rows), strings.Join(cols, ", "))
+	}
+	return out, nil
 }
