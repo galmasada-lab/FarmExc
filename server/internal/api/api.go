@@ -66,6 +66,9 @@ type Server struct {
 	Rescue Rescue
 	// Anchor, if set, serves the public blockchain proofs (package anchor).
 	Anchor Anchor
+	// AgData, if set, serves outside agricultural data: weather and crop risk, field mapping and
+	// the African-language catalogue (package agdata).
+	AgData AgData
 	// Liquidity is the G6 dashboard and order-book opening rule (package liquidity); nil disables it.
 	Liquidity Liquidity
 	// Log receives operator actions (nil = slog.Default()).
@@ -172,6 +175,7 @@ func (s *Server) Handler() http.Handler {
 	s.reportsRoutes(m)
 	s.escrowRoutes(m)
 	s.proofRoutes(m)
+	s.agdataRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
