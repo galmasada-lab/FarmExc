@@ -18,21 +18,20 @@ test("unknown pages answer 404 with the banner", async ({ page }) => {
 });
 
 test("theme toggle switches and is remembered", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" });
   await open(page, "/", 1280);
   const html = page.locator("html");
-  await expect(html).toHaveClass(/\bdark\b/);
-  await page.getByTestId("theme-toggle").click();
   await expect(html).not.toHaveClass(/\bdark\b/);
-  await expect(page.getByTestId("theme-toggle")).toHaveAttribute("aria-label", "Switch to dark theme");
+  await page.getByTestId("theme-toggle").click();
+  await expect(html).toHaveClass(/\bdark\b/);
+  await expect(page.getByTestId("theme-toggle")).toHaveAttribute("aria-label", "Switch to light theme");
   await page.reload();
-  await expect(html).not.toHaveClass(/\bdark\b/);
-  await page.getByTestId("theme-toggle").click();
   await expect(html).toHaveClass(/\bdark\b/);
+  await page.getByTestId("theme-toggle").click();
+  await expect(html).not.toHaveClass(/\bdark\b/);
 });
 
-test("follows the system theme when nothing is chosen", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+test("is light when nothing is chosen, even if the system prefers dark", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await open(page, "/", 1280);
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 });
