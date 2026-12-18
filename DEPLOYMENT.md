@@ -57,23 +57,25 @@ runcmd:
 **Firewall (optional).** Hetzner servers have no cloud firewall unless you add one, and the site works without it. If you want one: Firewalls → Create firewall → inbound TCP 22, TCP 80, TCP 443, UDP 443 → apply to `farmexc-1` (free).
 
 ### A3. Optional, saves up to an hour on go-live day
-A day before: GoDaddy → **My Products → farmexc.com → DNS** → edit the `A` record `@` and set only its **TTL to 600 seconds**.
+Not needed any more: since 2026-12-18 the DNS for farmexc.com is hosted at **Cloudflare** (free plan, in Gal's Cloudflare account), whose records already use a short automatic TTL. GoDaddy is still the registrar; its nameservers are set to `fay.ns.cloudflare.com` and `merlin.ns.cloudflare.com`.
 
 ---
 
 ## Part B — Go-live (10–15 minutes)
 
 ### B1. Point the domain at the server (3 min)
-GoDaddy → **My Products → farmexc.com → DNS → DNS Records**. Today the records are GoDaddy's parking addresses (`@` → `3.33.130.190` and `15.197.148.33`, `www` → `farmexc.com`). Make the table look exactly like this:
+Cloudflare → **farmexc.com → DNS → Records** (DNS moved from GoDaddy to Cloudflare on 2026-12-18; GoDaddy stays the registrar). Today the records are the GoDaddy parking addresses imported by Cloudflare (`@` → `3.33.130.190` and `15.197.148.33`, `www` → `farmexc.com`). Make the web records look exactly like this:
 
-| Type | Name | Value | TTL | Action |
+| Type | Name | Value | Proxy status | Action |
 |---|---|---|---|---|
-| A | `@` | `SERVER_IP` | 600 seconds | Edit the existing `@` A record to `SERVER_IP` |
+| A | `@` | `SERVER_IP` | **DNS only** (grey cloud) | Edit the existing `@` A record to `SERVER_IP` and switch the cloud to grey |
 | A | `@` | `15.197.148.33` | — | **Delete** this second parking record (keep only one `@` A record) |
-| CNAME | `www` | `@` (shown as `farmexc.com`) | 1 hour | Keep as it is |
-| CAA | `@` | `0 issue "letsencrypt.org"` (Flags `0`, Tag `issue`, Value `letsencrypt.org`) | 1 hour | **Add** |
+| CNAME | `www` | `farmexc.com` | **DNS only** (grey cloud) | Keep, switch the cloud to grey |
+| CAA | `@` | `0 issue "letsencrypt.org"` (Flags `0`, Tag `issue`, CA domain `letsencrypt.org`) | — | **Add** |
 
-Also make sure **no GoDaddy Website Builder site or Domain Forwarding** is connected to farmexc.com (GoDaddy → farmexc.com → *Forwarding*: none). Do **not** add an `AAAA` (IPv6) record.
+The proxy must be off (grey): the go-live check expects the names to resolve to `SERVER_IP`, and Caddy gets its own Let's Encrypt certificate. Proxying through Cloudflare can be turned on later, with SSL/TLS mode **Full (strict)**.
+
+**Do not touch the email records** (3 × `MX` `route1/2/3.mx.cloudflare.net`, `TXT` SPF `v=spf1 include:_spf.mx.cloudflare.net ~all`, `TXT` `cf2024-1._domainkey`). They run the free Cloudflare Email Routing that forwards `gal@farmexc.com` to Gal's FarmExc Gmail.
 
 ### B2. Start FarmExc (5–10 min, one command, unattended)
 Existing server (A-1), from the Mac's Terminal:
@@ -103,7 +105,7 @@ The script downloads the code (public repository, nothing to add on GitHub), bui
 | Certificate missing, ports open | DNS still pointing elsewhere when Caddy asked | Fix DNS, then `sudo systemctl restart farmexc` |
 | Anything else | — | `sudo journalctl -u farmexc -n 100` and `cd /opt/farmexc/deploy && sudo docker compose logs --tail 100` |
 
-**Roll back** at any time by setting the `@` A record back to `3.33.130.190` at GoDaddy.
+**Roll back** at any time by setting the `@` A record back to `3.33.130.190` in Cloudflare DNS.
 
 ---
 
