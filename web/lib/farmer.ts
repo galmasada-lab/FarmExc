@@ -85,6 +85,8 @@ export interface Member {
 export interface Invite {
   code: string;
   link: string;
+  /** wa.me link with "JOIN <code>" typed in, once FarmExc's WhatsApp number is connected. */
+  whatsappLink?: string;
   orgName: string;
   country?: string;
   ref?: string;
@@ -175,7 +177,7 @@ export function parseEnrollList(text: string): EnrollRow[] {
 
 const json = (b: unknown) => JSON.stringify(b);
 
-export const getCrops = (f?: Fetch) => call<{ crops: Crop[]; langs: string[]; bagKg: number }>("/api/v1/farmer/crops", {}, f);
+export const getCrops = (f?: Fetch) => call<{ crops: Crop[]; langs: string[]; bagKg: number; whatsappLink?: string }>("/api/v1/farmer/crops", {}, f);
 export const sendCode = (phone: string, lang: string, f?: Fetch) =>
   call<{ sent: boolean; demoCode?: string }>("/api/v1/farmer/code", { method: "POST", body: json({ phone, lang }) }, f);
 export const farmerSignIn = (phone: string, code: string, invite: string, f?: Fetch) =>

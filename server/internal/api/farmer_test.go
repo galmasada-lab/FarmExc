@@ -198,7 +198,10 @@ func TestFarmerWebhooks(t *testing.T) {
 		t.Fatalf("sms off: %d", r.Status)
 	}
 	srv.FarmerChannels = onboard.Config{WAToken: "t", WAPhoneID: "123", WAAppSecret: "app-secret", WAVerifyToken: "verify-me",
-		ATUser: "sandbox", ATKey: "k", InboundSecret: "s3cret-path"}
+		ATUser: "sandbox", ATKey: "k", InboundSecret: "s3cret-path", WANumber: "+972 50 000 0000"}
+	if l := srv.FarmerChannels.WhatsAppLink("JOIN abcd2345"); l != "https://wa.me/972500000000?text=JOIN+abcd2345" {
+		t.Fatal(l)
+	}
 	e.ts.Close()
 	e.ts = httptest.NewServer(srv.Handler())
 

@@ -35,6 +35,7 @@ export function FarmerJoin() {
   const [lang, setLang] = useState("en");
   const [code, setCode] = useState("");
   const [crops, setCrops] = useState<Crop[]>([]);
+  const [whatsapp, setWhatsapp] = useState("");
   const [crop, setCrop] = useState("");
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
@@ -67,7 +68,10 @@ export function FarmerJoin() {
         .catch(() => setInvite(null));
     }
     getCrops()
-      .then((c) => setCrops(c.crops))
+      .then((c) => {
+        setCrops(c.crops);
+        setWhatsapp(c.whatsappLink ?? "");
+      })
       .catch(() => setCrops([]));
     const s = loadSession();
     if (s && /^f-[0-9a-f]{12}$/.test(s.account)) void home(s.token);
@@ -207,6 +211,15 @@ export function FarmerJoin() {
             </select>
           </div>
           <p className="text-sm text-muted">No password and no form. We send a 6-digit code to this number.</p>
+          {whatsapp && (
+            <p className="text-sm">
+              Or{" "}
+              <a href={invite ? whatsapp.replace(/\?text=.*$/, `?text=${encodeURIComponent(`JOIN ${invite.code}`)}`) : whatsapp} className="font-semibold underline underline-offset-2" data-testid="join-whatsapp">
+                join on WhatsApp
+              </a>{" "}
+              with one message, no code needed.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={busy} className={button}>
               {busy ? "Sending…" : "Send me a code"}

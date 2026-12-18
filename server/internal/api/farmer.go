@@ -83,7 +83,8 @@ func farmerDo[T any](s *Server, w http.ResponseWriter, status int, f func() (T, 
 }
 
 func (s *Server) farmerCrops(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"crops": onboard.Crops, "langs": onboard.Langs, "bagKg": onboard.BagKg}, "")
+	writeJSON(w, http.StatusOK, map[string]any{"crops": onboard.Crops, "langs": onboard.Langs, "bagKg": onboard.BagKg,
+		"whatsappLink": s.FarmerChannels.WhatsAppLink("Hello FarmExc")}, "")
 }
 
 type farmerCodeReq struct {
@@ -316,12 +317,20 @@ func (s *Server) orgInvite(w http.ResponseWriter, r *http.Request, c auth.Claims
 		if name == "" {
 			name = p.LegalName
 		}
-		return s.Farmers.OrgInvite(r.Context(), c.Sub, name, p.Country)
+		x, err := s.Farmers.OrgInvite(r.Context(), c.Sub, name, p.Country)
+		x.WhatsApp = s.FarmerChannels.WhatsAppLink("JOIN " + x.Code)
+		return x, err
 	})
 }
 
 func (s *Server) adminInvites(w http.ResponseWriter, r *http.Request, _ auth.Claims) {
-	farmerDo(s, w, http.StatusOK, func() ([]onboard.Invite, error) { return s.Farmers.Invites(r.Context()) })
+	farmerDo(s, w, http.StatusOK, func() ([]onboard.Invite, error) {
+		xs, err := s.Farmers.Invites(r.Context())
+		for i := range xs {
+			xs[i].WhatsApp = s.FarmerChannels.WhatsAppLink("JOIN " + xs[i].Code)
+		}
+		return xs, err
+	})
 }
 
 type createInvitesReq struct {
@@ -337,6 +346,9 @@ func (s *Server) adminCreateInvites(w http.ResponseWriter, r *http.Request, c au
 	}
 	farmerDo(s, w, http.StatusOK, func() ([]onboard.Invite, error) {
 		xs, err := s.Farmers.CreateInvites(r.Context(), req.Organisations)
+		for i := range xs {
+			xs[i].WhatsApp = s.FarmerChannels.WhatsAppLink("JOIN " + xs[i].Code)
+		}
 		if err == nil {
 			s.logger().Info("farmer invites created", "operator", c.Sub, "count", len(xs))
 		}

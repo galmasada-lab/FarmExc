@@ -123,6 +123,11 @@ export function OrgDesk() {
             <button type="button" onClick={copy} className="rounded-md border border-line px-3 py-1.5 hover:bg-raised">
               {copied ? "Copied" : "Copy link"}
             </button>
+            {invite.whatsappLink && (
+              <a href={invite.whatsappLink} className="underline underline-offset-2" data-testid="invite-whatsapp">
+                WhatsApp link
+              </a>
+            )}
             <span>
               Without internet: text <strong className="font-mono">JOIN {invite.code}</strong> to FarmExc once SMS opens at launch.
             </span>

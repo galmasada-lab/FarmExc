@@ -92,6 +92,10 @@ type Config struct {
 	Demo bool
 	// WhatsApp Business Cloud API (Meta).
 	WAToken, WAPhoneID, WAAppSecret, WAVerifyToken string
+	// WANumber is FarmExc's WhatsApp number in E.164, for click-to-chat links (wa.me): the
+	// farmer writes first, which proves the number with no code and keeps replies in the
+	// free customer-service window.
+	WANumber string
 	// Africa's Talking SMS.
 	ATUser, ATKey, ATFrom string
 	// InboundSecret guards the SMS inbound webhook path (/api/v1/farmer/inbound/sms/{secret}).
@@ -104,7 +108,8 @@ func FromEnv(getenv func(string) string) Config {
 		Demo:    getenv("FARMEXC_PHONE_DEMO") == "1",
 		WAToken: getenv("FARMEXC_WHATSAPP_TOKEN"), WAPhoneID: getenv("FARMEXC_WHATSAPP_PHONE_ID"),
 		WAAppSecret: getenv("FARMEXC_WHATSAPP_APP_SECRET"), WAVerifyToken: getenv("FARMEXC_WHATSAPP_VERIFY_TOKEN"),
-		ATUser: getenv("FARMEXC_AT_USERNAME"), ATKey: getenv("FARMEXC_AT_API_KEY"), ATFrom: getenv("FARMEXC_AT_SENDER"),
+		WANumber: getenv("FARMEXC_WHATSAPP_NUMBER"),
+		ATUser:   getenv("FARMEXC_AT_USERNAME"), ATKey: getenv("FARMEXC_AT_API_KEY"), ATFrom: getenv("FARMEXC_AT_SENDER"),
 		InboundSecret: getenv("FARMEXC_SMS_INBOUND_SECRET"),
 	}
 }
@@ -112,6 +117,20 @@ func FromEnv(getenv func(string) string) Config {
 // WhatsAppOn reports whether the WhatsApp channel is fully configured.
 func (c Config) WhatsAppOn() bool {
 	return c.WAToken != "" && c.WAPhoneID != "" && c.WAAppSecret != "" && c.WAVerifyToken != ""
+}
+
+// WhatsAppLink is a click-to-chat link that opens WhatsApp with text typed in ("" when the
+// WhatsApp channel or its number is not set).
+func (c Config) WhatsAppLink(text string) string {
+	n, err := NormalizePhone(c.WANumber)
+	if !c.WhatsAppOn() || err != nil {
+		return ""
+	}
+	u := "https://wa.me/" + strings.TrimPrefix(n, "+")
+	if text != "" {
+		u += "?text=" + url.QueryEscape(text)
+	}
+	return u
 }
 
 // SMSOn reports whether SMS is configured.

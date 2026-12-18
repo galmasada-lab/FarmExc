@@ -20,6 +20,7 @@ const MaxInvites = 1000
 type Invite struct {
 	Code       string `json:"code"`
 	Link       string `json:"link"`
+	WhatsApp   string `json:"whatsappLink,omitempty"` // wa.me link with "JOIN <code>" typed in
 	OrgName    string `json:"orgName"`
 	Country    string `json:"country,omitempty"`
 	Ref        string `json:"ref,omitempty"`        // outreach database id
