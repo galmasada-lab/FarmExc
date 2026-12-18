@@ -8,8 +8,8 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 **Added since 9 Dec at Gal's request (simulated or switched off, no real money):**
 - Escrow provider layer and one fee engine (farmer fee waiver, gross/net amounts on every deal screen); Tazapay chosen as escrow partner, its connection built and off until Gal opens an account
 - Public proof in Bitcoin (free OpenTimestamps) that deal and shipment records were not changed, plus a shipment passport page with a QR code (17 Dec)
-- Promo video with Hebrew and English voice-over
-- 18 Dec: refreshed 18 saved screenshots that the fee change had made out of date; all 242 screen checks pass again, including the pixel comparison
+- Weather and crop risk page (free weather data), weather alerts on rescue lots, and an African-language catalogue (18 Dec)
+- 18 Dec: refreshed 18 saved screenshots that the fee change had made out of date; all 257 screen checks pass, including the pixel comparison
 
 **Health:** all tests passing; nothing deployed yet (no server)\
 **Next 24 hours:** keep tests green and DEPLOYMENT.md correct; new features only on Gal's request\
@@ -163,6 +163,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-18 (14:12 run): PRs 28–30 (outside agricultural data, /weather/, weather alerts, set-keys for TomorrowNow and Google field mapping) merged, CI green. Full local Playwright with the pixel comparison: 257 passed. Brief updated.
 - 2026-12-18 (project thread, 2): `/weather/` page in the main nav (forecast, crop risks, rain vs normal, satellite fields, credits, 39-language catalogue; e2e mock `e2e/agdata-mock.ts`, 7 new e2e tests, axe clean, all widths) and rescue weather alerts (`rescue/weather.go`: heavy rain / heat / frost in the next 3 days near an open lot, cold storage spared heat and frost, once per lot-risk-day, every 3 h). Baselines: every page's header gained the Weather link, so all screenshot baselines were regenerated on purpose; weather page checked by eye.
 - 2026-12-18 (project thread): Outside agricultural data, `server/internal/agdata` (docs/agdata.md). Free weather with no keys: MET Norway 9-day forecast (CC BY 4.0, User-Agent, cached until Expires) and NASA POWER last 30 days + rainfall normals; crop risk signals (frost, heat, heavy rain, dry spell, drought vs normal). TomorrowNow GAP (Africa) and Google Agricultural Understanding field mapping built but off until their keys exist (owner steps). Catalogue of 39 African languages with open data (WAXAL CC BY; MAFAND CC BY-NC = evaluation only). Public `GET /api/v1/agdata/{weather,fields,languages,sources}`; positions rounded to ~1 km before leaving FarmExc; `farmexcd agdata-check`; compose sets `FARMEXC_OPEN_DATA=live`. Tests on recorded fixtures, no network.
 - 2026-12-18 (06:12 run): PR 27 (OpenTimestamps proofs, shipment passport) merged 17 Dec, CI green. Local Playwright with the pixel comparison found 18 baselines (admin, portfolio, fees) stale since the 9 Dec fee engine; checked the new screenshots by eye (intended: escrow fee table, gross/net, deal escrows panel) and updated them; 242 passed. Brief rewritten.
