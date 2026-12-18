@@ -34,6 +34,11 @@ export default function FarmersPage() {
           ))}
         </ol>
         <p className="mt-8 text-sm text-muted">
+          <Link href="/farmers/guide/" className="text-fg underline underline-offset-2 hover:no-underline">
+            How to join, in 7 languages
+          </Link>
+        </p>
+        <p className="mt-2 text-sm text-muted">
           Co-op, farmer organisation or ministry?{" "}
           <Link href="/farmers/org/" className="text-fg underline underline-offset-2 hover:no-underline">
             Enroll your farmers and get your invite link

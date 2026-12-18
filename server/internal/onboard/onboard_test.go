@@ -490,3 +490,31 @@ func TestInvites(t *testing.T) {
 		t.Fatal("one invite per organisation")
 	}
 }
+
+func TestMoreLanguages(t *testing.T) {
+	s, _ := newSvc(t)
+	ctx := context.Background()
+	for _, c := range []struct{ phone, first, saved, qty, month, want string }{
+		{"+5491100000001", "Hola, tengo papas", "Cultivo guardado: Potatoes", "40 sacos", "marzo", "2 t, cosecha marzo 2027"},
+		{"+258840000001", "Olá, tenho milho", "Cultura guardada: Maize", "3 toneladas", "abril", "3 t, colheita abril 2027"},
+		{"+201000000001", "مرحبا، عندي قمح", "تم حفظ المحصول: Wheat", "20 طن", "مارس", "20 t، الحصاد مارس 2027"},
+	} {
+		r, err := s.HandleInbound(ctx, Inbound{Channel: ChannelWhatsApp, From: c.phone, Text: c.first})
+		if err != nil || !strings.Contains(r.Text, c.saved) {
+			t.Fatalf("%s: %+v %v", c.phone, r, err)
+		}
+		if _, err := s.HandleInbound(ctx, Inbound{Channel: ChannelWhatsApp, From: c.phone, Text: c.qty}); err != nil {
+			t.Fatal(err)
+		}
+		r, err = s.HandleInbound(ctx, Inbound{Channel: ChannelWhatsApp, From: c.phone, Text: c.month})
+		if err != nil || !strings.Contains(r.Text, c.want) {
+			t.Fatalf("%s: %q %v", c.phone, r.Text, err)
+		}
+	}
+	if kg, ok := parseQty("50 أكياس"); !ok || kg != 2500 {
+		t.Fatal(kg)
+	}
+	if ha, ok := parseFarmHaE1("10 فدان"); !ok || ha != 42 {
+		t.Fatal(ha)
+	}
+}

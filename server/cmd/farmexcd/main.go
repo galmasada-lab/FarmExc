@@ -600,6 +600,15 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "whatsapp-check" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ok := onboard.CheckWhatsApp(ctx, onboard.FromEnv(os.Getenv), nil, "", os.Stdout)
+		cancel()
+		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "agdata-check" {
 		// One weather and one field call for a farm near Nairobi, to prove the outside data works.
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

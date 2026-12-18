@@ -28,11 +28,11 @@ type Reply struct {
 var (
 	locRe      = regexp.MustCompile(`(-?\d{1,2}\.\d{2,})\s*[,;\s]\s*(-?\d{1,3}\.\d{2,})`)
 	numRe      = `(\d{1,9}(?:[.,]\d{1,3})?)`
-	unitRe     = `(t|ton|tons|tonne|tonnes|tani|טון|טונות|kg|kgs|kilo|kilos|ק"ג|קג|קילו|bag|bags|sack|sacks|sac|sacs|gunia|magunia|שק|שקים)`
+	unitRe     = `(t|ton|tons|tonne|tonnes|tani|tonelada|toneladas|طن|أطنان|טון|טונות|kg|kgs|kilo|kilos|quilos|كغ|كيلو|ק"ג|קג|קילו|bag|bags|sack|sacks|sac|sacs|saco|sacos|bolsa|bolsas|gunia|magunia|كيس|أكياس|שק|שקים)`
 	qtyNumUnit = regexp.MustCompile(`(?i)(?:^|[\s(])` + numRe + `\s*` + unitRe + `(?:$|[\s.,!?;)])`)
 	qtyUnitNum = regexp.MustCompile(`(?i)(?:^|[\s(])` + unitRe + `\s+` + numRe + `(?:$|[\s.,!?;)])`)
 	bareNumRe  = regexp.MustCompile(`^\s*` + numRe + `\s*$`)
-	farmRe     = regexp.MustCompile(`(?i)` + numRe + `\s*(ha|hectare|hectares|hekta|הקטר|acre|acres|ekari|דונם|dunam|dunams)(?:$|[\s.,!?;)])`)
+	farmRe     = regexp.MustCompile(`(?i)` + numRe + `\s*(ha|hectare|hectares|hectárea|hectáreas|hekta|هكتار|הקטר|acre|acres|ekari|فدان|دونم|דונם|dunam|dunams)(?:$|[\s.,!?;)])`)
 	ymRe       = regexp.MustCompile(`\b(20[2-9][0-9])-(0[1-9]|1[0-2])\b`)
 )
 
@@ -61,9 +61,9 @@ const BagKg = 50
 
 func unitKg(u string) int64 {
 	switch strings.ToLower(u) {
-	case "kg", "kgs", "kilo", "kilos", `ק"ג`, "קג", "קילו":
+	case "kg", "kgs", "kilo", "kilos", "quilos", "كغ", "كيلو", `ק"ג`, "קג", "קילו":
 		return 1
-	case "bag", "bags", "sack", "sacks", "sac", "sacs", "gunia", "magunia", "שק", "שקים":
+	case "bag", "bags", "sack", "sacks", "sac", "sacs", "saco", "sacos", "bolsa", "bolsas", "gunia", "magunia", "كيس", "أكياس", "שק", "שקים":
 		return BagKg
 	}
 	return 1000
@@ -99,7 +99,9 @@ func parseFarmHaE1(text string) (int64, bool) {
 	switch strings.ToLower(m[2]) {
 	case "acre", "acres", "ekari":
 		return v * 4047 / 1_000_000, true // 1 acre = 0.4047 ha; v is thousandths of an acre
-	case "דונם", "dunam", "dunams":
+	case "فدان":
+		return v * 42 / 10_000, true // 1 feddan = 0.42 ha; v is thousandths of a feddan
+	case "דונם", "دونم", "dunam", "dunams":
 		return v / 1000, true // 1 dunam = 0.1 ha
 	}
 	return v / 100, true
@@ -141,11 +143,11 @@ func parseStorage(text string) string {
 		return false
 	}
 	switch {
-	case has("cold", "fridge", "baridi", "froid", "קירור", "מקרר"):
+	case has("cold", "fridge", "baridi", "froid", "frío", "frio", "fria", "تبريد", "ثلاجة", "קירור", "מקרר"):
 		return "cold"
-	case has("field", "shamba", "champ", "שדה"):
+	case has("field", "shamba", "champ", "campo", "حقل", "שדה"):
 		return "field"
-	case has("store", "warehouse", "ghala", "stoo", "magasin", "entrepôt", "entrepot", "מחסן", "silo"):
+	case has("store", "warehouse", "ghala", "stoo", "magasin", "entrepôt", "entrepot", "bodega", "almacén", "almacen", "armazém", "armazem", "مخزن", "מחסן", "silo"):
 		return "ambient"
 	}
 	return ""
@@ -161,7 +163,7 @@ func isWord(text string, words ...string) bool {
 	return false
 }
 
-var skipWords = []string{"skip", "ruka", "passer", "דלג", "no", "hapana", "non", "לא", "later", "baadaye", "plus tard", "אחר כך"}
+var skipWords = []string{"skip", "ruka", "passer", "saltar", "تخطي", "דלג", "no", "não", "nao", "hapana", "non", "لا", "לא", "later", "baadaye", "plus tard", "después", "depois", "لاحقا", "אחר כך"}
 
 // detectLang guesses the language of a first message.
 func detectLang(text string) string {
@@ -170,6 +172,9 @@ func detectLang(text string) string {
 		if r >= 0x0590 && r <= 0x05FF {
 			return "he"
 		}
+		if r >= 0x0600 && r <= 0x06FF {
+			return "ar"
+		}
 	}
 	for _, w := range strings.Fields(t) {
 		switch strings.Trim(w, ".,!?") {
@@ -177,6 +182,10 @@ func detectLang(text string) string {
 			return "sw"
 		case "bonjour", "salut", "bonsoir", "j'ai", "français", "francais":
 			return "fr"
+		case "hola", "buenos", "buenas", "tengo", "español", "espanol":
+			return "es"
+		case "olá", "ola", "bom", "boa", "tenho", "português", "portugues":
+			return "pt"
 		case "hello", "hi", "english":
 			return "en"
 		}
@@ -185,7 +194,8 @@ func detectLang(text string) string {
 }
 
 var namePrefixes = []string{"my name is ", "i am ", "i'm ", "jina langu ni ", "naitwa ", "mimi ni ", "je m'appelle ", "je suis ",
-	"moi c'est ", "קוראים לי ", "שמי ", "אני "}
+	"moi c'est ", "me llamo ", "mi nombre es ", "soy ", "o meu nome é ", "meu nome é ", "chamo-me ", "eu sou ", "اسمي ", "أنا ",
+	"קוראים לי ", "שמי ", "אני "}
 
 // asked is stored as "step" or "step|product|kg|month".
 type asked struct {
@@ -251,7 +261,7 @@ func (s *Service) Chat(ctx context.Context, account string, in Inbound) (Reply, 
 	lang := f.Lang
 	if KnownLang(in.Lang) {
 		lang = in.Lang
-	} else if d := detectLang(text); d != "" && (len(f.Crops) == 0 || isWord(text, "english", "kiswahili", "swahili", "français", "francais", "עברית")) {
+	} else if d := detectLang(text); d != "" && (len(f.Crops) == 0 || isWord(text, "english", "kiswahili", "swahili", "français", "francais", "español", "espanol", "português", "portugues", "العربية", "عربي", "עברית")) {
 		lang = d
 	} else if isWord(text, "עברית") {
 		lang = "he"
@@ -292,30 +302,30 @@ func (s *Service) Chat(ctx context.Context, account string, in Inbound) (Reply, 
 	}
 	// Commands.
 	switch {
-	case isWord(text, "stop", "acha", "arrêt", "arret", "עצור", "הסר"):
+	case isWord(text, "stop", "acha", "arrêt", "arret", "parar", "توقف", "עצור", "הסר"):
 		t := true
 		if _, err := s.Update(ctx, account, ProfileInput{OptedOut: &t}); err != nil {
 			return Reply{}, err
 		}
 		say("stopped")
 		return finish(asked{})
-	case isWord(text, "start", "anza", "commencer", "התחל"):
+	case isWord(text, "start", "anza", "commencer", "empezar", "começar", "comecar", "ابدأ", "התחל"):
 		t := false
 		if _, err := s.Update(ctx, account, ProfileInput{OptedOut: &t}); err != nil {
 			return Reply{}, err
 		}
 		say("started")
 		f.OptedOut = false
-	case isWord(text, "help", "msaada", "aide", "עזרה", "?"):
+	case isWord(text, "help", "msaada", "aide", "ayuda", "ajuda", "مساعدة", "עזרה", "?"):
 		say("help")
 		return finish(a)
-	case isWord(text, "price", "prices", "bei", "prix", "מחיר", "מחירים"):
+	case isWord(text, "price", "prices", "bei", "prix", "precio", "precios", "preço", "preco", "preços", "سعر", "أسعار", "מחיר", "מחירים"):
 		out = append(out, s.priceLines(ctx, f, lang)...)
 		return finish(a)
-	case isWord(text, "weather", "hewa", "météo", "meteo", "מזג אוויר", "מזג"):
+	case isWord(text, "weather", "hewa", "météo", "meteo", "clima", "tempo", "طقس", "الطقس", "מזג אוויר", "מזג"):
 		out = append(out, s.weatherLine(ctx, f, lang))
 		return finish(a)
-	case isWord(text, "status", "hali", "statut", "סטטוס"):
+	case isWord(text, "status", "hali", "statut", "estado", "حالة", "סטטוס"):
 		l := before.Ladder
 		say("status", l.Rung, T(lang, fmt.Sprintf("rung%d", l.Rung)), l.Score)
 		if l.Next != "" {
