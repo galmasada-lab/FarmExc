@@ -135,7 +135,7 @@ Terminal49's free plan cannot read containers through the API: a paid plan or a 
 ```bash
 ssh -t root@SERVER_IP farmexc-set-keys
 ```
-The script asks for each key. Press **Enter** to skip one you don't have, or type `-` to remove a stored key. Keys are typed hidden and saved only in `/etc/farmexc/env`, never in GitHub. The script switches on the connectors that have keys, restarts the engine (about 10 seconds; the website stays up) and makes **one live read call per partner**. You'll see a line like `OK  DCSA track & trace  key accepted`, or `FAILED` with the partner's answer. `sudo farmexc-set-keys --off` switches every connector off again and keeps the keys.
+The script asks for each key. Press **Enter** to skip one you don't have, or type `-` to remove a stored key. Keys are typed hidden and saved only in `/etc/farmexc/env`, never in GitHub. The script switches on the connectors that have keys, restarts the engine (about 10 seconds; the website stays up) and makes **one live read call per partner**. You'll see a line like `OK  DCSA track & trace  key accepted`, or `FAILED` with the partner's answer. `sudo farmexc-set-keys --off` switches every connector off again and keeps the keys. The same script also asks for the two free farm-data keys (section D: TomorrowNow token, Google Agricultural Understanding key; docs/agdata.md) and checks them with `farmexcd agdata-check`.
 
 Booking freight for other people for a fee is freight forwarding, and some countries license it. Until a licensed forwarder partner is chosen, live booking stays off. Only tracking, schedules and (after C2) spot prices are live.
 
