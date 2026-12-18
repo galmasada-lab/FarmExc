@@ -58,3 +58,22 @@ describe("API calls", () => {
     expect(sent(f)[0]).toBe("/api/v1/org/farmers");
   });
 });
+
+describe("guide and invite message in every language", () => {
+  it("covers exactly the assistant's languages, each complete", async () => {
+    const { GUIDES, inviteMessage } = await import("./guide");
+    const go = src("internal/onboard/i18n.go");
+    const langs = /var Langs = \[\]string\{([^}]+)\}/.exec(go)?.[1]?.split(",").map((s) => s.trim().replace(/"/g, ""));
+    expect(GUIDES.map((g) => g.lang).sort()).toEqual([...(langs ?? [])].sort());
+    for (const g of GUIDES) {
+      expect(g.steps, g.lang).toHaveLength(5);
+      expect(g.invite, g.lang).toContain("{org}");
+      expect(g.invite, g.lang).toContain("{link}");
+      expect(g.inviteWa, g.lang).toContain("{wa}");
+      expect(g.dir).toBe(g.lang === "he" || g.lang === "ar" ? "rtl" : "ltr");
+    }
+    const m = inviteMessage(GUIDES[0]!, "Molo Co-op", "https://farmexc.com/farmers/?i=k7m2q9xd", "https://wa.me/447700900123?text=JOIN+k7m2q9xd");
+    expect(m).toContain("Molo Co-op invites you");
+    expect(m).toContain("Or on WhatsApp: https://wa.me/");
+  });
+});

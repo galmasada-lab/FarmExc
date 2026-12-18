@@ -377,17 +377,31 @@ echo "E3. data.gov.in key (India Agmarknet daily mandi prices)"
 ask FARMEXC_DATA_GOV_IN_KEY "API key" 1
 echo "E4. USDA My Market News key (My Profile on mymarketnews.ams.usda.gov; daily US cash prices)"
 ask FARMEXC_USDA_MMN_KEY "API key" 1
+echo
+echo "F. WhatsApp line for farmers (docs/whatsapp-setup.md; Meta WhatsApp Cloud API)"
+echo "F1. FarmExc's WhatsApp number, with country code (e.g. +447700900123)"
+ask FARMEXC_WHATSAPP_NUMBER "Number" 0
+echo "F2. Phone number ID (Meta: WhatsApp > API Setup)"
+ask FARMEXC_WHATSAPP_PHONE_ID "Phone number ID" 0
+echo "F3. Permanent access token (Meta: system user token)"
+ask FARMEXC_WHATSAPP_TOKEN "Access token" 1
+echo "F4. App secret (Meta: App settings > Basic)"
+ask FARMEXC_WHATSAPP_APP_SECRET "App secret" 1
 
 partners=$(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL)
 farmdata=$(get FARMEXC_TOMORROWNOW_TOKEN)$(get FARMEXC_GOOGLE_ALU_KEY)
 official=$(get FARMEXC_USDA_NASS_KEY)$(get FARMEXC_USDA_FAS_KEY)$(get FARMEXC_DATA_GOV_IN_KEY)$(get FARMEXC_USDA_MMN_KEY)
+whatsapp=$(get FARMEXC_WHATSAPP_TOKEN)
+if [[ -n $whatsapp && -z $(get FARMEXC_WHATSAPP_VERIFY_TOKEN) ]]; then
+  setv FARMEXC_WHATSAPP_VERIFY_TOKEN "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+fi
 if [[ -n $partners ]]; then
   setv FARMEXC_PARTNERS live
 else
   setv FARMEXC_PARTNERS off
   echo
   echo "No logistics partner keys: partner connectors stay off."
-  if [[ -z $farmdata$official ]]; then exit 0; fi
+  if [[ -z $farmdata$official$whatsapp ]]; then exit 0; fi
 fi
 echo
 echo "Saved in $ENV_FILE. Restarting the engine and checking each key with one live read call..."
@@ -410,6 +424,11 @@ if [[ -n $official ]]; then
     esac
     docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd marketintel-sync "$src" || ok=0
   done
+fi
+if [[ -n $whatsapp ]]; then
+  docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd whatsapp-check || ok=0
+  echo "WhatsApp webhook for Meta (WhatsApp > Configuration): callback URL https://farmexc.com/api/v1/farmer/inbound/whatsapp"
+  echo "  verify token: $(get FARMEXC_WHATSAPP_VERIFY_TOKEN)   then subscribe to the 'messages' field."
 fi
 if [[ $ok == 1 ]]; then
   echo

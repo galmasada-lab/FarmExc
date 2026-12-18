@@ -60,6 +60,25 @@ var cropWords = map[string]string{
 	"arachide": "groundnuts", "arachides": "groundnuts", "coton": "cotton", "canne à sucre": "sugar", "oeufs": "eggs",
 	"œufs": "eggs", "poulet": "chicken", "bovins": "beef", "chèvres": "lamb", "moutons": "lamb", "porcs": "pork",
 	"poisson": "fish", "dattes": "dates", "légumes": "vegetables", "agrumes": "oranges", "olives": "olive_oil",
+	// Spanish
+	"papa": "potatoes", "papas": "potatoes", "patata": "potatoes", "patatas": "potatoes", "cebolla": "onions",
+	"cebollas": "onions", "maíz": "maize", "trigo": "wheat", "arroz": "rice", "frijol": "beans", "frijoles": "beans",
+	"yuca": "cassava", "plátano": "bananas", "plátanos": "bananas", "naranja": "oranges", "naranjas": "oranges",
+	"algodón": "cotton", "caña de azúcar": "sugar", "leche": "milk", "huevos": "eggs", "pollo": "chicken", "ganado": "beef",
+	"cerdos": "pork", "pescado": "fish", "dátiles": "dates", "verduras": "vegetables", "hortalizas": "vegetables", "aceitunas": "olive_oil",
+	"soja": "soybeans", "maní": "groundnuts", "cebada": "barley", "sorgo": "sorghum",
+	// Portuguese
+	"batata": "potatoes", "batatas": "potatoes", "cebola": "onions", "cebolas": "onions", "milho": "maize", "feijão": "beans",
+	"feijao": "beans", "mandioca": "cassava", "laranja": "oranges", "laranjas": "oranges", "algodão": "cotton",
+	"cana-de-açúcar": "sugar", "leite": "milk", "ovos": "eggs", "frango": "chicken", "gado": "beef", "porcos": "pork", "peixe": "fish",
+	"tâmaras": "dates", "legumes": "vegetables", "azeitonas": "olive_oil", "amendoim": "groundnuts", "cevada": "barley", "chá": "tea",
+	// Arabic
+	"بطاطس": "potatoes", "بطاطا": "potatoes", "طماطم": "tomatoes", "بندورة": "tomatoes", "بصل": "onions", "ذرة": "maize",
+	"قمح": "wheat", "أرز": "rice", "رز": "rice", "شعير": "barley", "فول": "beans", "فاصوليا": "beans", "عدس": "beans",
+	"موز": "bananas", "برتقال": "oranges", "حمضيات": "oranges", "تمر": "dates", "تمور": "dates", "بن": "coffee", "قهوة": "coffee",
+	"قطن": "cotton", "قصب السكر": "sugar", "حليب": "milk", "بيض": "eggs", "دجاج": "chicken", "أبقار": "beef", "أغنام": "lamb",
+	"ماعز": "lamb", "سمك": "fish", "خضار": "vegetables", "خضروات": "vegetables", "زيتون": "olive_oil", "فول سوداني": "groundnuts",
+	"ذرة رفيعة": "sorghum", "دخن": "millet", "كسافا": "cassava",
 	// Hebrew
 	"תפוחי אדמה": "potatoes", "תפוא": "potatoes", "עגבניות": "tomatoes", "עגבנייה": "tomatoes", "בצל": "onions",
 	"תירס": "maize", "אורז": "rice", "חיטה": "wheat", "שעורה": "barley", "שעועית": "beans", "פולים": "beans",

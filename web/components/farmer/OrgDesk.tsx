@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { enroll, getMembers, getOrgInvite, parseEnrollList, vouch, type EnrollResult, type Invite, type Member } from "@/lib/farmer";
+import { GUIDES, inviteMessage } from "@/lib/guide";
 import { loadSession } from "@/lib/session";
 import { explain } from "./FarmerJoin";
 
@@ -21,6 +22,9 @@ export function OrgDesk() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [msgLang, setMsgLang] = useState("en");
+  const [msgCopied, setMsgCopied] = useState(false);
+  const msgId = useId();
   const listId = useId();
 
   const load = async (token: string) => {
@@ -106,6 +110,16 @@ export function OrgDesk() {
       setCopied(false);
     }
   };
+  const guide = GUIDES.find((g) => g.lang === msgLang) ?? GUIDES[0]!;
+  const message = invite ? inviteMessage(guide, invite.orgName, invite.link, invite.whatsappLink) : "";
+  const copyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setMsgCopied(true);
+    } catch {
+      setMsgCopied(false);
+    }
+  };
   const bad = results?.filter((r) => r.status === "invalid") ?? [];
 
   return (
@@ -135,6 +149,37 @@ export function OrgDesk() {
           <p className="mt-2 text-xs text-muted">
             {invite.joined} joined through it, {invite.confirmed} with a confirmed phone.
           </p>
+          <div className="mt-4">
+            <label htmlFor={msgId} className="text-sm font-medium">
+              Message to forward to your farmers
+            </label>{" "}
+            <select
+              id={msgId}
+              value={msgLang}
+              onChange={(e) => {
+                setMsgLang(e.target.value);
+                setMsgCopied(false);
+              }}
+              className="ml-2 rounded-md border border-line bg-bg px-2 py-1 text-sm"
+            >
+              {GUIDES.map((g) => (
+                <option key={g.lang} value={g.lang}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+            <p lang={guide.lang} dir={guide.dir} className="mt-2 whitespace-pre-line rounded-md border border-line bg-bg p-3 text-sm" data-testid="invite-message">
+              {message}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-3 text-sm">
+              <button type="button" onClick={copyMessage} className="rounded-md border border-line px-3 py-1.5 hover:bg-raised">
+                {msgCopied ? "Copied" : "Copy message"}
+              </button>
+              <a href="/farmers/guide/" className="underline underline-offset-2">
+                Farmer guide in 7 languages
+              </a>
+            </div>
+          </div>
         </section>
       )}
 

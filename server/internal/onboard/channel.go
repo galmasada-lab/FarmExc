@@ -317,3 +317,51 @@ func ParseSMS(form url.Values) (Inbound, error) {
 	}
 	return Inbound{Channel: ChannelSMS, From: from, Text: text, External: form.Get("id")}, nil
 }
+
+// CheckWhatsApp reads the WhatsApp number's details with the configured keys (one live read
+// call, nothing is sent) and prints the result. base "" is the Graph API.
+func CheckWhatsApp(ctx context.Context, c Config, hc *http.Client, base string, w io.Writer) bool {
+	if !c.WhatsAppOn() {
+		fmt.Fprintln(w, "WhatsApp: not configured (FARMEXC_WHATSAPP_TOKEN, _PHONE_ID, _APP_SECRET, _VERIFY_TOKEN)")
+		return false
+	}
+	if base == "" {
+		base = "https://graph.facebook.com/v21.0"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/"+url.PathEscape(c.WAPhoneID)+"?fields=display_phone_number,verified_name,quality_rating", nil)
+	if err != nil {
+		fmt.Fprintln(w, "WhatsApp: FAILED:", err)
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+c.WAToken)
+	res, err := client(hc).Do(req)
+	if err != nil {
+		fmt.Fprintln(w, "WhatsApp: FAILED:", err)
+		return false
+	}
+	defer res.Body.Close()
+	var body struct {
+		Display  string `json:"display_phone_number"`
+		Name     string `json:"verified_name"`
+		Quality  string `json:"quality_rating"`
+		ErrorMsg struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	_ = json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&body)
+	if res.StatusCode != http.StatusOK {
+		fmt.Fprintf(w, "WhatsApp: FAILED: Meta answered %d: %s\n", res.StatusCode, body.ErrorMsg.Message)
+		return false
+	}
+	fmt.Fprintf(w, "WhatsApp: OK, number %s, name %q, quality %s\n", body.Display, body.Name, body.Quality)
+	want, _ := NormalizePhone(c.WANumber)
+	got, _ := NormalizePhone("+" + strings.TrimLeft(body.Display, "+"))
+	if want != "" && got != "" && want != got {
+		fmt.Fprintf(w, "WhatsApp: FAILED: FARMEXC_WHATSAPP_NUMBER is %s but the phone number ID belongs to %s\n", want, got)
+		return false
+	}
+	if want == "" {
+		fmt.Fprintln(w, "WhatsApp: note: set FARMEXC_WHATSAPP_NUMBER so the site shows the click-to-chat link")
+	}
+	return true
+}

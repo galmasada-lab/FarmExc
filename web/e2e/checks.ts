@@ -23,6 +23,7 @@ export const PAGES = [
   { name: "weather", path: "/weather/" },
   { name: "farmers", path: "/farmers/" },
   { name: "farmers-org", path: "/farmers/org/" },
+  { name: "farmers-guide", path: "/farmers/guide/" },
   { name: "not-found", path: "/no-such-page/" },
 ] as const;
 
