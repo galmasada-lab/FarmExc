@@ -361,22 +361,37 @@ echo "C4. Optional: another carrier's DCSA sailing schedules"
 ask FARMEXC_DCSA_SCHEDULES_URL "Base URL" 0
 ask FARMEXC_DCSA_SCHEDULES_KEY "Key" 1
 ask FARMEXC_DCSA_SCHEDULES_KEY_HEADER "Key header name (e.g. API-Key)" 0
+echo
+echo "D. Free farm data (docs/agdata.md)"
+echo "D1. TomorrowNow Africa forecasts (token from TomorrowNow)"
+ask FARMEXC_TOMORROWNOW_TOKEN "API token" 1
+echo "D2. Google Agricultural Understanding field mapping (key of the allowlisted Cloud project)"
+ask FARMEXC_GOOGLE_ALU_KEY "API key" 1
 
-if [[ -n $(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL) ]]; then
+partners=$(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL)
+farmdata=$(get FARMEXC_TOMORROWNOW_TOKEN)$(get FARMEXC_GOOGLE_ALU_KEY)
+if [[ -n $partners ]]; then
   setv FARMEXC_PARTNERS live
 else
   setv FARMEXC_PARTNERS off
   echo
-  echo "No keys entered: partner connectors stay off."
-  exit 0
+  echo "No logistics partner keys: partner connectors stay off."
+  if [[ -z $farmdata ]]; then exit 0; fi
 fi
 echo
-echo "Saved in $ENV_FILE. Restarting the engine and checking each partner with one live read call..."
+echo "Saved in $ENV_FILE. Restarting the engine and checking each key with one live read call..."
 restart
 if [[ $TEST_MODE == 1 ]]; then echo "(test mode: no live check)"; exit 0; fi
-if docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd partners-check; then
+ok=1
+if [[ -n $partners ]]; then
+  docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd partners-check || ok=0
+fi
+if [[ -n $farmdata ]]; then
+  docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd agdata-check || ok=0
+fi
+if [[ $ok == 1 ]]; then
   echo
-  echo "Done: live partner data is on (bookings stay simulated)."
+  echo "Done: live partner and farm data is on (bookings stay simulated)."
 else
   echo
   echo "A check FAILED (above). Re-run sudo farmexc-set-keys to fix that key, or sudo farmexc-set-keys --off."

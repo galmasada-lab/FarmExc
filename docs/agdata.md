@@ -43,6 +43,11 @@ once. A failing source is listed in `problems`; the others still answer.
   heavy rain in the next 3 days, and for heat or frost when the lot is not in cold storage. Once
   per lot, risk and day. Runs only with `FARMEXC_OPEN_DATA=live`.
 
+Keys: `sudo farmexc-set-keys` asks for them (section D, typed hidden, saved only in
+`/etc/farmexc/env`), restarts the engine and runs `farmexcd agdata-check`. How to request each
+key: TomorrowNow via tomorrownow.org/contact ("Digital or AI platform"); Google via a Cloud
+project + the allowlisting form linked from developers.google.com/agricultural-understanding/api.
+
 Check on the server: `docker compose exec farmexcd farmexcd agdata-check`.
 
 ## Not built yet

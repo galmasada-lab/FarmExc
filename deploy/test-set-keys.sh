@@ -13,13 +13,13 @@ fail() { echo "FAIL: $*"; echo "--- env:"; cat "$env"; exit 1; }
 val() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$env"; }
 
 # 1. Nothing entered: stays off, other settings untouched.
-printf '\n\n\n\n\n\n\n' | run > "$work/out1"
+printf '\n\n\n\n\n\n\n\n\n' | run > "$work/out1"
 [[ $(val FARMEXC_PARTNERS) == off ]] || fail "no keys must leave partners off"
-grep -q "No keys entered" "$work/out1" || fail "no-keys message"
+grep -q "partner connectors stay off" "$work/out1" || fail "no-keys message"
 [[ $(val POSTGRES_PASSWORD) == pw=with=equals ]] || fail "other settings must be kept"
 
 # 2. Maersk T&T key and Terminal49 key; a bad value is refused and asked again.
-printf 'maersk-key-123\n\n\nbad key with spaces\nt49_KEY.abc\n\n\n\n' | run > "$work/out2"
+printf 'maersk-key-123\n\n\nbad key with spaces\nt49_KEY.abc\n\n\n\n\n\n' | run > "$work/out2"
 [[ $(val FARMEXC_PARTNERS) == live ]] || fail "keys must switch partners on"
 [[ $(val FARMEXC_DCSA_TNT_KEY) == maersk-key-123 ]] || fail "T&T key"
 [[ $(val FARMEXC_DCSA_TNT_URL) == https://api.maersk.com/track-and-trace-private ]] || fail "T&T url"
@@ -30,17 +30,24 @@ grep -q "maersk-key-123" "$work/out2" && fail "secrets must not be echoed"
 [[ $(stat -c %a "$env") == 600 ]] || fail "env file must be 0600"
 
 # 3. Enter keeps everything; '-' clears the Terminal49 key; each key appears once.
-printf '\n\n\n-\n\n\n\n' | run > /dev/null
+printf '\n\n\n-\n\n\n\n\n\n' | run > /dev/null
 [[ $(val FARMEXC_DCSA_TNT_KEY) == maersk-key-123 ]] || fail "Enter must keep the key"
 [[ -z $(val FARMEXC_TRACKING_KEY) ]] || fail "'-' must clear the key"
 [[ $(grep -c '^FARMEXC_DCSA_TNT_KEY=' "$env") == 1 ]] || fail "duplicate lines"
 [[ $(val FARMEXC_PARTNERS) == live ]] || fail "still live with the Maersk key"
 
 # 4. Clearing the last key switches off and removes the T&T URL; --off switches off.
-printf -- '-\n\n\n\n\n\n\n' | run > /dev/null
+printf -- '-\n\n\n\n\n\n\n\n\n' | run > /dev/null
 [[ $(val FARMEXC_PARTNERS) == off && -z $(val FARMEXC_DCSA_TNT_URL) ]] || fail "clearing all keys must switch off"
-printf 'k2\n\n\n\n\n\n\n' | run > /dev/null
+printf 'k2\n\n\n\n\n\n\n\n\n' | run > /dev/null
 run --off > /dev/null
 [[ $(val FARMEXC_PARTNERS) == off && $(val FARMEXC_DCSA_TNT_KEY) == k2 ]] || fail "--off keeps keys, switches off"
 [[ $(val FARMEXC_JWT_SECRET) == s3cret ]] || fail "other settings must be kept"
+
+# 5. Farm data keys alone: partners stay off, the tokens are saved, the engine is restarted.
+printf -- '-\n\n\n\n\n\n\ntn-token_1\nAIzaKey-2\n' | run > "$work/out5"
+[[ $(val FARMEXC_PARTNERS) == off ]] || fail "farm data keys must not switch partners on"
+[[ $(val FARMEXC_TOMORROWNOW_TOKEN) == tn-token_1 && $(val FARMEXC_GOOGLE_ALU_KEY) == AIzaKey-2 ]] || fail "farm data keys"
+grep -q "no restart" "$work/out5" || fail "farm data keys must restart the engine"
+grep -q "tn-token_1" "$work/out5" && fail "secrets must not be echoed"
 echo "farmexc-set-keys: all checks passed"
