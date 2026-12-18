@@ -51,6 +51,9 @@ services:
       FARMEXC_DATA: /data/journal
       # Free public proofs in Bitcoin via OpenTimestamps; set FARMEXC_ANCHOR=off in the env file to stop.
       FARMEXC_ANCHOR: ${FARMEXC_ANCHOR:-opentimestamps}
+      # Free weather and crop-risk data (MET Norway, NASA POWER; no keys). TomorrowNow and Google
+      # field mapping switch on when their keys are in the env file (docs/agdata.md).
+      FARMEXC_OPEN_DATA: ${FARMEXC_OPEN_DATA:-live}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
     volumes:

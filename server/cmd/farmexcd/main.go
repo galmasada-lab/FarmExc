@@ -44,6 +44,7 @@ import (
 
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
+	"github.com/galmasada-lab/farmexc/server/internal/agdata"
 	"github.com/galmasada-lab/farmexc/server/internal/anchor"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
@@ -475,7 +476,9 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
-		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now}
+		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now,
+		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
+		AgData: agdata.New(agdata.FromEnv(os.Getenv), nil, now)}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}
@@ -529,6 +532,16 @@ func main() {
 		if err := adminToken(os.Args[2:], os.Getenv, time.Now, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "farmexcd admin-token:", err)
 			os.Exit(2)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "agdata-check" {
+		// One weather and one field call for a farm near Nairobi, to prove the outside data works.
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ok := agdata.PrintCheck(ctx, os.Stdout, agdata.New(agdata.FromEnv(os.Getenv), nil, time.Now))
+		cancel()
+		if !ok {
+			os.Exit(1)
 		}
 		return
 	}
