@@ -22,6 +22,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
+	"github.com/galmasada-lab/farmexc/server/internal/onboard"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -72,6 +73,12 @@ type Server struct {
 	// MarketIntel, if set, serves official market data: reference prices, local market prices,
 	// crop condition and world supply (package marketintel).
 	MarketIntel MarketIntel
+	// Farmers, if set, serves easy farmer onboarding: phone sign-in, the ladder to verified
+	// seller, the assistant, the supply board and co-op enrollment (package onboard). A farmer
+	// account must be a verified seller before it reports a lot for sale.
+	Farmers *onboard.Service
+	// FarmerChannels holds the SMS and WhatsApp webhook settings (all off by default).
+	FarmerChannels onboard.Config
 	// Liquidity is the G6 dashboard and order-book opening rule (package liquidity); nil disables it.
 	Liquidity Liquidity
 	// Log receives operator actions (nil = slog.Default()).
@@ -180,6 +187,7 @@ func (s *Server) Handler() http.Handler {
 	s.proofRoutes(m)
 	s.agdataRoutes(m)
 	s.marketIntelRoutes(m)
+	s.farmerRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
@@ -308,6 +316,10 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	}
 	if !auth.ValidAccount(req.Account, auth.RoleTrader) {
 		fail(w, http.StatusBadRequest, "account must be 3-32 characters: lowercase letters, digits, '-' or '_' (the mm-sim- prefix is reserved)")
+		return
+	}
+	if onboard.IsFarmerAccount(req.Account) {
+		fail(w, http.StatusBadRequest, "names of the form f-0123456789ab are farmer accounts; farmers sign in with their phone number")
 		return
 	}
 	if s.Credentials != nil && !s.checkPassword(w, r, req) {

@@ -19,6 +19,8 @@
 //	FARMEXC_MM_INTERVAL market maker tick (default 5s)
 //	FARMEXC_RATE_LIMITS "on" (default) or "off": per-address and per-account API rate limits
 //	                    (api.DefaultLimits); "off" only for load tests
+//	FARMEXC_PHONE_DEMO  "1": farmer sign-in codes are shown on screen while no SMS provider is
+//	                    connected (simulation only); SMS and WhatsApp keys: docs/farmer-onboarding.md
 //	GOGC, GOMEMLIMIT    Go runtime settings; default 300 and 1.5 GiB (see tuneGC)
 //
 // `farmexcd admin-token [name]` prints a 12-hour operator token for the /admin/ page instead of
@@ -27,6 +29,8 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -60,6 +64,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/marketintel"
 	"github.com/galmasada-lab/farmexc/server/internal/marketmaker"
+	"github.com/galmasada-lab/farmexc/server/internal/onboard"
 	"github.com/galmasada-lab/farmexc/server/internal/posting"
 	"github.com/galmasada-lab/farmexc/server/internal/refdata"
 	"github.com/galmasada-lab/farmexc/server/internal/reports"
@@ -398,6 +403,21 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		l.Close()
 		return nil, nil, fmt.Errorf("marketintel: %w", err)
 	}
+	// Easy farmer onboarding: phone sign-in, the ladder to verified seller, the assistant.
+	farmerCfg := onboard.FromEnv(os.Getenv)
+	keyMAC := hmac.New(sha256.New, c.Secret)
+	keyMAC.Write([]byte("farmexc-onboard-v1"))
+	farmers := &onboard.Service{DB: l.DB, Now: now, Key: keyMAC.Sum(nil), Sender: farmerCfg.Sender(nil), Demo: farmerCfg.Demo,
+		Identity: func(ctx context.Context, account string) (bool, error) {
+			p, err := profiles.Get(ctx, account)
+			return p.Status == kyc.Approved, err
+		},
+		Prices: mi, Log: log}
+	if err := farmers.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("onboard: %w", err)
+	}
 	if c.Anchor.On {
 		anchors.Stamper, anchors.Calendars = &anchor.Calendars{URLs: c.Anchor.Calendars}, c.Anchor.Calendars
 	}
@@ -507,6 +527,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		limits = nil
 	}
 	ag := agdata.New(agdata.FromEnv(os.Getenv), nil, now)
+	farmers.Weather = ag
 	if ag.Live() {
 		// Frost, heat and heavy-rain alerts to farmers with open No Harvest Wasted lots.
 		bg.Add(1)
@@ -522,7 +543,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now,
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: ag, MarketIntel: mi}
+		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}

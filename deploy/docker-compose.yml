@@ -54,6 +54,9 @@ services:
       # Free weather and crop-risk data (MET Norway, NASA POWER; no keys). TomorrowNow and Google
       # field mapping switch on when their keys are in the env file (docs/agdata.md).
       FARMEXC_OPEN_DATA: ${FARMEXC_OPEN_DATA:-live}
+      # Farmer sign-in codes shown on screen until SMS is connected at launch (simulation only;
+      # docs/farmer-onboarding.md). Set FARMEXC_PHONE_DEMO=0 in the env file to stop.
+      FARMEXC_PHONE_DEMO: ${FARMEXC_PHONE_DEMO:-1}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
     volumes:
