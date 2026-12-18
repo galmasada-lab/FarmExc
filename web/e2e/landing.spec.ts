@@ -236,3 +236,21 @@ test.describe("onboarding", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contract directory");
   });
 });
+
+test.describe("quote board and search", () => {
+  test("board switches market group and links to trading; search opens the directory filtered", async ({ page }) => {
+    await mockApi(page);
+    await open(page, "/", 1280);
+    const board = page.getByTestId("quote-board");
+    await expect(board.getByTestId("board-WHT")).toContainText("232.75");
+    await expect(board.getByTestId("board-KCA")).toHaveCount(0);
+    await board.getByRole("button", { name: "Softs" }).click();
+    await expect(board.getByRole("button", { name: "Softs" })).toHaveAttribute("aria-pressed", "true");
+    await expect(board.getByTestId("board-KCA")).toBeVisible();
+    await expect(board.getByRole("link", { name: "FX-CCO-Z26" })).toHaveAttribute("href", "/trade/?s=FX-CCO-Z26");
+    await page.getByLabel("Search contracts").fill("coffee");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/\/markets\/\?q=coffee$/);
+    await expect(page.getByTestId("directory-count")).toHaveText("Showing 1 of 21 products");
+  });
+});

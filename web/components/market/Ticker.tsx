@@ -8,13 +8,34 @@ import { useMarket } from "./InstrumentsContext";
 
 function Item({ h }: { h: Headline }) {
   const q = h.quote;
+  const bps = q?.changeBps ?? 0;
+  const tone = bps > 0 ? "text-ink-up" : bps < 0 ? "text-ink-down" : "text-ink-muted";
   return (
-    <li className="flex shrink-0 items-baseline gap-2 border-r border-line px-4 py-2 text-sm">
-      <span className="font-mono font-semibold">{h.contract?.symbol ?? `FX-${h.product.code}`}</span>
-      <span className="tabular font-mono">{q?.priceCents != null ? formatPrice(q.priceCents) : "—"}</span>
-      <Change bps={q?.changeBps} className="text-xs text-muted" />
-      {q?.halted && <span className="rounded bg-raised px-1 text-xs font-semibold">Halted</span>}
+    <li className="flex shrink-0 items-baseline gap-2 px-3 py-2 text-sm">
+      <span className="font-mono text-ink-muted">{h.contract?.symbol ?? `FX-${h.product.code}`}</span>
+      <span className="tabular font-mono font-semibold">{q?.priceCents != null ? formatPrice(q.priceCents) : "—"}</span>
+      <Change bps={q?.changeBps} className={`text-xs ${tone}`} />
+      {q?.halted && <span className="rounded bg-ink-fg/15 px-1 text-xs font-semibold">Halted</span>}
     </li>
+  );
+}
+
+/** Exchange status at the start of the strip, from the state of the price feed. */
+function Status({ status }: { status: "loading" | "ready" | "error" }) {
+  const [dot, label] =
+    status === "ready"
+      ? ["bg-ink-up", "Market live"]
+      : status === "error"
+        ? ["bg-ink-down", "Prices unavailable"]
+        : ["bg-ink-muted", "Connecting"];
+  return (
+    <span className="flex shrink-0 items-center gap-2 border-r border-ink-fg/15 py-2 pl-4 pr-3 text-xs font-semibold sm:text-sm">
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
+      <span>
+        {label}
+        <span className="font-normal text-ink-muted"> · simulated</span>
+      </span>
+    </span>
   );
 }
 
@@ -35,8 +56,9 @@ export function Ticker() {
 
   const running = motionOK && !paused;
   return (
-    <section aria-label="Price ticker (simulated)" className="border-b border-line bg-surface" data-testid="ticker">
+    <section aria-label="Price ticker (simulated)" className="bg-ink text-ink-fg" data-testid="ticker">
       <div className="mx-auto flex max-w-page items-center">
+        <Status status={m.status} />
         <div
           tabIndex={0}
           role="region"
@@ -70,7 +92,7 @@ export function Ticker() {
             onClick={() => setPaused((p) => !p)}
             aria-pressed={paused}
             data-testid="ticker-pause"
-            className="shrink-0 border-l border-line px-3 py-2 text-xs font-medium text-muted hover:bg-raised hover:text-fg"
+            className="shrink-0 border-l border-ink-fg/15 px-3 py-2 text-xs font-medium text-ink-muted hover:bg-ink-fg/10 hover:text-ink-fg"
           >
             {paused ? "Play" : "Pause"}
             <span className="sr-only"> ticker</span>

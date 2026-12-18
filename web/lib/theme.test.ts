@@ -3,13 +3,13 @@ import { THEME_KEY, resolveTheme, themeBootScript } from "./theme";
 
 describe("resolveTheme", () => {
   it("prefers the stored choice", () => {
-    expect(resolveTheme("light", false)).toBe("light");
-    expect(resolveTheme("dark", true)).toBe("dark");
+    expect(resolveTheme("light")).toBe("light");
+    expect(resolveTheme("dark")).toBe("dark");
   });
-  it("follows the system otherwise", () => {
-    expect(resolveTheme(null, true)).toBe("light");
-    expect(resolveTheme(undefined, false)).toBe("dark");
-    expect(resolveTheme("purple", true)).toBe("light");
+  it("is light otherwise, whatever the system prefers", () => {
+    expect(resolveTheme(null)).toBe("light");
+    expect(resolveTheme(undefined)).toBe("light");
+    expect(resolveTheme("purple")).toBe("light");
   });
 });
 
@@ -41,7 +41,7 @@ describe("themeBootScript", () => {
     ["dark", true],
     ["junk", true],
   ] as const)("stored %s, system light %s", (stored, light) => {
-    const want = resolveTheme(stored, light);
+    const want = resolveTheme(stored);
     expect(run(stored, light)).toEqual({ dark: want === "dark", scheme: want });
   });
   it("survives blocked storage", () => {

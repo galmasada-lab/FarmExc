@@ -4,16 +4,23 @@
 
 /* Theme tokens as "R G B" so Tailwind can apply opacity. Contrast checked by axe in e2e/. */
 :root {
-  --bg: 248 250 247;
+  /* Design direction C, "exchange + network" (Dec 2026): white ground, navy ink, exchange green. */
+  --bg: 255 255 255;
   --surface: 255 255 255;
-  --raised: 240 244 238;
-  --line: 214 222 210;
-  --fg: 20 28 22;
-  --muted: 82 96 86;
-  --brand: 21 128 61;
+  --raised: 243 247 244;
+  --line: 222 228 235;
+  --fg: 14 27 44;
+  --muted: 74 88 104;
+  --brand: 15 122 69;
   --brand-fg: 255 255 255;
-  --up: 21 128 61;
-  --down: 190 18 60;
+  --brand-soft: 231 243 236;
+  --ink: 14 27 44;
+  --ink-fg: 255 255 255;
+  --ink-muted: 184 196 210;
+  --ink-up: 126 226 168;
+  --ink-down: 255 154 143;
+  --up: 15 122 69;
+  --down: 180 35 24;
   --sim: 253 224 71;
   --sim-fg: 66 32 6;
   /* Heatmap tints: text stays --fg on every tint (contrast checked by axe). */
@@ -27,14 +34,20 @@
 }
 
 .dark {
-  --bg: 11 15 13;
-  --surface: 18 24 21;
-  --raised: 26 34 30;
-  --line: 44 56 50;
-  --fg: 232 240 234;
-  --muted: 156 172 162;
+  --bg: 9 15 25;
+  --surface: 15 24 37;
+  --raised: 23 34 50;
+  --line: 42 56 74;
+  --fg: 232 238 245;
+  --muted: 156 171 189;
   --brand: 74 222 128;
   --brand-fg: 6 24 14;
+  --brand-soft: 20 52 38;
+  --ink: 4 9 16;
+  --ink-fg: 232 238 245;
+  --ink-muted: 156 171 189;
+  --ink-up: 126 226 168;
+  --ink-down: 255 154 143;
   --up: 74 222 128;
   --down: 251 113 133;
   --sim: 250 204 21;
@@ -56,6 +69,13 @@ html {
 body {
   @apply bg-bg font-sans text-fg antialiased;
   font-feature-settings: "cv11", "ss01";
+}
+
+/* Headings use the display face; body text stays Inter. */
+h1,
+h2 {
+  font-family: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  letter-spacing: -0.01em;
 }
 
 /* Figures line up in tables and tickers. */

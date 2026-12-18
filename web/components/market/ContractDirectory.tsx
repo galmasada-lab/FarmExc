@@ -216,6 +216,12 @@ export function ContractDirectory() {
     return () => ac.abort();
   }, []);
 
+  // /markets/?q=coffee (from the home page search) starts with that search.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setQuery(q.slice(0, 60));
+  }, []);
+
   // /markets/#WHT (from the heatmap) opens that product and scrolls to it.
   useEffect(() => {
     const go = () => {

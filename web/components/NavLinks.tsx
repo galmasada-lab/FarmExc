@@ -7,8 +7,8 @@ import { NAV } from "@/lib/nav";
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="hidden lg:block">
-      <ul className="flex items-center gap-1">
+    <nav aria-label="Main" className="hidden xl:block">
+      <ul className="flex items-center gap-0.5">
         {NAV.map((n) => {
           // The longest matching entry wins, so /markets/official/ is not also "Markets".
           const matches = (h: string) => path === h || (h !== "/" && path.startsWith(h));
@@ -18,7 +18,7 @@ export function NavLinks() {
               <Link
                 href={n.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                className={`whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium ${
                   active ? "bg-raised text-fg" : "text-muted hover:bg-raised hover:text-fg"
                 }`}
               >
