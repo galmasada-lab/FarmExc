@@ -1,15 +1,21 @@
-/** Primary navigation. Only pages that exist are listed; screens are added as they are built. */
-export const NAV: { href: string; label: string }[] = [
+/**
+ * Primary navigation. Only pages that exist are listed; screens are added as they are built.
+ * Entries marked `more` sit under "More" in the desktop bar so it fits at 1280px; the phone menu
+ * and the footer list everything.
+ */
+export const NAV: { href: string; label: string; more?: true }[] = [
   { href: "/", label: "Home" },
   { href: "/markets/", label: "Markets" },
   { href: "/trade/", label: "Trade" },
-  { href: "/portfolio/", label: "Portfolio" },
+  { href: "/portfolio/", label: "Portfolio", more: true },
   { href: "/farmers/", label: "For farmers" },
   { href: "/rescue/", label: "No Harvest Wasted" },
   { href: "/markets/official/", label: "Official prices" },
+  { href: "/food-index/", label: "Food index" },
+  { href: "/countries/", label: "Countries" },
   { href: "/weather/", label: "Weather" },
   { href: "/start/", label: "Open account" },
-  { href: "/simulation/", label: "How the simulation works" },
+  { href: "/simulation/", label: "How the simulation works", more: true },
 ];
 
 /** Policy pages, linked from the footer. */

@@ -214,6 +214,13 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     }
     if (await handleAgdata(route, url)) return;
     if (await handleOfficial(route, url)) return;
+    if (url.pathname === "/api/v1/farmer/orgs") {
+      const orgs =
+        url.searchParams.get("country") === "BD"
+          ? [{ orgName: "Bogura Potato Growers Cooperative", code: "bgpc2345", link: "https://farmexc.com/farmers/?i=bgpc2345", joined: 12 }]
+          : [];
+      return json(route, 200, { mode: "simulation", data: orgs });
+    }
     const bearer = route.request().headers()["authorization"]?.replace("Bearer ", "") ?? "";
     const who = bearer.replace(/^tok-/, "");
     if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;

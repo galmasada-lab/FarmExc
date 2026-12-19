@@ -430,6 +430,32 @@ func TestSyncStoresAndServes(t *testing.T) {
 	if rouen == nil || rouen.Latest.Value != 23965 || rouen.Previous == nil || rouen.Previous.Value != 24092 || rouen.Points != 3 || rouen.Since != "2026-11-09" || rouen.Attribution == "" {
 		t.Fatalf("Rouen wheat %+v", rouen)
 	}
+	// Every commodity of one country (country pages) and of one source (food index).
+	fr, err := s.Latest(ctx, Filter{Country: "fr"}, 100)
+	if err != nil || len(fr) == 0 {
+		t.Fatalf("France %d %v", len(fr), err)
+	}
+	for _, x := range fr {
+		if x.Country != "FR" || x.Commodity == "" || x.Commodity == "other" {
+			t.Fatalf("France series %+v", x)
+		}
+	}
+	fao, err := s.Latest(ctx, Filter{Source: "fao-ffpi"}, 100)
+	if err != nil || len(fao) < 2 {
+		t.Fatalf("FAO %d %v", len(fao), err)
+	}
+	cover, err := s.Countries(ctx)
+	if err != nil || len(cover) < 3 {
+		t.Fatalf("countries %+v %v", cover, err)
+	}
+	for _, c := range cover {
+		if c.Series == 0 || len(c.Sources) == 0 || c.Latest == "" {
+			t.Fatalf("country %+v", c)
+		}
+	}
+	if _, err := s.Latest(ctx, Filter{}, 10); err == nil {
+		t.Fatal("no filter accepted")
+	}
 	h, err := s.History(ctx, Filter{Source: "eu-agrifood", Country: "FR", Market: "Rouen", Item: "Milling wheat", Stage: "Rendu Port - Delivered", Unit: "t"}, 2)
 	if err != nil || len(h) != 2 || h[0].Period != "2026-11-23" || h[1].Value != 23965 {
 		t.Fatalf("history %+v %v", h, err)

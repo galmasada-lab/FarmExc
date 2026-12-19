@@ -32,6 +32,7 @@ func (s *Server) farmerRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/org/farmers", s.authed(s.org(s.orgEnroll)))
 	m.HandleFunc("POST /api/v1/org/farmers/{account}/vouch", s.authed(s.org(s.orgVouch)))
 	m.HandleFunc("GET /api/v1/farmer/invites/{code}", s.farmerInviteInfo)
+	m.HandleFunc("GET /api/v1/farmer/orgs", s.farmerCountryOrgs)
 	m.HandleFunc("POST /api/v1/farmer/invite", s.authed(s.farmerUseInvite))
 	m.HandleFunc("GET /api/v1/org/invite", s.authed(s.org(s.orgInvite)))
 	m.HandleFunc("GET /api/v1/admin/farmer-invites", s.admin(s.adminInvites))
@@ -291,6 +292,17 @@ func (s *Server) orgVouch(w http.ResponseWriter, r *http.Request, c auth.Claims)
 func (s *Server) farmerInviteInfo(w http.ResponseWriter, r *http.Request) {
 	farmerDo(s, w, http.StatusOK, func() (onboard.PublicInvite, error) {
 		return s.Farmers.InviteInfo(r.Context(), r.PathValue("code"))
+	})
+}
+
+// farmerCountryOrgs lists a country's organisations with their join links (country pages).
+func (s *Server) farmerCountryOrgs(w http.ResponseWriter, r *http.Request) {
+	farmerDo(s, w, http.StatusOK, func() ([]onboard.CountryOrg, error) {
+		xs, err := s.Farmers.CountryOrgs(r.Context(), r.URL.Query().Get("country"))
+		for i := range xs {
+			xs[i].WhatsApp = s.FarmerChannels.WhatsAppLink("JOIN " + xs[i].Code)
+		}
+		return xs, err
 	})
 }
 

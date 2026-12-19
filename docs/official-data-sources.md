@@ -117,3 +117,18 @@ Surfaces (owner wants everything visible on the site, not API-only):
 2. Free keys (owner signs up — ask first): USDA MyMarketNews, NASS Quick Stats, FAS PSD,
    data.gov.in. Keys go in via `sudo farmexc-set-keys` (new section).
 3. National portals marked **verify**, then alerts and forecast.
+
+## Food index and country pages (19 Dec 2026)
+
+- `/food-index/`: FAO Food Price Index (headline, month and year change, monthly chart, five
+  food groups), World Bank Pink Sheet world food prices, WFP local prices (countries covered,
+  biggest monthly rises and falls). Published figures only.
+- `/countries/` and `/countries/?c=KE`: per country, official series grouped by commodity,
+  weather and crop-risk alerts for a farm region (`web/lib/regions.ts` FARM_POINTS), the FarmExc
+  contracts for the country's crops (simulated), open rescue lots and the organisations with a
+  farmer invite link.
+- Both pages in the assistant's 7 languages (en, sw, fr, he, ar, es, pt; `web/lib/regionsI18n.ts`),
+  chosen with `?lang=` or the picker, remembered in the browser.
+- API: `/official/prices` now also takes `source` or `country` without `commodity`;
+  `GET /api/v1/official/countries` (coverage per country); `GET /api/v1/farmer/orgs?country=KE`
+  (active invites: name, join link, WhatsApp link, farmers joined; no outreach ref or account).
