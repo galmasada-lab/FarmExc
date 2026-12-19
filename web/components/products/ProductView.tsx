@@ -193,7 +193,7 @@ function WorldProduct({ item, name, fao, lang, w, p, picker, countries }: { item
 function ProducerTable({ item, rows, world, lang, w, p }: { item: ItemRef; rows: FAOCountry[]; world?: FAOYear; lang: string; w: Words; p: PWords }) {
   const u = unit(item, p);
   return (
-    <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={item.animals ? p.pProducersAnimals : p.pProducers}>
+    <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${item.animals ? p.pProducersAnimals : p.pProducers} (${w.country})`}>
       <table className="w-full min-w-[40rem] text-sm">
         <thead className="text-xs text-muted">
           <tr>
@@ -256,7 +256,7 @@ function PriceSection({ item, rows, lang, w, p }: { item: ItemRef; rows: FAOCoun
         {p.pPrices}
       </h2>
       <p className="text-xs text-muted">{p.pPricesNote}</p>
-      <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={p.pPrices}>
+      <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${p.pPrices} (${w.country})`}>
         <table className="w-full min-w-[30rem] text-sm">
           <thead className="text-xs text-muted">
             <tr>
