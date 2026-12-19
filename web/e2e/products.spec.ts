@@ -78,10 +78,15 @@ test("product page shows daily national market prices named in any language", as
   await mockApi(page);
   await open(page, "/products/tomatoes/", 1280);
   const off = page.getByTestId("p-official");
-  await expect(off).toContainText("台北一");
+  await expect(off).toContainText("Taipei 1");
+  await expect(off.locator("tbody tr").first()).toContainText("Tomatoes");
   await expect(off).toContainText("TOMATO");
   await expect(off).not.toContainText("甘藍");
   await open(page, "/products/tomatoes/?c=TW", 1280);
   await expect(page.getByTestId("p-official")).toContainText("番茄-黑柿");
   await expect(page.getByTestId("p-official")).not.toContainText("TOMATO");
+  // A reader in Hebrew sees the product in Hebrew, the publisher's own name small beneath it.
+  await page.getByTestId("lang-picker").getByRole("button", { name: "עברית" }).click();
+  await expect(page.getByTestId("p-official").locator("tbody tr").first()).toContainText("עגבניות");
+  await expect(page.getByTestId("p-official").getByTestId("original-name").first()).toContainText("番茄");
 });

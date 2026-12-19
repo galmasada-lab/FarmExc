@@ -492,7 +492,7 @@ func TestSyncStoresAndServes(t *testing.T) {
 	tc := map[string]bool{}
 	for _, x := range tom {
 		tc[x.Country] = true
-		if x.FAO != 388 {
+		if x.FAO != 388 || x.Name != "Tomatoes" {
 			t.Fatalf("tomato filter %+v", x)
 		}
 	}

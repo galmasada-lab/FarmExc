@@ -29,6 +29,7 @@ type Series struct {
 	Points      int    `json:"points"`
 	Attribution string `json:"attribution"`
 	FAO         int    `json:"fao,omitempty"`
+	Name        string `json:"name,omitempty"` // English product name when FAO is set; Item stays the publisher's own
 }
 
 // Commodity is one commodity with official data, for the picker.
@@ -172,6 +173,7 @@ func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, er
 			x.Previous = &Point{Period: *pp, Value: *pv}
 		}
 		x.Attribution = s.attribution(x.Source)
+		x.Name = faoNames[x.FAO]
 		out = append(out, x)
 	}
 	if err := rows.Err(); err != nil {

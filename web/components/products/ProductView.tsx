@@ -301,6 +301,7 @@ function Markets({ item, cc, lang, w, p }: { item: ItemRef; cc?: string; lang: s
   const commodity = ITEM_COMMODITY[item.code];
   const rescue = ITEM_RESCUE[item.code];
   const exchange = ITEM_EXCHANGE[item.code] ?? [];
+  const itemName = item.names[lang as keyof typeof item.names] ?? item.names.en;
   const [official, setOfficial] = useState<Load<OfficialSeries[]>>(null);
   const [lots, setLots] = useState<Load<FeedItem[]>>(rescue ? null : []);
   const market = useInstruments();
@@ -337,7 +338,7 @@ function Markets({ item, cc, lang, w, p }: { item: ItemRef; cc?: string; lang: s
             <p className="text-sm">{p.pNoMarket}</p>
           ) : (
             <>
-              <SeriesTable rows={prices.slice(0, 40)} w={w} lang={lang} testid="p-official-table" label={p.pMarket} market />
+              <SeriesTable rows={prices.slice(0, 40)} w={w} lang={lang} testid="p-official-table" label={p.pMarket} market names={{ [item.code]: itemName }} />
               <p className="text-xs text-muted">{Array.from(new Set(prices.map((s) => s.attribution))).join(" · ")}</p>
             </>
           )}

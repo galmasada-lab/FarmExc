@@ -26,6 +26,7 @@ export interface OfficialSeries {
   points: number;
   attribution: string;
   fao?: number; // FAOSTAT item code of the product page
+  name?: string; // English product name when fao is set; item stays the publisher's own name
 }
 
 export interface OfficialCommodity {

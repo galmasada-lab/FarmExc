@@ -94,10 +94,25 @@ func parseTW(b []byte) ([]Obs, error) {
 		if err != nil {
 			continue
 		}
-		out = append(out, Obs{Source: "tw-moa", Country: "TW", Market: r.Market, Commodity: "other", Item: name, Stage: "wholesale",
+		out = append(out, Obs{Source: "tw-moa", Country: "TW", Market: twMarket(r.Market), Commodity: "other", Item: name, Stage: "wholesale",
 			Unit: "kg", Currency: "TWD", Freq: "D", Period: t.Format("2006-01-02"), Value: int64(*r.Avg*100 + 0.5), FAO: faoOfTW(name)})
 	}
 	return out, nil
+}
+
+// twMarkets: Taiwan's wholesale markets in English (the feed names them in Chinese).
+var twMarkets = map[string]string{
+	"台北一": "Taipei 1", "台北二": "Taipei 2", "台北市場": "Taipei", "三重區": "Sanchong", "板橋區": "Banqiao", "桃農": "Taoyuan",
+	"台中市": "Taichung City", "台中市場": "Taichung", "豐原區": "Fengyuan", "東勢鎮": "Dongshi", "彰化市場": "Changhua",
+	"溪湖鎮": "Xihu", "南投市": "Nantou", "嘉義市": "Chiayi", "台南市場": "Tainan", "高雄市場": "Kaohsiung", "高雄市": "Kaohsiung City",
+	"鳳山區": "Fengshan", "屏東市": "Pingtung", "宜蘭市": "Yilan", "花蓮市": "Hualien", "台東市": "Taitung",
+}
+
+func twMarket(m string) string {
+	if en, ok := twMarkets[strings.TrimSpace(m)]; ok {
+		return en
+	}
+	return strings.TrimSpace(m)
 }
 
 // ---- Malaysia: PriceCatcher (KPDN, via data.gov.my) ----------------------------------------
