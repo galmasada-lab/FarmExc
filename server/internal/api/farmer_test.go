@@ -140,6 +140,15 @@ func TestFarmerOnboardingEndpoints(t *testing.T) {
 	if r := e.call("POST", "/api/v1/farmer/invite", tok, map[string]string{"code": inv.Code}); r.Status != 200 {
 		t.Fatalf("use invite: %d %s", r.Status, r.Error)
 	}
+	{
+		r := e.call("GET", "/api/v1/farmer/orgs?country=ke", "", nil)
+		if r.Status != 200 || !strings.Contains(string(r.Data), "Molo Potato Growers") || !strings.Contains(string(r.Data), `"joined":1`) || strings.Contains(string(r.Data), "coop-molo") {
+			t.Fatalf("country orgs: %d %s", r.Status, r.Data)
+		}
+	}
+	if r := e.call("GET", "/api/v1/farmer/orgs?country=Kenya", "", nil); r.Status != 422 {
+		t.Fatalf("bad country: %d", r.Status)
+	}
 	if r := e.call("POST", "/api/v1/org/farmers/"+sess.Account+"/vouch", coop, map[string]bool{"vouch": true}); r.Status != 200 || !strings.Contains(string(r.Data), `"rung":3`) {
 		t.Fatalf("vouch: %d %s", r.Status, r.Data)
 	}

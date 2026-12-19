@@ -76,37 +76,74 @@ func (s *Service) Commodities(ctx context.Context) ([]Commodity, error) {
 	return out, rows.Err()
 }
 
-// Filter picks series. Commodity is required for Latest; History needs the full series key.
+// CountryCover says what official data FarmExc holds for one country (WLD = world figures).
+type CountryCover struct {
+	Country string   `json:"country"`
+	Series  int      `json:"series"`
+	Sources []string `json:"sources"`
+	Latest  string   `json:"latest"`
+}
+
+// Countries lists every country with official data, the most series first.
+func (s *Service) Countries(ctx context.Context) ([]CountryCover, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT country, count(DISTINCT (source, market, item, stage, unit)),
+		string_agg(DISTINCT source, ',' ORDER BY source), to_char(max(period), 'YYYY-MM-DD')
+		FROM ref_observations WHERE commodity <> 'other' GROUP BY country ORDER BY 2 DESC, country`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CountryCover{}
+	for rows.Next() {
+		var c CountryCover
+		var src string
+		if err := rows.Scan(&c.Country, &c.Series, &src, &c.Latest); err != nil {
+			return nil, err
+		}
+		c.Sources = strings.Split(src, ",")
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Filter picks series. Latest needs a commodity, a source or a country; History needs the full
+// series key.
 type Filter struct {
 	Commodity, Source, Country, Market, Item, Stage, Unit string
 }
 
-// Latest returns up to limit series of a commodity with their newest and previous values,
-// newest first, series that stopped more than two years ago left out.
+// Latest returns up to limit series of a commodity, a source or a country (the country pages and
+// the food index ask for every commodity at once) with their newest and previous values, newest
+// first, series that stopped more than two years ago left out. Items no rule knows ("other") are
+// left out unless a commodity is named.
 func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, error) {
-	if f.Commodity == "" {
-		return nil, fmt.Errorf("commodity required")
+	if f.Commodity == "" && f.Source == "" && f.Country == "" {
+		return nil, fmt.Errorf("commodity, source or country required")
 	}
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
 	cut := s.Now().UTC().AddDate(-2, 0, 0).Format("2006-01-02")
-	where := []string{"commodity = $1", "period >= $2::date"}
-	args := []any{f.Commodity, cut}
+	where := []string{"period >= $1::date"}
+	args := []any{cut}
 	add := func(col, v string) {
 		if v != "" {
 			args = append(args, v)
 			where = append(where, fmt.Sprintf("%s = $%d", col, len(args)))
 		}
 	}
+	if f.Commodity == "" {
+		where = append(where, "commodity <> 'other'")
+	}
+	add("commodity", f.Commodity)
 	add("source", f.Source)
 	add("country", strings.ToUpper(f.Country))
 	args = append(args, limit)
 	q := `WITH r AS (
-		SELECT source, country, market, item, stage, unit, currency, freq, period, value,
+		SELECT source, country, market, commodity, item, stage, unit, currency, freq, period, value,
 		       row_number() OVER (PARTITION BY source, country, market, item, stage, unit ORDER BY period DESC) AS rn
 		FROM ref_observations WHERE ` + strings.Join(where, " AND ") + `)
-	SELECT a.source, a.country, a.market, a.item, a.stage, a.unit, a.currency, a.freq,
+	SELECT a.source, a.country, a.market, a.commodity, a.item, a.stage, a.unit, a.currency, a.freq,
 	       to_char(a.period, 'YYYY-MM-DD'), a.value, to_char(b.period, 'YYYY-MM-DD'), b.value
 	FROM r a LEFT JOIN r b ON b.rn = 2 AND (b.source, b.country, b.market, b.item, b.stage, b.unit) = (a.source, a.country, a.market, a.item, a.stage, a.unit)
 	WHERE a.rn = 1 ORDER BY a.period DESC, a.source, a.country, a.market, a.item LIMIT $` + fmt.Sprint(len(args))
@@ -120,13 +157,12 @@ func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, er
 		var x Series
 		var pp *string
 		var pv *int64
-		if err := rows.Scan(&x.Source, &x.Country, &x.Market, &x.Item, &x.Stage, &x.Unit, &x.Currency, &x.Freq, &x.Latest.Period, &x.Latest.Value, &pp, &pv); err != nil {
+		if err := rows.Scan(&x.Source, &x.Country, &x.Market, &x.Commodity, &x.Item, &x.Stage, &x.Unit, &x.Currency, &x.Freq, &x.Latest.Period, &x.Latest.Value, &pp, &pv); err != nil {
 			return nil, err
 		}
 		if pp != nil && pv != nil {
 			x.Previous = &Point{Period: *pp, Value: *pv}
 		}
-		x.Commodity = f.Commodity
 		x.Attribution = s.attribution(x.Source)
 		out = append(out, x)
 	}

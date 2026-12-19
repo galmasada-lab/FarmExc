@@ -28,11 +28,75 @@ const SERIES: Record<string, unknown[]> = {
   maize: [],
 };
 
+// Every series of one source or one country (food index and country pages).
+const FAO_ALL = [
+  ...(SERIES.food_index as object[]),
+  ...(
+    [
+      ["Cereals", "cereals", 11050, 11200],
+      ["Oils", "vegetable_oil", 16940, 16100],
+      ["Dairy", "milk", 14120, 14500],
+      ["Meat", "meat", 12610, 12580],
+      ["Sugar", "sugar", 9870, 10450],
+    ] as const
+  ).map(([n, c, v, p]) => ({
+    source: "fao-ffpi", country: "WLD", commodity: c, item: `FAO ${n} Price Index`, stage: "index", unit: "2014-2016=100", freq: "M",
+    latest: { period: "2026-11-01", value: v }, previous: { period: "2026-10-01", value: p }, since: "1990-01-01", points: 443,
+    attribution: "Source: FAO. 2026. FAO Food Price Index. Rome",
+  })),
+];
+
+const PINK = [
+  { source: "worldbank-pink", country: "WLD", commodity: "rice", item: "Rice, Thai 5%", stage: "world", unit: "mt", currency: "USD", freq: "M",
+    latest: { period: "2026-11-01", value: 41200 }, previous: { period: "2026-10-01", value: 40500 }, since: "1960-01-01", points: 803,
+    attribution: "Source: World Bank Commodity Price Data (The Pink Sheet)" },
+  { source: "worldbank-pink", country: "WLD", commodity: "fertilizer", item: "Urea", stage: "world", unit: "mt", currency: "USD", freq: "M",
+    latest: { period: "2026-11-01", value: 38000 }, since: "1960-01-01", points: 803, attribution: "Source: World Bank Commodity Price Data (The Pink Sheet)" },
+];
+
+const WFP = [
+  { source: "wfp", country: "BD", market: "Dhaka", commodity: "rice", item: "Rice (coarse)", stage: "Retail", unit: "KG", currency: "BDT", freq: "M",
+    latest: { period: "2026-11-15", value: 5800 }, previous: { period: "2026-10-15", value: 5200 }, since: "1998-01-15", points: 300,
+    attribution: "Source: World Food Programme (WFP) price data via HDX, CC BY-IGO" },
+  { source: "wfp", country: "BD", market: "Bogura", commodity: "potatoes", item: "Potatoes (diamond)", stage: "Retail", unit: "KG", currency: "BDT", freq: "M",
+    latest: { period: "2026-11-15", value: 2400 }, previous: { period: "2026-10-15", value: 3000 }, since: "2005-01-15", points: 200,
+    attribution: "Source: World Food Programme (WFP) price data via HDX, CC BY-IGO" },
+  { source: "wfp", country: "KE", market: "Nairobi", commodity: "maize", item: "Maize (white)", stage: "Wholesale", unit: "90 KG", currency: "KES", freq: "M",
+    latest: { period: "2026-11-15", value: 420000 }, previous: { period: "2026-10-15", value: 410000 }, since: "2006-01-15", points: 240,
+    attribution: "Source: World Food Programme (WFP) price data via HDX, CC BY-IGO" },
+];
+
+const COUNTRY_COVER = [
+  { country: "WLD", series: 60, sources: ["fao-ffpi", "worldbank-pink"], latest: "2026-11-01" },
+  { country: "BD", series: 2, sources: ["wfp"], latest: "2026-11-15" },
+  { country: "KE", series: 1, sources: ["wfp"], latest: "2026-11-15" },
+  { country: "FR", series: 1, sources: ["eu-agrifood"], latest: "2026-12-07" },
+];
+
+function latestBy(q: URLSearchParams): unknown[] {
+  const commodity = q.get("commodity");
+  if (commodity) return SERIES[commodity] ?? [];
+  const src = q.get("source");
+  if (src === "fao-ffpi") return FAO_ALL;
+  if (src === "worldbank-pink") return PINK;
+  if (src === "wfp") return WFP;
+  const c = (q.get("country") ?? "").toUpperCase();
+  if (c) return [...WFP, ...(SERIES.wheat as { country: string }[])].filter((s) => (s as { country: string }).country === c);
+  return [];
+}
+
 const HISTORY = [
   { period: "2026-11-09", value: 22902 },
   { period: "2026-11-23", value: 24092 },
   { period: "2026-12-07", value: 23965 },
 ];
+
+// 36 months of the FAO index, a fixed shape so the chart baseline is stable.
+const FFPI_HISTORY = Array.from({ length: 36 }, (_, i) => {
+  const d = new Date(Date.UTC(2023, 11 + i, 1));
+  const v = i === 35 ? 13200 : i === 34 ? 13370 : i === 23 ? 12000 : 11800 + Math.round(900 * Math.sin(i / 4)) + i * 20;
+  return { period: d.toISOString().slice(0, 10), value: v };
+});
 
 const SOURCES = {
   sources: [
@@ -53,10 +117,13 @@ export async function handleOfficial(route: Route, url: URL): Promise<boolean> {
       return ok(route, COMMODITIES).then(() => true);
     case "/api/v1/official/sources":
       return ok(route, SOURCES).then(() => true);
+    case "/api/v1/official/countries":
+      return ok(route, COUNTRY_COVER).then(() => true);
     case "/api/v1/official/prices":
-      return ok(route, SERIES[url.searchParams.get("commodity") ?? ""] ?? []).then(() => true);
+      return ok(route, latestBy(url.searchParams)).then(() => true);
     case "/api/v1/official/history":
       if (!url.searchParams.get("source") || !url.searchParams.get("unit")) return err(route, 400, "source, country, item and unit required").then(() => true);
+      if (url.searchParams.get("source") === "fao-ffpi") return ok(route, FFPI_HISTORY).then(() => true);
       return ok(route, HISTORY).then(() => true);
   }
   return err(route, 404, "not found").then(() => true);

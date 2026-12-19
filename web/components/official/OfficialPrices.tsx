@@ -12,6 +12,7 @@ import {
   getOfficialSources,
   hundredths,
   seriesKey,
+  SOURCE_SHORT,
   unitLabel,
   type OfficialCommodity,
   type OfficialPoint,
@@ -20,16 +21,6 @@ import {
   type SyncStatus,
 } from "@/lib/official";
 
-const SOURCE_SHORT: Record<string, string> = {
-  "eu-agrifood": "European Commission",
-  wfp: "WFP",
-  "fao-ffpi": "FAO",
-  "worldbank-pink": "World Bank",
-  "usda-nass": "USDA NASS",
-  "usda-psd": "USDA FAS",
-  agmarknet: "Agmarknet (India)",
-  "usda-mmn": "USDA Market News",
-};
 
 const PREFERRED = ["wheat", "maize", "rice", "soybeans", "food_index"];
 

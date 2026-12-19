@@ -180,6 +180,39 @@ type PublicInvite struct {
 	Country string `json:"country,omitempty"`
 }
 
+// CountryOrg is an organisation listed on a country page with its join link.
+type CountryOrg struct {
+	OrgName  string `json:"orgName"`
+	Code     string `json:"code"`
+	Link     string `json:"link"`
+	WhatsApp string `json:"whatsappLink,omitempty"`
+	Joined   int    `json:"joined"`
+}
+
+// CountryOrgs lists the active invites of one country's organisations, those with the most
+// farmers first, for the public country page. The outreach reference and account stay private.
+func (s *Service) CountryOrgs(ctx context.Context, country string) ([]CountryOrg, error) {
+	country = strings.ToUpper(strings.TrimSpace(country))
+	if !countryRe.MatchString(country) {
+		return nil, fmt.Errorf("%w: country must be a two-letter code", ErrInvalid)
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+inviteCols+` FROM farmer_invites i WHERE i.country = $1 AND i.active
+		ORDER BY 8 DESC, i.org_name, i.code LIMIT 200`, country)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CountryOrg{}
+	for rows.Next() {
+		x, err := scanInvite(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, CountryOrg{OrgName: x.OrgName, Code: x.Code, Link: x.Link, Joined: x.Joined})
+	}
+	return out, rows.Err()
+}
+
 // InviteInfo returns an active invite for the landing page.
 func (s *Service) InviteInfo(ctx context.Context, code string) (PublicInvite, error) {
 	code = strings.ToLower(strings.TrimSpace(code))

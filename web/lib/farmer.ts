@@ -198,3 +198,14 @@ export const enroll = (token: string, farmers: EnrollRow[], f?: Fetch) =>
   call<{ results: EnrollResult[]; counts: Record<string, number> }>("/api/v1/org/farmers", { token, method: "POST", body: json({ farmers }) }, f);
 export const vouch = (token: string, account: string, v: boolean, f?: Fetch) =>
   call<Member>(`/api/v1/org/farmers/${encodeURIComponent(account)}/vouch`, { token, method: "POST", body: json({ vouch: v }) }, f);
+
+/** An organisation listed on a country page with its join link. */
+export interface CountryOrg {
+  orgName: string;
+  code: string;
+  link: string;
+  whatsappLink?: string;
+  joined: number;
+}
+
+export const getCountryOrgs = (country: string, f?: Fetch) => call<CountryOrg[]>(`/api/v1/farmer/orgs?country=${encodeURIComponent(country)}`, {}, f);

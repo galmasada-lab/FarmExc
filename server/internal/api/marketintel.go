@@ -17,6 +17,7 @@ type MarketIntel interface {
 	Sources() []marketintel.Source
 	Status(ctx context.Context) ([]marketintel.SyncStatus, error)
 	Commodities(ctx context.Context) ([]marketintel.Commodity, error)
+	Countries(ctx context.Context) ([]marketintel.CountryCover, error)
 	Latest(ctx context.Context, f marketintel.Filter, limit int) ([]marketintel.Series, error)
 	History(ctx context.Context, f marketintel.Filter, limit int) ([]marketintel.Point, error)
 }
@@ -24,6 +25,7 @@ type MarketIntel interface {
 func (s *Server) marketIntelRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/official/sources", s.miSources)
 	m.HandleFunc("GET /api/v1/official/commodities", s.miCommodities)
+	m.HandleFunc("GET /api/v1/official/countries", s.miCountries)
 	m.HandleFunc("GET /api/v1/official/prices", s.miLatest)
 	m.HandleFunc("GET /api/v1/official/history", s.miHistory)
 }
@@ -61,6 +63,19 @@ func (s *Server) miCommodities(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, cs, "")
 }
 
+func (s *Server) miCountries(w http.ResponseWriter, r *http.Request) {
+	if !s.miReady(w) {
+		return
+	}
+	cs, err := s.MarketIntel.Countries(r.Context())
+	if err != nil {
+		s.logger().Warn("marketintel countries", "err", err)
+		fail(w, http.StatusInternalServerError, "official data unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, cs, "")
+}
+
 func miFilter(r *http.Request) marketintel.Filter {
 	q := r.URL.Query()
 	return marketintel.Filter{Commodity: q.Get("commodity"), Source: q.Get("source"), Country: q.Get("country"),
@@ -77,8 +92,8 @@ func (s *Server) miLatest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := miFilter(r)
-	if f.Commodity == "" || len(f.Commodity) > 40 {
-		fail(w, http.StatusBadRequest, "commodity required")
+	if (f.Commodity == "" && f.Source == "" && f.Country == "") || len(f.Commodity) > 40 || len(f.Source) > 40 || len(f.Country) > 3 {
+		fail(w, http.StatusBadRequest, "commodity, source or country required")
 		return
 	}
 	out, err := s.MarketIntel.Latest(r.Context(), f, miLimit(r))

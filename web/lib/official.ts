@@ -92,3 +92,32 @@ export function getOfficialHistory(s: OfficialSeries, f?: Fetch) {
   const q = new URLSearchParams({ source: s.source, country: s.country, market: s.market ?? "", item: s.item, stage: s.stage ?? "", unit: s.unit, limit: "240" });
   return call<OfficialPoint[]>(`/api/v1/official/history?${q.toString()}`, {}, f);
 }
+
+export interface CountryCover {
+  country: string; // ISO alpha-2, or WLD for world figures
+  series: number;
+  sources: string[];
+  latest: string;
+}
+
+/** Countries with official data, the most series first. */
+export const getOfficialCountries = (f?: Fetch) => call<CountryCover[]>("/api/v1/official/countries", {}, f);
+
+/** Latest figures of every commodity for a source or a country (food index, country pages). */
+export function getOfficialLatest(by: { source?: string; country?: string; commodity?: string }, limit = 300, f?: Fetch) {
+  const q = new URLSearchParams({ limit: String(limit) });
+  for (const [k, v] of Object.entries(by)) if (v) q.set(k, v);
+  return call<OfficialSeries[]>(`/api/v1/official/prices?${q.toString()}`, {}, f);
+}
+
+/** Short publisher names for tables. */
+export const SOURCE_SHORT: Record<string, string> = {
+  "eu-agrifood": "European Commission",
+  wfp: "WFP",
+  "fao-ffpi": "FAO",
+  "worldbank-pink": "World Bank",
+  "usda-nass": "USDA NASS",
+  "usda-psd": "USDA FAS",
+  agmarknet: "Agmarknet (India)",
+  "usda-mmn": "USDA Market News",
+};

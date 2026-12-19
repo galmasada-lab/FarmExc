@@ -51,6 +51,7 @@ test("phone menu opens, navigates and closes", async ({ page }) => {
 test("desktop navigation marks the current page", async ({ page }) => {
   await open(page, "/simulation/", 1280);
   const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByText("More").click();
   await expect(nav.getByRole("link", { name: "How the simulation works" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/$/);
