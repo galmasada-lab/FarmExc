@@ -26,3 +26,22 @@ CREATE TABLE IF NOT EXISTS ref_sync (
     rows     bigint NOT NULL DEFAULT 0,
     problem  text   NOT NULL DEFAULT ''
 );
+-- FAOSTAT yearly figures per item and country (faostat.go): production (t), area (ha), yield
+-- (kg/ha), stocks (head), price and price_lw (USD/t). value in hundredths; country ISO alpha-2 or WLD.
+CREATE TABLE IF NOT EXISTS ref_fao (
+    dataset text     NOT NULL,           -- QCL or PP
+    item    integer  NOT NULL,           -- FAOSTAT item code
+    country text     NOT NULL,
+    measure text     NOT NULL,
+    year    smallint NOT NULL,
+    value   bigint   NOT NULL,
+    flag    text     NOT NULL DEFAULT '',
+    PRIMARY KEY (item, country, measure, year)
+);
+CREATE INDEX IF NOT EXISTS ref_fao_country ON ref_fao (country, measure, year);
+CREATE INDEX IF NOT EXISTS ref_fao_year ON ref_fao (item, measure, year);
+CREATE TABLE IF NOT EXISTS ref_fao_meta (
+    dataset text PRIMARY KEY,
+    updated text   NOT NULL,
+    rows    bigint NOT NULL DEFAULT 0
+);

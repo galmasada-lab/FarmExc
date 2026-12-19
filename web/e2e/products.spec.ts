@@ -1,0 +1,75 @@
+import { expect, test } from "@playwright/test";
+import { axeViolations, open } from "./checks";
+import { mockApi } from "./fixtures";
+
+// Product pages (/products/, /products/{slug}/, /products/{slug}/?c=XX): FAOSTAT figures, official
+// prices, exchange contracts and rescue lots, in every language.
+
+test("product index lists every FAO product and searches in any language", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/products/", 1280);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Farm products");
+  await expect(page.getByTestId("pg-list-cereals").getByRole("link", { name: /Wheat/ })).toHaveAttribute("href", "/products/wheat/");
+  await expect(page.locator("main a[href^='/products/']")).toHaveCount(299);
+  await page.getByTestId("lang-picker").getByRole("button", { name: "עברית" }).click();
+  await page.getByTestId("product-search").fill("תפוחי אדמה");
+  await expect(page.getByRole("link", { name: /תפוחי אדמה/ })).toHaveAttribute("href", "/products/potatoes/");
+  await expect(page.getByTestId("pg-list-cereals")).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Products" })).toHaveAttribute("aria-current", "page");
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test("product page shows world production, producers, prices, markets and exchange", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/products/wheat/", 1280);
+  await expect(page.getByTestId("product-name")).toHaveText("Wheat");
+  await expect(page.getByTestId("p-world")).toContainText("800M t");
+  await expect(page.getByTestId("p-world")).toContainText("+1.3%"); // 790 → 800 million t
+  const rows = page.getByTestId("p-producers").locator("tbody tr");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("China");
+  await expect(rows.first()).toContainText("140,000,000");
+  await expect(rows.first()).toContainText("17.5%");
+  await expect(rows.nth(1)).toContainText("+10.0%");
+  await expect(page.getByTestId("p-prices")).toContainText("230.00");
+  await expect(page.getByTestId("p-official")).toContainText("Rouen");
+  await expect(page.getByTestId("p-exchange")).toContainText("Milling wheat");
+  await expect(page.getByTestId("p-where").getByRole("link", { name: "Kenya" })).toHaveAttribute("href", "/products/wheat/?c=KE");
+  const chart = page.getByTestId("year-chart");
+  const box = (await chart.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+  await expect(page.getByTestId("year-chart-tip")).toContainText("2024");
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test("product in one country: history, rank, price, in Hebrew right to left", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/products/wheat/?c=IN&lang=he", 1280);
+  await expect(page.getByTestId("product-name")).toHaveText("חיטה בהודו");
+  await expect(page.locator("div[dir=rtl]").first()).toBeVisible();
+  await expect(page.getByTestId("p-rank")).toContainText("2 מתוך 3");
+  await expect(page.getByTestId("pc-table").locator("tbody tr")).toHaveCount(3);
+  await expect(page.getByTestId("pc-table")).toContainText("270.40");
+  await expect(page).toHaveTitle(/חיטה בהודו/);
+  expect(await axeViolations(page)).toEqual([]);
+  await open(page, "/products/wheat/?c=KE&lang=en", 1280);
+  await expect(page.getByTestId("p-no-country")).toBeVisible();
+});
+
+test("a product FAO has no figures for yet says so", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/products/quinoa/", 1280);
+  await expect(page.getByTestId("product-name")).toHaveText("Quinoa");
+  await expect(page.getByText("FAO has no figures for this product yet")).toBeVisible();
+});
+
+test("country page lists what the country produces, linking to product pages", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/countries/?c=BD", 1280);
+  const list = page.getByTestId("c-products");
+  await expect(list).toContainText("What Bangladesh produces");
+  await expect(list.getByRole("link")).toHaveCount(2); // the "All vegetables" total is left out
+  await expect(list.getByRole("link").first()).toHaveText("Rice (paddy)");
+  await expect(list.getByRole("link", { name: "Potatoes" })).toHaveAttribute("href", "/products/potatoes/?c=BD");
+});

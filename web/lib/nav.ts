@@ -10,10 +10,11 @@ export const NAV: { href: string; label: string; more?: true }[] = [
   { href: "/portfolio/", label: "Portfolio", more: true },
   { href: "/farmers/", label: "For farmers" },
   { href: "/rescue/", label: "No Harvest Wasted" },
+  { href: "/products/", label: "Products" },
   { href: "/markets/official/", label: "Official prices" },
   { href: "/food-index/", label: "Food index" },
   { href: "/countries/", label: "Countries" },
-  { href: "/weather/", label: "Weather" },
+  { href: "/weather/", label: "Weather", more: true },
   { href: "/start/", label: "Open account" },
   { href: "/simulation/", label: "How the simulation works", more: true },
 ];

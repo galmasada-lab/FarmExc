@@ -362,6 +362,8 @@ func upstream(t *testing.T) (*httptest.Server, *[]string) {
 			fmt.Fprint(w, mmnJSON)
 		case strings.HasPrefix(r.URL.Path, "/in/resource/"):
 			fmt.Fprint(w, agmarkJSON)
+		case strings.HasPrefix(r.URL.Path, "/faostat/"):
+			faoUpstream(t, w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -377,6 +379,7 @@ func testService(t *testing.T, db *sql.DB, base string, now time.Time) *Service 
 	})
 	c.EUURL, c.HDXURL, c.FAOURL, c.WBPage = base+"/eu", base+"/hdx", base+"/fao.csv", base+"/wb"
 	c.NASSURL, c.FASURL, c.INURL, c.MMNURL = base+"/nass", base+"/fas", base+"/in", base+"/mmn"
+	c.FAOSTATURL = base + "/faostat"
 	return New(c, db, nil, func() time.Time { return now }, nil)
 }
 
@@ -474,7 +477,7 @@ func TestSyncStoresAndServes(t *testing.T) {
 		}
 	}
 	st, err := s.Status(ctx)
-	if err != nil || len(st) != 8 {
+	if err != nil || len(st) != 10 {
 		t.Fatalf("status %+v %v", st, err)
 	}
 	for _, x := range st {
