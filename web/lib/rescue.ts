@@ -31,6 +31,62 @@ export interface CatalogEntry {
   code: string;
   name: string;
   pathways: string[];
+  /** FAOSTAT item code (reference history and demand markets). */
+  faoItem?: number;
+  /** The exchange spot book a lot can be listed next to (FX-WHT-SPOT), if any. */
+  symbol?: string;
+  /** How often a seller confirms a live lot is still there. */
+  confirmEveryHours?: number;
+}
+
+// ---- No Harvest Wasted record fields, Live & Freshness, references -----------------------
+
+export const CATEGORIES = ["surplus", "non_standard", "by_product", "fresh"] as const;
+export const CHAIN_STAGES = ["field", "packhouse", "warehouse", "port"] as const;
+export const REASONS = ["oversupply", "price_collapse", "cosmetic_grade", "cancelled_order", "logistics", "weather", "quality", "other"] as const;
+export const RECURRENCES = ["once", "yearly", "unknown"] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type ChainStage = (typeof CHAIN_STAGES)[number];
+export type Reason = (typeof REASONS)[number];
+export type Recurrence = (typeof RECURRENCES)[number];
+
+export interface LotDetails {
+  category?: Category;
+  chainStage?: ChainStage;
+  region?: string;
+  reason?: Reason;
+  reasonNote?: string;
+  recurrence?: Recurrence;
+  seasonMonths?: number[];
+}
+
+export type FreshStatus = "live" | "urgent" | "expiring" | "expired" | "stale";
+
+/** The live state of a surplus record (server/internal/rescue/freshness.go). */
+export interface Freshness {
+  status: FreshStatus;
+  tradable: boolean;
+  updatedMs: number;
+  ageMinutes: number;
+  confirmEveryHours: number;
+  staleAtMs: number;
+  expiresAtMs: number;
+  hoursLeft: number;
+  windowDays: number;
+  asOfMs: number;
+}
+
+/** Where a record comes from: a seller's live report, or a published reference. */
+export interface Ref {
+  kind: "live" | "reference";
+  source: string;
+  dataset?: string;
+  year?: number;
+  date?: string;
+  id?: string;
+  url?: string;
+  licence?: string;
+  flag?: string;
 }
 
 /** Farm-level traceability (R1) and the co-op member a lot belongs to (R2). All optional. */
@@ -52,6 +108,7 @@ export interface LotInput {
   sellBy?: string;
   floorCentsPerT: number;
   trace?: Trace;
+  details?: LotDetails;
 }
 
 export interface Lot {
@@ -75,6 +132,10 @@ export interface Lot {
   daysLeftCold: number;
   simulated: boolean;
   trace?: Trace;
+  details?: LotDetails;
+  freshness?: Freshness;
+  kind?: "live";
+  ref?: Ref;
 }
 
 export interface Quote {
@@ -141,6 +202,130 @@ export interface FeedItem {
   /** The lot carries a farm ID or plot; the buyer receives it with the shipment. */
   traceable?: boolean;
   simulated: boolean;
+  region?: string;
+  category?: Category;
+  chainStage?: ChainStage;
+  reason?: Reason;
+  recurrence?: Recurrence;
+  freshness?: Freshness;
+  kind?: "live";
+  ref?: Ref;
+}
+
+// ---- Market check (rescue/insight.go): reference data and estimates, never tradable ------
+
+export interface LossYear {
+  year: number;
+  productionT?: number;
+  lossT?: number;
+  lossPermille?: number;
+  importsT?: number;
+  exportsT?: number;
+  processedT?: number;
+  feedT?: number;
+}
+
+export interface OriginHistory {
+  country: string;
+  years: LossYear[];
+  lossAvgT: number;
+  lossAvgPermille?: number;
+  yearsWithLoss: number;
+  recurring: boolean;
+  trend?: "rising" | "falling" | "flat";
+  trendPermille: number;
+  priceCentsPerT?: number;
+  priceYear?: number;
+  refs: Ref[];
+}
+
+export type Verdict = "viable" | "marginal" | "not_viable";
+
+export interface MarketCheck {
+  country: string;
+  year: number;
+  importsT: number;
+  importBps?: number;
+  destPriceCentsPerT?: number;
+  destPriceYear?: number;
+  originPriceCentsPerT?: number;
+  grossCentsPerT?: number;
+  mode: string;
+  route?: string;
+  transitDays: number;
+  transitBasis: "rate_table" | "live_quote" | "distance_estimate" | "unknown";
+  distanceKm?: number;
+  freightCentsPerT?: number;
+  spoilageCentsPerT?: number;
+  netCentsPerT?: number;
+  shelfLeftDays: number;
+  minDaysAtArrival: number;
+  slackDays: number;
+  corridor: string;
+  verdict: Verdict;
+  reasons: string[];
+  refs: Ref[];
+}
+
+export interface ProcessingPath {
+  pathway: string;
+  kind: Kind;
+  yieldPermille: number;
+  shelfAfter: string;
+  minDaysAtArrival: number;
+  fitsNow: boolean;
+  destinations: number;
+}
+
+export interface Insight {
+  kind: "reference";
+  lot: FeedItem;
+  faoItem?: number;
+  origin?: OriginHistory;
+  markets: MarketCheck[];
+  processing: ProcessingPath[];
+  freshVerdict: Verdict | "";
+  method: string[];
+  problem?: string;
+  asOfMs: number;
+  simulated: boolean;
+}
+
+// ---- Exchange sharing (rescue/exchange.go) -------------------------------------------------
+
+export interface ListingFees {
+  sellerFeeCentsPerT: number;
+  buyerFeeCentsPerT: number;
+  waiver?: string;
+  bookTakerCentsPerContract?: number;
+  bookMakerCentsPerContract?: number;
+}
+
+export interface Listing {
+  id: string;
+  lotId: string;
+  product: string;
+  symbol?: string;
+  contractKg?: number;
+  contractLots: number;
+  board: "spot_book_linked" | "rescue_board";
+  kg: number;
+  askCentsPerT: number;
+  state: "listed" | "paused" | "sold" | "withdrawn" | "expired";
+  expiresMs: number;
+  createdMs: number;
+  lot: FeedItem;
+  fees: ListingFees;
+  kind: "live";
+  simulated: boolean;
+}
+
+export interface ExchangeBoard {
+  kind: "live";
+  listings: Listing[];
+  paused: number;
+  asOfMs: number;
+  simulated: boolean;
 }
 
 export interface PublicImpact {
@@ -164,6 +349,42 @@ export const getOptions = (token: string, id: string, signal?: AbortSignal, f?: 
   call<Valuation>(`/api/v1/rescue/lots/${encodeURIComponent(id)}/options`, { token, signal }, f);
 export const withdrawLot = (token: string, id: string, f?: Fetch) =>
   call<Lot>(`/api/v1/rescue/lots/${encodeURIComponent(id)}/withdraw`, { token, method: "POST" }, f);
+/** "Still available": restarts the lot's live clock, optionally with less left. */
+export const confirmLot = (token: string, id: string, kgLeft?: number, f?: Fetch) =>
+  call<Lot>(`/api/v1/rescue/lots/${encodeURIComponent(id)}/confirm`, { token, method: "POST", body: JSON.stringify(kgLeft ? { kgLeft } : {}) }, f);
+export const getInsight = (id: string, signal?: AbortSignal, f?: Fetch) =>
+  call<Insight>(`/api/v1/rescue/lots/${encodeURIComponent(id)}/insight`, { signal }, f);
+export const getBoard = (symbol = "", signal?: AbortSignal, f?: Fetch) =>
+  call<ExchangeBoard>(`/api/v1/rescue/exchange-board${symbol ? `?symbol=${encodeURIComponent(symbol)}` : ""}`, { signal }, f);
+export const shareLot = (token: string, id: string, kg: number, askCentsPerT: number, f?: Fetch) =>
+  call<Listing>(`/api/v1/rescue/lots/${encodeURIComponent(id)}/share`, { token, method: "POST", body: JSON.stringify({ kg, askCentsPerT }) }, f);
+export const getMyListings = (token: string, signal?: AbortSignal, f?: Fetch) => call<Listing[]>("/api/v1/rescue/listings", { token, signal }, f);
+export const unshareListing = (token: string, id: string, f?: Fetch) =>
+  call<Listing>(`/api/v1/rescue/listings/${encodeURIComponent(id)}/withdraw`, { token, method: "POST" }, f);
+export const takeListing = (token: string, id: string, kg: number, f?: Fetch) =>
+  call<unknown>(`/api/v1/rescue/listings/${encodeURIComponent(id)}/take`, { token, method: "POST", body: JSON.stringify({ kg }) }, f);
+
+/** How old a live timestamp is, in the largest whole unit: { n, unit } for the words table. */
+export function age(minutes: number): { n: number; unit: "min" | "h" | "d" } {
+  if (minutes < 60) return { n: Math.max(0, Math.floor(minutes)), unit: "min" };
+  if (minutes < 48 * 60) return { n: Math.floor(minutes / 60), unit: "h" };
+  return { n: Math.floor(minutes / 1440), unit: "d" };
+}
+
+/** Time left until expiry, from hours: under two days in hours, else whole days. */
+export function left(hours: number): { n: number; unit: "h" | "d" } {
+  return hours < 48 ? { n: Math.max(0, Math.floor(hours)), unit: "h" } : { n: Math.floor(hours / 24), unit: "d" };
+}
+
+/** Tonnes with thousands separators: 803827 → "803,827 t". */
+export function formatTonnes(t: number): string {
+  return `${Math.round(t).toLocaleString("en-US")} t`;
+}
+
+/** Per-mille as a percentage with one decimal: 75 → "7.5%". */
+export function permillePct(pm: number): string {
+  return `${(pm / 10).toFixed(1)}%`;
+}
 
 /** "52,000 kg" below 10 t, "52 t" / "1,250.5 t" above. */
 export function formatKg(kg: number): string {
@@ -204,6 +425,14 @@ export interface LotForm {
   /** "lat, lon" pairs separated by ";" or new lines: one point, or a polygon of 3–200. */
   plot?: string;
   memberId?: string;
+  // No Harvest Wasted record fields (all optional).
+  category?: Category | "";
+  chainStage?: ChainStage | "";
+  region?: string;
+  reason?: Reason | "";
+  reasonNote?: string;
+  recurrence?: Recurrence | "";
+  seasonMonths?: number[];
 }
 
 const ID_RE = /^[\p{L}\p{N}._/-]{1,40}$/u;
@@ -263,6 +492,18 @@ export function checkLot(f: LotForm, today: string): { problems: Partial<Record<
     else trace.plot = plot;
   }
   if (f.memberId) trace.memberId = f.memberId;
+  const details: LotDetails = {};
+  if (f.category) details.category = f.category;
+  if (f.chainStage) details.chainStage = f.chainStage;
+  if (f.reason) details.reason = f.reason;
+  if (f.recurrence) details.recurrence = f.recurrence;
+  const region = f.region?.trim() ?? "";
+  if (region.length > 80) p.region = "Use at most 80 characters.";
+  else if (region) details.region = region;
+  const note = f.reasonNote?.trim() ?? "";
+  if (note.length > 200) p.reasonNote = "Use at most 200 characters.";
+  else if (note) details.reasonNote = note;
+  if (f.recurrence === "yearly" && f.seasonMonths?.length) details.seasonMonths = [...f.seasonMonths].sort((a, b) => a - b);
   if (Object.keys(p).length) return { problems: p };
   return {
     problems: p,
@@ -271,13 +512,18 @@ export function checkLot(f: LotForm, today: string): { problems: Partial<Record<
       variety: f.variety.trim(),
       grade: f.grade.trim(),
       kg,
-      location: { name: f.place.trim(), country: f.country, point: { latE6: Math.round(lat * 1e6), lonE6: Math.round(lon * 1e6) } },
+      location: {
+        name: f.place.trim(),
+        country: f.country,
+        point: { latE6: Math.round(lat * 1e6), lonE6: Math.round(lon * 1e6) },
+      },
       storage: f.storage as Storage,
       storageTempC: temp,
       harvestedOn: f.harvestedOn,
       ...(f.sellBy ? { sellBy: f.sellBy } : {}),
       floorCentsPerT: Math.round(floor * 100_000), // $/kg → cents per tonne
       ...(Object.keys(trace).length ? { trace } : {}),
+      ...(Object.keys(details).length ? { details } : {}),
     },
   };
 }

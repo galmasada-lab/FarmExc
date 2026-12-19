@@ -300,3 +300,87 @@ func TestRescueMarketEndpoints(t *testing.T) {
 		t.Fatalf("cancel twice: %d", r.Status)
 	}
 }
+
+func TestRescueLiveAndExchangeEndpoints(t *testing.T) {
+	db, err := sql.Open("postgres", pgtest.DSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Date(2026, 12, 7, 6, 0, 0, 0, time.UTC)
+	svc := rescue.NewService(db, func() time.Time { return now })
+	if err := svc.Init(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t, t.TempDir())
+	e.ts.Close()
+	signer, _ := auth.NewSigner([]byte(strings.Repeat("k", 32)), time.Hour, nil)
+	e.ts = httptest.NewServer((&Server{Router: e.r, Signer: signer, Hub: e.hub, Rescue: svc}).Handler())
+	farmer, _, _ := signer.Issue("farmer-a", auth.RoleTrader)
+	buyer, _, _ := signer.Issue("buyer-b", auth.RoleTrader)
+	ops, _, _ := signer.Issue("ops", auth.RoleAdmin)
+
+	lot := map[string]any{"product": "wheat", "grade": "A", "kg": 100000,
+		"location": map[string]any{"name": "Bogura store", "country": "BD", "point": map[string]any{"latE6": 24850000, "lonE6": 89370000}},
+		"storage":  "ambient", "storageTempC": 25, "harvestedOn": "2026-11-01",
+		"details": map[string]any{"category": "surplus", "chainStage": "warehouse", "region": "Rajshahi", "reason": "price_collapse", "recurrence": "once"}}
+	r := e.call("POST", "/api/v1/rescue/lots", farmer, lot)
+	var lv rescue.LotView
+	json.Unmarshal(r.Data, &lv)
+	if r.Status != 201 || lv.Freshness.Status == "" || lv.Details.Region != "Rajshahi" || lv.Kind != "live" {
+		t.Fatalf("intake %d %s", r.Status, r.Data)
+	}
+	lot["details"] = map[string]any{"chainStage": "shop"}
+	if r := e.call("POST", "/api/v1/rescue/lots", farmer, lot); r.Status != 422 {
+		t.Fatalf("bad chain stage %d", r.Status)
+	}
+	// Feed carries the record fields and freshness.
+	r = e.call("GET", "/api/v1/rescue/feed", "", nil)
+	if r.Status != 200 || !strings.Contains(string(r.Data), `"region":"Rajshahi"`) || !strings.Contains(string(r.Data), `"freshness"`) {
+		t.Fatalf("feed %s", r.Data)
+	}
+	// Confirm: owner only.
+	if r := e.call("POST", "/api/v1/rescue/lots/"+lv.ID+"/confirm", buyer, nil); r.Status != 404 {
+		t.Fatalf("other confirms %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/lots/"+lv.ID+"/confirm", farmer, map[string]any{"kgLeft": 90000}); r.Status != 200 || !strings.Contains(string(r.Data), `"kg":90000`) {
+		t.Fatalf("confirm %d %s", r.Status, r.Data)
+	}
+	// Market check is public and shows no owner or exact place.
+	r = e.call("GET", "/api/v1/rescue/lots/"+lv.ID+"/insight", "", nil)
+	if r.Status != 200 || strings.Contains(string(r.Data), "farmer-a") || strings.Contains(string(r.Data), "Bogura") || !strings.Contains(string(r.Data), `"kind":"reference"`) {
+		t.Fatalf("insight %d %s", r.Status, r.Data)
+	}
+	// Share, board, take.
+	if r := e.call("POST", "/api/v1/rescue/lots/"+lv.ID+"/share", ops, map[string]any{"askCentsPerT": 25000}); r.Status != 403 {
+		t.Fatalf("operator shares %d", r.Status)
+	}
+	r = e.call("POST", "/api/v1/rescue/lots/"+lv.ID+"/share", farmer, map[string]any{"askCentsPerT": 25000})
+	var l rescue.Listing
+	json.Unmarshal(r.Data, &l)
+	if r.Status != 201 || l.Symbol != "FX-WHT-SPOT" || l.ContractLots != 1 {
+		t.Fatalf("share %d %s", r.Status, r.Data)
+	}
+	r = e.call("GET", "/api/v1/rescue/exchange-board?symbol=FX-WHT-SPOT", "", nil)
+	if r.Status != 200 || !strings.Contains(string(r.Data), l.ID) || strings.Contains(string(r.Data), "farmer-a") {
+		t.Fatalf("board %s", r.Data)
+	}
+	if r := e.call("GET", "/api/v1/rescue/listings", farmer, nil); r.Status != 200 || !strings.Contains(string(r.Data), l.ID) {
+		t.Fatalf("mine %s", r.Data)
+	}
+	if r := e.call("POST", "/api/v1/rescue/listings/"+l.ID+"/take", "", nil); r.Status != 401 {
+		t.Fatalf("anonymous take %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/listings/"+l.ID+"/take", buyer, map[string]any{"kg": 40000}); r.Status != 201 {
+		t.Fatalf("take %d %s", r.Status, r.Error)
+	}
+	if r := e.call("POST", "/api/v1/rescue/listings/"+l.ID+"/withdraw", buyer, nil); r.Status != 404 {
+		t.Fatalf("buyer withdraws %d", r.Status)
+	}
+	if r := e.call("POST", "/api/v1/rescue/listings/"+l.ID+"/withdraw", farmer, nil); r.Status != 200 {
+		t.Fatalf("withdraw %d", r.Status)
+	}
+	if r := e.call("GET", "/api/v1/rescue/catalog", "", nil); !strings.Contains(string(r.Data), `"symbol":"FX-WHT-SPOT"`) || !strings.Contains(string(r.Data), `"confirmEveryHours":24`) {
+		t.Fatalf("catalog %s", r.Data)
+	}
+}

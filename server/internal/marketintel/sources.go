@@ -99,6 +99,10 @@ func (s *Service) Sources() []Source {
 			On: live, Needs: "nothing (free, no key)", License: "CC BY 4.0",
 			Attribution: "Source: FAO. FAOSTAT, Producer Prices. Rome", URL: "https://www.fao.org/faostat/en/#data/PP",
 			Every: 7 * 24 * time.Hour, fetch: fetchNothing, load: faoLoader("PP")},
+		{ID: "faostat-scl", Name: "FAOSTAT Supply Utilization Accounts", Provides: "yearly loss (harvest to retail), imports, exports, processing and feed use of every farm product in every country, tonnes, since 2014 (No Harvest Wasted history and demand markets)",
+			On: live, Needs: "nothing (free, no key)", License: "CC BY 4.0",
+			Attribution: "Source: FAO. FAOSTAT, Supply Utilization Accounts. Rome", URL: "https://www.fao.org/faostat/en/#data/SCL",
+			Every: 7 * 24 * time.Hour, fetch: fetchNothing, load: faoLoader("SCL")},
 	}
 }
 

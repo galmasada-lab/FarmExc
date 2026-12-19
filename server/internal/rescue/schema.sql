@@ -149,3 +149,26 @@ CREATE INDEX IF NOT EXISTS rescue_alerts_account ON rescue_alerts (account, id);
 -- Shipment passport: a public code (the QR) per shipment, issued on request by a party.
 ALTER TABLE rescue_shipments ADD COLUMN IF NOT EXISTS passport text NOT NULL DEFAULT '';
 CREATE UNIQUE INDEX IF NOT EXISTS rescue_shipments_passport ON rescue_shipments (passport) WHERE passport <> '';
+
+-- Live & Freshness (freshness.go): the seller's last report or confirmation, and the No Harvest
+-- Wasted record fields (category, chain stage, region, reason, recurrence).
+ALTER TABLE rescue_lots ADD COLUMN IF NOT EXISTS updated_ms bigint NOT NULL DEFAULT 0;
+ALTER TABLE rescue_lots ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '{}';
+UPDATE rescue_lots SET updated_ms = created_ms WHERE updated_ms = 0;
+
+-- Exchange sharing (exchange.go): live lots listed on the exchange's rescue board.
+CREATE TABLE IF NOT EXISTS rescue_exchange_shares (
+    seq         bigserial PRIMARY KEY,
+    id          text   NOT NULL UNIQUE,
+    lot_id      text   NOT NULL REFERENCES rescue_lots (id),
+    owner       text   NOT NULL,
+    symbol      text   NOT NULL DEFAULT '',
+    kg          bigint NOT NULL CHECK (kg >= 0),
+    ask_cents_t bigint NOT NULL CHECK (ask_cents_t > 0),
+    state       text   NOT NULL CHECK (state IN ('listed', 'withdrawn', 'sold')),
+    expires_ms  bigint NOT NULL,
+    created_ms  bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rescue_exchange_shares_listed ON rescue_exchange_shares (symbol, seq) WHERE state = 'listed';
+CREATE INDEX IF NOT EXISTS rescue_exchange_shares_owner ON rescue_exchange_shares (owner, seq);
+CREATE UNIQUE INDEX IF NOT EXISTS rescue_exchange_shares_one_per_lot ON rescue_exchange_shares (lot_id) WHERE state = 'listed';

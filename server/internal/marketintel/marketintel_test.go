@@ -524,7 +524,7 @@ func TestSyncStoresAndServes(t *testing.T) {
 		}
 	}
 	st, err := s.Status(ctx)
-	if err != nil || len(st) != 16 {
+	if err != nil || len(st) != 17 {
 		t.Fatalf("status %+v %v", st, err)
 	}
 	for _, x := range st {

@@ -403,6 +403,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		l.Close()
 		return nil, nil, fmt.Errorf("marketintel: %w", err)
 	}
+	rescueSvc.Reference = mi // FAOSTAT history and demand markets for the No Harvest Wasted market check
 	// Easy farmer onboarding: phone sign-in, the ladder to verified seller, the assistant.
 	farmerCfg := onboard.FromEnv(os.Getenv)
 	keyMAC := hmac.New(sha256.New, c.Secret)
