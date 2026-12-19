@@ -5,6 +5,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +67,9 @@ func TestParseTW(t *testing.T) {
 	o := obs[0]
 	if o.Country != "TW" || o.Currency != "TWD" || o.Unit != "kg" || o.Freq != "D" || o.Period != "2026-12-18" || o.Market == "" {
 		t.Fatalf("%+v", o)
+	}
+	if o.Market != "Taipei 2" {
+		t.Fatalf("market in English: %q", o.Market)
 	}
 	if s := find(obs, "草莓"); s == nil || s.FAO != 544 || s.Value <= 0 {
 		t.Fatalf("strawberry %+v", s)
@@ -243,5 +248,39 @@ func TestFetchDailyServers(t *testing.T) {
 	}
 	if ukCSV.Find([]byte(`"url":"https://assets.publishing.service.gov.uk/media/x/fruitvegprices-261207.csv"`)) == nil {
 		t.Fatal("uk link")
+	}
+}
+
+func TestFAONamesMatchCatalogue(t *testing.T) {
+	b, err := os.ReadFile("../../../web/data/products/items.psv")
+	if err != nil {
+		t.Skip("catalogue not found:", err)
+	}
+	n := 0
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l == "" || strings.HasPrefix(l, "#") {
+			continue
+		}
+		f := strings.Split(l, "|")
+		code, _ := strconv.Atoi(f[0])
+		if faoNames[code] != f[3] {
+			t.Errorf("%d: %q, catalogue says %q (regenerate faonames.go)", code, faoNames[code], f[3])
+		}
+		n++
+	}
+	if n != len(faoNames) {
+		t.Errorf("%d catalogue items, %d names", n, len(faoNames))
+	}
+	for _, tbl := range []map[string]int{faoTW, faoMY, faoTR} {
+		for k, c := range tbl {
+			if faoNames[c] == "" {
+				t.Errorf("%s → %d has no product page", k, c)
+			}
+		}
+	}
+	for _, r := range faoEN {
+		if r.code != 0 && faoNames[r.code] == "" {
+			t.Errorf("%q → %d has no product page", r.words, r.code)
+		}
 	}
 }

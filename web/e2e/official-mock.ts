@@ -75,15 +75,15 @@ const COUNTRY_COVER = [
 
 // Daily national prices (Taiwan wholesale markets, Malaysia PriceCatcher), joined to product pages by FAO code.
 const DAILY = [
-  { source: "tw-moa", country: "TW", market: "台北一", commodity: "tomatoes", item: "番茄-牛番茄", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
-    latest: { period: "2026-12-18", value: 2180 }, previous: { period: "2026-12-17", value: 2050 }, since: "2026-11-04", points: 40, fao: 388,
+  { source: "tw-moa", country: "TW", market: "Taipei 1", commodity: "tomatoes", item: "番茄-牛番茄", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
+    latest: { period: "2026-12-18", value: 2180 }, previous: { period: "2026-12-17", value: 2050 }, since: "2026-11-04", points: 40, fao: 388, name: "Tomatoes",
     attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
-  { source: "tw-moa", country: "TW", market: "台北二", commodity: "tomatoes", item: "番茄-黑柿", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
-    latest: { period: "2026-12-18", value: 2880 }, since: "2026-11-04", points: 40, fao: 388, attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
-  { source: "tw-moa", country: "TW", market: "台北一", commodity: "vegetables", item: "甘藍-初秋", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
-    latest: { period: "2026-12-18", value: 1540 }, since: "2026-11-04", points: 40, fao: 358, attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
+  { source: "tw-moa", country: "TW", market: "Taipei 2", commodity: "tomatoes", item: "番茄-黑柿", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
+    latest: { period: "2026-12-18", value: 2880 }, since: "2026-11-04", points: 40, fao: 388, name: "Tomatoes", attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
+  { source: "tw-moa", country: "TW", market: "Taipei 1", commodity: "vegetables", item: "甘藍-初秋", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
+    latest: { period: "2026-12-18", value: 1540 }, since: "2026-11-04", points: 40, fao: 358, name: "Cabbages", attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
   { source: "my-pricecatcher", country: "MY", market: "National median", commodity: "tomatoes", item: "TOMATO", stage: "retail", unit: "kg", currency: "MYR", freq: "D",
-    latest: { period: "2026-12-17", value: 775 }, since: "2026-11-17", points: 30, fao: 388,
+    latest: { period: "2026-12-17", value: 775 }, since: "2026-11-17", points: 30, fao: 388, name: "Tomatoes",
     attribution: "Source: PriceCatcher, Ministry of Domestic Trade and Cost of Living (KPDN), via data.gov.my" },
 ];
 

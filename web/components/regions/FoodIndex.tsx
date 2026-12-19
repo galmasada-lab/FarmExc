@@ -227,6 +227,7 @@ export function SeriesTable({
   label,
   where,
   market,
+  names,
 }: {
   rows: OfficialSeries[];
   w: Words;
@@ -235,6 +236,8 @@ export function SeriesTable({
   label: string;
   where?: boolean;
   market?: boolean;
+  /** Product names in the reader's language by FAOSTAT code; prices named in another language show this first. */
+  names?: Record<number, string>;
 }) {
   return (
     <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${label} (${w.item})`}>
@@ -263,7 +266,16 @@ export function SeriesTable({
                 )}
                 {market && !where && <td className="py-1.5 pe-3">{s.market || (s.source === "fao-ffpi" || s.source === "worldbank-pink" ? countryName("WLD", lang) : countryName(s.country, lang))}</td>}
                 <td className="py-1.5 pe-3">
-                  {s.item}
+                  {s.fao && (names?.[s.fao] ?? s.name) ? (
+                    <>
+                      {names?.[s.fao] ?? s.name}
+                      <span className="block text-xs text-muted" lang="und" dir="auto" data-testid="original-name">
+                        {s.item}
+                      </span>
+                    </>
+                  ) : (
+                    s.item
+                  )}
                   {s.stage && s.stage !== "world" ? <span className="text-muted"> · {s.stage}</span> : null}
                 </td>
                 <td className="py-1.5 pe-3 text-end font-mono tabular-nums" dir="ltr">

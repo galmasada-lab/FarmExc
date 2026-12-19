@@ -496,7 +496,7 @@ function DailyPrices({ code, rows, lang, w, catalogue }: { code: string; rows: O
                 </a>
               )}
             </h3>
-            <SeriesTable rows={g.series.slice(0, SHOW)} w={w} lang={lang} testid={`c-daily-${g.fao}`} label={name} market />
+            <SeriesTable rows={g.series.slice(0, SHOW)} w={w} lang={lang} testid={`c-daily-${g.fao}`} label={name} market names={{ [g.fao]: name }} />
           </div>
         );
       })}
