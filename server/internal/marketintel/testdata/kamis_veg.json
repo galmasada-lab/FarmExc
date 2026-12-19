@@ -1,0 +1,7 @@
+{"condition":[{"p_product_cls_code":"02","p_country_code":"","p_regday":"2026-12-18","p_convert_kg_yn":"Y","p_category_code":"200","p_cert_key":"x","p_cert_id":"y","p_returntype":"json"}],
+"data":{"error_code":"000","item":[
+{"item_name":"배추","item_code":"211","kind_name":"월동(1포기)","kind_code":"06","rank":"상품","rank_code":"04","unit":"1포기","day1":"당일","dpr1":"3,120","day2":"1일전","dpr2":"3,050","day3":"1개월전","dpr3":"2,900","day4":"1년전","dpr4":"2,700","day5":"평년","dpr5":"2,800"},
+{"item_name":"방울토마토","item_code":"422","kind_name":"방울토마토(1kg)","kind_code":"01","rank":"상품","rank_code":"04","unit":"1kg","day1":"당일","dpr1":"7,840","day2":"1일전","dpr2":"7,700","day3":"1개월전","dpr3":"-","day4":"1년전","dpr4":"-","day5":"평년","dpr5":"-"},
+{"item_name":"무","item_code":"231","kind_name":"월동(1개)","kind_code":"06","rank":"상품","rank_code":"04","unit":"1개","day1":"당일","dpr1":"-","day2":"1일전","dpr2":"1,500","day3":"1개월전","dpr3":"-","day4":"1년전","dpr4":"-","day5":"평년","dpr5":"-"},
+{"item_name":"깐마늘(국산)","item_code":"258","kind_name":"깐마늘(국산)(1kg)","kind_code":"01","rank":"상품","rank_code":"04","unit":"1kg","day1":"당일","dpr1":"9,800","day2":"1일전","dpr2":[],"day3":"1개월전","dpr3":"-","day4":"1년전","dpr4":"-","day5":"평년","dpr5":"-"}
+]}}

@@ -17,7 +17,7 @@ func lookback(src string) time.Duration {
 	switch src {
 	case "eu-agrifood", "eu-agrifood-sectors", "agmarknet", "usda-nass", "usda-mmn", "uk-defra":
 		return 70 * 24 * time.Hour
-	case "tw-moa", "tr-izmir", "my-pricecatcher", "hk-afcd":
+	case "tw-moa", "tr-izmir", "my-pricecatcher", "hk-afcd", "kr-kamis":
 		return 7 * 24 * time.Hour
 	case "usda-psd":
 		return 2 * 366 * 24 * time.Hour
@@ -36,6 +36,8 @@ func (s *Service) since(ctx context.Context, src string) time.Time {
 			return s.Now().UTC().AddDate(0, 0, -45) // one request per day: start with six weeks
 		case "my-pricecatcher":
 			return s.Now().UTC().AddDate(0, -1, 0)
+		case "kr-kamis":
+			return s.Now().UTC().AddDate(0, 0, -30) // ten requests per day
 		case "eu-agrifood", "eu-agrifood-sectors":
 			return time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC) // the API answers in one go; keep it sane
 		case "usda-nass", "usda-psd":
