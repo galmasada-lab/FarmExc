@@ -5,7 +5,7 @@ import { compact, getFAOProduct, getFAOProductCountry, grouped, ITEM_COMMODITY, 
 import type { ItemRef } from "@/lib/catalogue";
 import { frontContract, todayUTC } from "@/lib/market";
 import { formatCents } from "@/lib/money";
-import { commodityLabel, getOfficialLatest, hundredths, type OfficialSeries } from "@/lib/official";
+import { commodityLabel, getOfficialLatest, hundredths, mergeSeries, type OfficialSeries } from "@/lib/official";
 import { PRODUCTS } from "@/lib/products";
 import { PWORDS, type PWords } from "@/lib/productsI18n";
 import { countryName, countryParam } from "@/lib/regions";
@@ -301,21 +301,21 @@ function Markets({ item, cc, lang, w, p }: { item: ItemRef; cc?: string; lang: s
   const commodity = ITEM_COMMODITY[item.code];
   const rescue = ITEM_RESCUE[item.code];
   const exchange = ITEM_EXCHANGE[item.code] ?? [];
-  const [official, setOfficial] = useState<Load<OfficialSeries[]>>(commodity ? null : []);
+  const [official, setOfficial] = useState<Load<OfficialSeries[]>>(null);
   const [lots, setLots] = useState<Load<FeedItem[]>>(rescue ? null : []);
   const market = useInstruments();
   useEffect(() => {
-    if (commodity) {
-      getOfficialLatest({ commodity, country: cc }, 300)
-        .then(setOfficial)
-        .catch(() => setOfficial("error"));
-    }
+    // Prices named for this exact product (daily national markets, in any language), then the
+    // commodity group's series that are not about another product.
+    Promise.all([getOfficialLatest({ fao: item.code, country: cc }, 300), commodity ? getOfficialLatest({ commodity, country: cc }, 300) : Promise.resolve([])])
+      .then(([own, group]) => setOfficial(mergeSeries(own, group.filter((s) => !s.fao || s.fao === item.code))))
+      .catch(() => setOfficial("error"));
     if (rescue) {
       getFeed()
         .then((f) => setLots(f.filter((l) => l.product === rescue && (!cc || l.country === cc))))
         .catch(() => setLots("error"));
     }
-  }, [commodity, rescue, cc]);
+  }, [item.code, commodity, rescue, cc]);
   const prices = Array.isArray(official) ? official.filter((s) => s.source !== "usda-psd") : [];
   const supply = Array.isArray(official) && !cc ? official.filter((s) => s.source === "usda-psd") : [];
   const today = todayUTC();

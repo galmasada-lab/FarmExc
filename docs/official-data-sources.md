@@ -154,3 +154,42 @@ country produces, linking back.
   (`web/lib/fao.ts` ITEM_COMMODITY), FarmExc contracts (ITEM_EXCHANGE) and rescue lots (ITEM_RESCUE).
 - Not yet: trade flows per country (FAOSTAT TCL is 270 MB; UN Comtrade needs a paid licence) and
   FAO food balance sheets (supply, food, feed, losses per country).
+
+## Daily national prices (December 2026)
+
+Owner's point (19 Dec 2026): many governments publish daily wholesale or retail prices per product.
+Researched which of them are free, machine-readable and open for commercial reuse, and wired
+those in. Every price is joined to its product page by FAOSTAT item code (`faomap.go`, one name
+table per language: English, Chinese, Malay, Turkish), so `/products/tomatoes/` shows Taiwan's
+番茄, Malaysia's TOMATO and Izmir's DOMATES side by side.
+
+| Source id | Country | What | Freq | Licence | First run measured 19 Dec 2026 |
+|---|---|---|---|---|---|
+| `tw-moa` | Taiwan | Wholesale fruit and veg, 22 markets (data.moa.gov.tw FarmTransData) | daily | Open Government Data Licence 1.0 | 89,575 rows / 45 days, 53 products |
+| `my-pricecatcher` | Malaysia | Retail prices from ~2,800 shops (KPDN PriceCatcher, data.gov.my); national median kept | daily | CC BY 4.0 | 1,474 rows, 35 products |
+| `hk-afcd` | Hong Kong | Wholesale live pigs, cattle, chickens, eggs, vegetables (AFCD CSV, last 10 days) | daily | DATA.GOV.HK terms | 433 rows, 11 products |
+| `tr-izmir` | Turkey | Izmir wholesale market (hal), ~150 fruit and veg (openapi.izmir.bel.tr) | daily | Izmir open data licence (CC BY 4.0 based) | not reachable from the build container; parser tested on the published format |
+| `uk-defra` | United Kingdom | Wholesale fruit and veg, UK markets (DEFRA CSV via GOV.UK content API) | weekly | Open Government Licence v3 | 17,426 rows since 2017, 25 products |
+| `eu-agrifood-sectors` | all 27 EU states | Beef, pig carcass, chicken, eggs, dairy, oilseeds, rice, olive oil (one request per state: all 27 at once is >90 MB) | weekly | EU reuse policy | 88,149 rows |
+| `usda-mmn` (widened) | US, every state | With `FARMEXC_USDA_MMN_REPORTS` unset or `all`: every cash-market report published in the last 10 days (terminal and shipping-point produce, livestock auctions, grain bids), up to 400 | daily | public domain | needs the owner's key on the server |
+
+`eu-agrifood` cereals now default to all 27 member states too.
+
+API: `GET /api/v1/official/prices?fao=388[&country=TW][&freq=D]`, `GET /api/v1/official/daily`
+(countries and products with a daily price in the last 14 days). Pages: product pages list
+daily prices first; country pages have a "Daily market prices" block per product linking to
+`/products/{slug}/?c=XX`; `/countries/` lists the countries with daily prices.
+
+Checked and not wired (yet):
+
+- **Colombia SIPSA (DANE)**: daily wholesale prices, SOAP web service on plain HTTP
+  (appweb.dane.gov.co); next candidate, needs testing from the server.
+- **France RNM (FranceAgriMer)**: daily quotes exist, but the open file on data.gouv.fr was last
+  updated June 2026; the live site is not an API.
+- **South Korea KAMIS**, **India Agmarknet (data.gov.in)**, **Japan e-Stat**: free API keys
+  (owner signup); data.gov.in already dropped (Indian phone only).
+- **Mexico SNIIM, Kenya KAMIS, Brazil CEAGESP, Israel Plants Board, Philippines DA,
+  Indonesia Panel Harga, Chile ODEPA, Argentina MCBA, Bangladesh DAM, Nepal Kalimati**:
+  published as web pages or PDFs without an open-data licence statement; scraping them would
+  need each licence checked first.
+- **Non-EU Europe** (Norway, Switzerland, Ukraine, Serbia): no free daily feed found.

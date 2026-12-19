@@ -1,0 +1,8 @@
+{"BultenTarihi":"2026-12-18T00:00:00","HalFiyatListesi":[
+{"OrtalamaUcret":125,"MalAdi":"ANANAS","Birim":"ADET","AsgariUcret":100,"AzamiUcret":150,"MalId":53,"tarih":null,"HalTuru":1,"MalTipId":3,"MalTipAdi":"İTHAL","Gorsel":"x.jpg"},
+{"OrtalamaUcret":65,"MalAdi":"ARMUT  DEVECI","Birim":"KG","AsgariUcret":30,"AzamiUcret":100,"MalId":199,"tarih":null,"HalTuru":1,"MalTipId":2,"MalTipAdi":"MEYVE","Gorsel":"y.jpg"},
+{"OrtalamaUcret":42.5,"MalAdi":"DOMATES SALKIM","Birim":"KG","AsgariUcret":30,"AzamiUcret":55,"MalId":47,"tarih":null,"HalTuru":1,"MalTipId":1,"MalTipAdi":"SEBZE","Gorsel":"z.jpg"},
+{"OrtalamaUcret":null,"MalAdi":"CENNET ELMASI","Birim":"KG","AsgariUcret":20,"AzamiUcret":40,"MalId":48,"tarih":null,"HalTuru":1,"MalTipId":2,"MalTipAdi":"MEYVE","Gorsel":""},
+{"OrtalamaUcret":5,"MalAdi":"Y.MAYDONOZ","Birim":"BAĞ","AsgariUcret":3,"AzamiUcret":7,"MalId":49,"tarih":null,"HalTuru":1,"MalTipId":1,"MalTipAdi":"SEBZE","Gorsel":""},
+{"OrtalamaUcret":0,"MalAdi":"KARPUZ","Birim":"KG","AsgariUcret":0,"AzamiUcret":0,"MalId":50,"tarih":null,"HalTuru":1,"MalTipId":1,"MalTipAdi":"SEBZE","Gorsel":""}
+]}

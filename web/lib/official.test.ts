@@ -22,3 +22,23 @@ describe("official", () => {
     expect(unitLabel({ unit: "%" })).toBe("%");
   });
 });
+
+describe("mergeSeries", () => {
+  it("drops repeats and puts daily prices first", async () => {
+    const { mergeSeries } = await import("./official");
+    const s = (source: string, freq: "D" | "W" | "M", period: string) => ({
+      source,
+      country: "TW",
+      commodity: "tomatoes",
+      item: "番茄",
+      unit: "kg",
+      freq,
+      latest: { period, value: 1 },
+      since: period,
+      points: 1,
+      attribution: "",
+    });
+    const out = mergeSeries([s("tw-moa", "D", "2026-12-18")], [s("wfp", "M", "2026-12-01"), s("tw-moa", "D", "2026-12-18"), s("eu", "W", "2026-12-07")]);
+    expect(out.map((x) => x.source)).toEqual(["tw-moa", "eu", "wfp"]);
+  });
+});

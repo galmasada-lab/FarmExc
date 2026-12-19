@@ -73,7 +73,34 @@ const COUNTRY_COVER = [
   { country: "FR", series: 1, sources: ["eu-agrifood"], latest: "2026-12-07" },
 ];
 
+// Daily national prices (Taiwan wholesale markets, Malaysia PriceCatcher), joined to product pages by FAO code.
+const DAILY = [
+  { source: "tw-moa", country: "TW", market: "台北一", commodity: "tomatoes", item: "番茄-牛番茄", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
+    latest: { period: "2026-12-18", value: 2180 }, previous: { period: "2026-12-17", value: 2050 }, since: "2026-11-04", points: 40, fao: 388,
+    attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
+  { source: "tw-moa", country: "TW", market: "台北二", commodity: "tomatoes", item: "番茄-黑柿", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
+    latest: { period: "2026-12-18", value: 2880 }, since: "2026-11-04", points: 40, fao: 388, attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
+  { source: "tw-moa", country: "TW", market: "台北一", commodity: "vegetables", item: "甘藍-初秋", stage: "wholesale", unit: "kg", currency: "TWD", freq: "D",
+    latest: { period: "2026-12-18", value: 1540 }, since: "2026-11-04", points: 40, fao: 358, attribution: "Source: Ministry of Agriculture, Taiwan (data.moa.gov.tw)" },
+  { source: "my-pricecatcher", country: "MY", market: "National median", commodity: "tomatoes", item: "TOMATO", stage: "retail", unit: "kg", currency: "MYR", freq: "D",
+    latest: { period: "2026-12-17", value: 775 }, since: "2026-11-17", points: 30, fao: 388,
+    attribution: "Source: PriceCatcher, Ministry of Domestic Trade and Cost of Living (KPDN), via data.gov.my" },
+];
+
+const DAILY_COVER = {
+  countries: [
+    { country: "TW", products: 2, series: 3, latest: "2026-12-18", sources: ["tw-moa"] },
+    { country: "MY", products: 1, series: 1, latest: "2026-12-17", sources: ["my-pricecatcher"] },
+  ],
+  products: 2,
+  series: 4,
+};
+
 function latestBy(q: URLSearchParams): unknown[] {
+  const fao = Number(q.get("fao") ?? 0);
+  const cc = (q.get("country") ?? "").toUpperCase();
+  if (fao) return DAILY.filter((s) => s.fao === fao && (!cc || s.country === cc));
+  if (q.get("freq") === "D") return DAILY.filter((s) => s.country === cc);
   const commodity = q.get("commodity");
   if (commodity) return SERIES[commodity] ?? [];
   const src = q.get("source");
@@ -81,7 +108,7 @@ function latestBy(q: URLSearchParams): unknown[] {
   if (src === "worldbank-pink") return PINK;
   if (src === "wfp") return WFP;
   const c = (q.get("country") ?? "").toUpperCase();
-  if (c) return [...WFP, ...(SERIES.wheat as { country: string }[])].filter((s) => (s as { country: string }).country === c);
+  if (c) return [...WFP, ...(SERIES.wheat as { country: string }[]), ...DAILY].filter((s) => (s as { country: string }).country === c);
   return [];
 }
 
@@ -164,6 +191,8 @@ export async function handleOfficial(route: Route, url: URL): Promise<boolean> {
       return ok(route, COMMODITIES).then(() => true);
     case "/api/v1/official/sources":
       return ok(route, SOURCES).then(() => true);
+    case "/api/v1/official/daily":
+      return ok(route, DAILY_COVER).then(() => true);
     case "/api/v1/official/countries":
       return ok(route, COUNTRY_COVER).then(() => true);
     case "/api/v1/official/prices":

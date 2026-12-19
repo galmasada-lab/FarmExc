@@ -364,6 +364,26 @@ func upstream(t *testing.T) (*httptest.Server, *[]string) {
 			fmt.Fprint(w, agmarkJSON)
 		case strings.HasPrefix(r.URL.Path, "/faostat/"):
 			faoUpstream(t, w, r)
+		case strings.HasPrefix(r.URL.Path, "/eu/api/pigmeat/prices"):
+			w.Write(fixture(t, "eu_pigmeat.json"))
+		case strings.HasPrefix(r.URL.Path, "/eu/api/dairy/prices"):
+			w.Write(fixture(t, "eu_dairy.json"))
+		case strings.HasPrefix(r.URL.Path, "/eu/api/"):
+			w.Write([]byte("[]"))
+		case r.URL.Path == "/tw/Service/OpenData/FromM/FarmTransData.aspx":
+			w.Write(fixture(t, "tw_trans.json"))
+		case r.URL.Path == "/my/lookup_item.csv":
+			w.Write(fixture(t, "my_items.csv"))
+		case r.URL.Path == "/my/pricecatcher_2026-12.csv":
+			w.Write(fixture(t, "my_prices.csv"))
+		case r.URL.Path == "/hk.csv":
+			w.Write(fixture(t, "hk_afcd.csv"))
+		case strings.HasPrefix(r.URL.Path, "/izmir/api/ibb/halfiyatlari/sebzemeyve/"):
+			w.Write(fixture(t, "izmir_hal.json"))
+		case r.URL.Path == "/uk":
+			fmt.Fprintf(w, `{"details":{"attachments":[{"url":"%s/media/x/fruitvegprices-261207.csv"}]}}`, srv.URL)
+		case r.URL.Path == "/media/x/fruitvegprices-261207.csv":
+			w.Write(fixture(t, "uk_defra.csv"))
 		default:
 			http.NotFound(w, r)
 		}
@@ -380,6 +400,7 @@ func testService(t *testing.T, db *sql.DB, base string, now time.Time) *Service 
 	c.EUURL, c.HDXURL, c.FAOURL, c.WBPage = base+"/eu", base+"/hdx", base+"/fao.csv", base+"/wb"
 	c.NASSURL, c.FASURL, c.INURL, c.MMNURL = base+"/nass", base+"/fas", base+"/in", base+"/mmn"
 	c.FAOSTATURL = base + "/faostat"
+	c.TWURL, c.MYURL, c.HKURL, c.IzmirURL, c.UKPage = base+"/tw", base+"/my", base+"/hk.csv", base+"/izmir", base+"/uk"
 	return New(c, db, nil, func() time.Time { return now }, nil)
 }
 
@@ -463,6 +484,32 @@ func TestSyncStoresAndServes(t *testing.T) {
 	if err != nil || len(h) != 2 || h[0].Period != "2026-11-23" || h[1].Value != 23965 {
 		t.Fatalf("history %+v %v", h, err)
 	}
+	// Product pages: every source's tomato, whatever language it names it in.
+	tom, err := s.Latest(ctx, Filter{FAO: 388}, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := map[string]bool{}
+	for _, x := range tom {
+		tc[x.Country] = true
+		if x.FAO != 388 {
+			t.Fatalf("tomato filter %+v", x)
+		}
+	}
+	for _, c := range []string{"MY", "HK", "TR", "GB"} {
+		if !tc[c] {
+			t.Errorf("tomato from %s missing: %v", c, tc)
+		}
+	}
+	if tw, err := s.Latest(ctx, Filter{Country: "TW", Freq: "D"}, 50); err != nil || len(tw) == 0 || tw[0].Commodity == "" {
+		t.Fatalf("Taiwan daily %v %+v", err, tw)
+	}
+	s.Now = func() time.Time { return time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC) }
+	dc, err := s.DailyCoverage(ctx)
+	if err != nil || dc.Products == 0 || len(dc.Countries) < 4 {
+		t.Fatalf("daily coverage %+v %v", dc, err)
+	}
+	s.Now = func() time.Time { return now }
 	cs, err := s.Commodities(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -477,7 +524,7 @@ func TestSyncStoresAndServes(t *testing.T) {
 		}
 	}
 	st, err := s.Status(ctx)
-	if err != nil || len(st) != 10 {
+	if err != nil || len(st) != 16 {
 		t.Fatalf("status %+v %v", st, err)
 	}
 	for _, x := range st {

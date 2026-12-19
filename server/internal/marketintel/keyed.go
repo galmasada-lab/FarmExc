@@ -253,11 +253,22 @@ func fetchMMN(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
 		return nil, ErrOff
 	}
 	slugs := s.Cfg.MMNReports
-	if len(slugs) == 0 {
+	if len(slugs) == 0 || (len(slugs) == 1 && slugs[0] == "ALL") {
+		// Every daily market report USDA publishes (terminal and shipping-point fruit and
+		// vegetables, livestock auctions, grain bids, in every state), plus the defaults.
 		slugs = mmnReports
+		if found, err := s.mmnDaily(ctx); err != nil {
+			s.Log.Warn("marketintel mmn report list", "err", err)
+		} else {
+			slugs = mergeSlugs(slugs, found)
+		}
 	}
-	if earliest := s.Now().UTC().AddDate(-1, 0, 0); since.Before(earliest) {
-		since = earliest // the API answers per day; a year is plenty for the first run
+	earliest := s.Now().UTC().AddDate(-1, 0, 0) // the API answers per day; a year is plenty for the first run
+	if len(slugs) > 20 {
+		earliest = s.Now().UTC().AddDate(0, 0, -60) // hundreds of reports: two months to start
+	}
+	if since.Before(earliest) {
+		since = earliest
 	}
 	span := since.Format("01/02/2006") + ":" + s.Now().UTC().Format("01/02/2006")
 	auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(s.Cfg.MMNKey+":"))
@@ -284,6 +295,89 @@ func fetchMMN(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
 		s.Log.Warn("marketintel mmn", "problems", strings.Join(problems, "; "))
 	}
 	return out, nil
+}
+
+// mmnMarketTypes are the market types of daily cash-price reports.
+var mmnMarketTypes = []string{"terminal", "shipping point", "auction", "grain", "point of sale", "direct", "retail", "f.o.b", "fob", "national"}
+
+// mmnDaily lists the reports published in the last ten days whose market type is a cash market.
+func (s *Service) mmnDaily(ctx context.Context) ([]string, error) {
+	auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(s.Cfg.MMNKey+":"))
+	b, err := s.get(ctx, s.Cfg.MMNURL+"/services/v1.2/reports", map[string]string{"Authorization": auth, "Accept": "application/json"}, 32<<20)
+	if err != nil {
+		return nil, err
+	}
+	return parseMMNList(b, s.Now().UTC().AddDate(0, 0, -10))
+}
+
+// parseMMNList reads the MARS report list (slug_id, published_date, market_types).
+func parseMMNList(b []byte, after time.Time) ([]string, error) {
+	var rows []map[string]any
+	if err := json.Unmarshal(b, &rows); err != nil {
+		var wrapped struct {
+			Results []map[string]any `json:"results"`
+		}
+		if err2 := json.Unmarshal(b, &wrapped); err2 != nil || wrapped.Results == nil {
+			return nil, fmt.Errorf("report list unreadable")
+		}
+		rows = wrapped.Results
+	}
+	var out []string
+	for _, r := range rows {
+		var slug string
+		switch v := r["slug_id"].(type) {
+		case string:
+			slug = v
+		case float64:
+			slug = strconv.FormatFloat(v, 'f', 0, 64)
+		}
+		pub, _ := r["published_date"].(string)
+		if slug == "" || len(pub) < 10 {
+			continue
+		}
+		t, err := time.Parse("01/02/2006", pub[:10])
+		if err != nil || t.Before(after) {
+			continue
+		}
+		var types []string
+		switch v := r["market_types"].(type) {
+		case []any:
+			for _, x := range v {
+				if s, ok := x.(string); ok {
+					types = append(types, strings.ToLower(s))
+				}
+			}
+		case string:
+			types = append(types, strings.ToLower(v))
+		}
+		ok := false
+		for _, mt := range types {
+			for _, w := range mmnMarketTypes {
+				if strings.Contains(mt, w) {
+					ok = true
+				}
+			}
+		}
+		if ok {
+			out = append(out, slug)
+		}
+	}
+	if len(out) > 400 {
+		out = out[:400]
+	}
+	return out, nil
+}
+
+func mergeSlugs(a, b []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range append(append([]string{}, a...), b...) {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // parseMMN reads one MARS report. Reports differ in their columns, so the common names are

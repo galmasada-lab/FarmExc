@@ -15,8 +15,10 @@ var backfillFrom = time.Date(1960, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func lookback(src string) time.Duration {
 	switch src {
-	case "eu-agrifood", "agmarknet", "usda-nass", "usda-mmn":
+	case "eu-agrifood", "eu-agrifood-sectors", "agmarknet", "usda-nass", "usda-mmn", "uk-defra":
 		return 70 * 24 * time.Hour
+	case "tw-moa", "tr-izmir", "my-pricecatcher", "hk-afcd":
+		return 7 * 24 * time.Hour
 	case "usda-psd":
 		return 2 * 366 * 24 * time.Hour
 	default:
@@ -30,7 +32,11 @@ func (s *Service) since(ctx context.Context, src string) time.Time {
 	_ = s.DB.QueryRowContext(ctx, `SELECT ok_ms FROM ref_sync WHERE source = $1`, src).Scan(&ok)
 	if ok == 0 {
 		switch src {
-		case "eu-agrifood":
+		case "tw-moa", "tr-izmir":
+			return s.Now().UTC().AddDate(0, 0, -45) // one request per day: start with six weeks
+		case "my-pricecatcher":
+			return s.Now().UTC().AddDate(0, -1, 0)
+		case "eu-agrifood", "eu-agrifood-sectors":
 			return time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC) // the API answers in one go; keep it sane
 		case "usda-nass", "usda-psd":
 			return time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -78,6 +84,10 @@ func (s *Service) store(ctx context.Context, obs []Obs, now time.Time) (int, err
 	seen := make(map[key]int, len(obs))
 	uniq := obs[:0:0]
 	for _, o := range obs {
+		if o.FAO == 0 && o.Item != "" && pricesOnly(o.Source) {
+			o.FAO = faoOfEN(o.Item)
+		}
+		o = withFAO(o)
 		if o.Commodity == "" || o.Item == "" || o.Period == "" || o.Unit == "" {
 			continue
 		}
@@ -94,25 +104,35 @@ func (s *Service) store(ctx context.Context, obs []Obs, now time.Time) (int, err
 	for start := 0; start < len(uniq); start += batch {
 		end := min(start+batch, len(uniq))
 		var sb strings.Builder
-		args := make([]any, 0, (end-start)*12)
-		sb.WriteString(`INSERT INTO ref_observations (source, country, market, commodity, item, stage, unit, currency, freq, period, value, fetched_ms) VALUES `)
+		args := make([]any, 0, (end-start)*13)
+		sb.WriteString(`INSERT INTO ref_observations (source, country, market, commodity, item, stage, unit, currency, freq, period, value, fetched_ms, fao) VALUES `)
 		for i, o := range uniq[start:end] {
 			if i > 0 {
 				sb.WriteString(",")
 			}
 			b := len(args)
-			fmt.Fprintf(&sb, "($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d::date,$%d,$%d)", b+1, b+2, b+3, b+4, b+5, b+6, b+7, b+8, b+9, b+10, b+11, b+12)
-			args = append(args, o.Source, o.Country, o.Market, o.Commodity, o.Item, o.Stage, o.Unit, o.Currency, o.Freq, o.Period, o.Value, now.UnixMilli())
+			fmt.Fprintf(&sb, "($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d::date,$%d,$%d,$%d)", b+1, b+2, b+3, b+4, b+5, b+6, b+7, b+8, b+9, b+10, b+11, b+12, b+13)
+			args = append(args, o.Source, o.Country, o.Market, o.Commodity, o.Item, o.Stage, o.Unit, o.Currency, o.Freq, o.Period, o.Value, now.UnixMilli(), o.FAO)
 		}
 		sb.WriteString(` ON CONFLICT (source, country, market, item, stage, unit, period) DO UPDATE SET value = EXCLUDED.value,
-			commodity = EXCLUDED.commodity, currency = EXCLUDED.currency, fetched_ms = EXCLUDED.fetched_ms
-			WHERE ref_observations.value <> EXCLUDED.value OR ref_observations.commodity <> EXCLUDED.commodity`)
+			commodity = EXCLUDED.commodity, currency = EXCLUDED.currency, fetched_ms = EXCLUDED.fetched_ms, fao = EXCLUDED.fao
+			WHERE ref_observations.value <> EXCLUDED.value OR ref_observations.commodity <> EXCLUDED.commodity OR ref_observations.fao <> EXCLUDED.fao`)
 		if _, err := s.DB.ExecContext(ctx, sb.String(), args...); err != nil {
 			return n, fmt.Errorf("store observations: %w", err)
 		}
 		n += end - start
 	}
 	return n, nil
+}
+
+// pricesOnly: sources whose items are prices, so their English names may be joined with a
+// product page (indices, crop condition and supply figures are not).
+func pricesOnly(src string) bool {
+	switch src {
+	case "fao-ffpi", "usda-psd", "usda-nass", "faostat-qcl", "faostat-pp":
+		return false
+	}
+	return true
 }
 
 // SyncAll runs every source that is on, one after the other. Used by `farmexcd marketintel-sync`.
