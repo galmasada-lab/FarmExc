@@ -9,7 +9,7 @@ Resume rule: read `ARCHITECTURE.md` and this file, then continue from the first 
 - New site design (navy and green, market-status ticker, quote board, new home page) and easy farmer sign-up by phone with co-op invites (18 Dec)
 - Official market prices from FAO, WFP, World Bank, EU, USDA and India's Agmarknet, plus weather and crop risk with alerts on rescue lots
 - WhatsApp line ready in 7 languages (off until Gal adds its key); escrow and fee engine; public Bitcoin proof and shipment passport
-- 19 Dec check on the latest code: all 296 screen checks pass (including the pixel comparison) and the go-live rehearsal passes
+- 19 Dec check on the latest code: all screen checks pass (including the pixel comparison, re-checked 19 Dec afternoon) and the go-live rehearsal passes
 
 **Health:** all tests passing; nothing deployed yet (no server)\
 **Next 24 hours:** keep tests green and DEPLOYMENT.md correct; new features only on Gal's request\
@@ -163,6 +163,7 @@ Reference: `docs/research/revenue-streams.md`. Build constraint now: ARCHITECTUR
 - [ ] Logistics go-live (owner's go-ahead): owner opens free accounts (DEPLOYMENT.md Part C) and adds keys; book via a licensed forwarder where acting for others needs a licence; then standing capacity contracts on rescue lanes and freight hedging
 
 ## Log
+- 2026-12-19 (14:12 run): PRs 37–42 merged (food index, country and product pages, daily national prices, KAMIS, No Harvest Wasted freshness/market check). CI green, but the pixel comparison (not in CI) found 154 baselines stale or missing from the new menu links, new pages and the rescue changes; checked by eye and regenerated. Full local Playwright with pixels: all pass.
 - 2026-12-19 (06:12 run): PRs 31–36 merged 18 Dec (Cloudflare DNS, official data feeds, USDA MMN, phone onboarding, WhatsApp line, site redesign), CI green. Locally: full Playwright with the pixel comparison 296 passed; deploy/rehearse.sh passed. Brief rewritten. Owner reminders next due 20 Dec.
 - 2026-12-18 (project thread, farmer onboarding): Easy farmer onboarding, `server/internal/onboard` (docs/farmer-onboarding.md). Join with phone + one-time code (no password), crop and location, then free official prices and weather at once; a three-rung ladder (joined, supplier, verified seller) with a 0-100 confidence score; the assistant fills the profile one question at a time in English, Kiswahili, French and Hebrew on web, SMS and WhatsApp; a phone-joined farmer must be a verified seller (co-op vouch or approved identity check) to report a lot. Co-ops/institutions: invite link per organisation (operator bulk-creates them for the outreach list by ref), list enrollment up to 1,000, vouching. SMS (Africa's Talking) and WhatsApp Cloud API adapters off until keys (owner, paid per message). Pages `/farmers/` ("For farmers" in nav) and `/farmers/org/`; compose sets `FARMEXC_PHONE_DEMO=1` (codes on screen until SMS). All screenshot baselines regenerated for the new nav link.
 - 2026-12-18 (14:12 run): PRs 28–30 (outside agricultural data, /weather/, weather alerts, set-keys for TomorrowNow and Google field mapping) merged, CI green. Full local Playwright with the pixel comparison: 257 passed. Brief updated.
