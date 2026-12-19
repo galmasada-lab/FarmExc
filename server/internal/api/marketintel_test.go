@@ -31,6 +31,9 @@ func (f *fakeMI) History(_ context.Context, fl marketintel.Filter, _ int) ([]mar
 	f.got = fl
 	return []marketintel.Point{{Period: "2026-12-07", Value: 23965}}, nil
 }
+func (f *fakeMI) DailyCoverage(context.Context) (marketintel.Daily, error) {
+	return marketintel.Daily{Countries: []marketintel.DailyCountry{{Country: "TW", Products: 80}}, Products: 120, Series: 900}, nil
+}
 
 func (f *fakeMI) FAOItem(_ context.Context, item int) (*marketintel.FAOProduct, error) {
 	if item != 15 {
@@ -83,6 +86,14 @@ func TestMarketIntelRoutes(t *testing.T) {
 		t.Fatalf("filter %+v", mi.got)
 	}
 	get("/api/v1/official/prices?source=fao-ffpi", 200)
+	get("/api/v1/official/prices?fao=388&country=TW&freq=D", 200)
+	if mi.got.FAO != 388 || mi.got.Freq != "D" || mi.got.Country != "TW" {
+		t.Fatalf("filter %+v", mi.got)
+	}
+	get("/api/v1/official/prices?fao=388&freq=X", 400)
+	if d := get("/api/v1/official/daily", 200)["data"].(map[string]any); d["products"].(float64) != 120 {
+		t.Fatalf("daily %v", d)
+	}
 	get("/api/v1/official/prices?country=KENYA", 400)
 	get("/api/v1/official/history?source=eu-agrifood&country=FR", 400)
 	get("/api/v1/official/history?source=eu-agrifood&country=FR&market=Rouen&item=Milling+wheat&stage=x&unit=t", 200)

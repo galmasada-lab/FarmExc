@@ -73,3 +73,15 @@ test("country page lists what the country produces, linking to product pages", a
   await expect(list.getByRole("link").first()).toHaveText("Rice (paddy)");
   await expect(list.getByRole("link", { name: "Potatoes" })).toHaveAttribute("href", "/products/potatoes/?c=BD");
 });
+
+test("product page shows daily national market prices named in any language", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/products/tomatoes/", 1280);
+  const off = page.getByTestId("p-official");
+  await expect(off).toContainText("台北一");
+  await expect(off).toContainText("TOMATO");
+  await expect(off).not.toContainText("甘藍");
+  await open(page, "/products/tomatoes/?c=TW", 1280);
+  await expect(page.getByTestId("p-official")).toContainText("番茄-黑柿");
+  await expect(page.getByTestId("p-official")).not.toContainText("TOMATO");
+});

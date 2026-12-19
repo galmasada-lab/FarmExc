@@ -52,6 +52,11 @@ type Config struct {
 	INURL      string // FARMEXC_DATA_GOV_IN_URL, default https://api.data.gov.in
 	MMNURL     string // FARMEXC_USDA_MMN_URL, default https://marsapi.ams.usda.gov
 	FAOSTATURL string // FARMEXC_FAOSTAT_URL, the FAOSTAT bulk download folder
+	TWURL      string // FARMEXC_TW_MOA_URL, Taiwan Ministry of Agriculture open data
+	MYURL      string // FARMEXC_MY_PRICECATCHER_URL, Malaysia PriceCatcher files
+	HKURL      string // FARMEXC_HK_AFCD_URL, Hong Kong AFCD wholesale prices CSV
+	IzmirURL   string // FARMEXC_IZMIR_URL, Izmir open API
+	UKPage     string // FARMEXC_UK_DEFRA_URL, GOV.UK content API of the DEFRA price page
 
 	NASSKey string // FARMEXC_USDA_NASS_KEY
 	FASKey  string // FARMEXC_USDA_FAS_KEY
@@ -64,9 +69,10 @@ type Config struct {
 	WFPCountries []string // FARMEXC_WFP_COUNTRIES, ISO3 codes for WFP prices
 }
 
-// Default lists: the EU pilots, and the WFP countries among the pilots and their neighbours.
+// Default lists: every EU member state, and the WFP countries among the pilots and their neighbours.
 var (
-	defaultEU  = []string{"FR", "DE", "ES", "IT", "NL", "PL", "RO", "HU", "BG", "AT", "BE"}
+	defaultEU = []string{"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU",
+		"LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"} // all 27 member states
 	defaultWFP = []string{"KEN", "NGA", "ETH", "UGA", "TZA", "GHA", "SEN", "MLI", "BFA", "NER", "SDN", "SOM", "MOZ", "MWI", "ZMB",
 		"ZWE", "MDG", "BGD", "PAK", "AFG", "NPL", "LKA", "MMR", "PHL", "IDN", "HTI", "GTM", "HND", "COL", "YEM", "SYR", "LBN", "JOR", "IRQ", "UKR"}
 )
@@ -105,6 +111,11 @@ func FromEnv(get func(string) string) Config {
 		INURL:        trim(v("FARMEXC_DATA_GOV_IN_URL", "https://api.data.gov.in")),
 		MMNURL:       trim(v("FARMEXC_USDA_MMN_URL", "https://marsapi.ams.usda.gov")),
 		FAOSTATURL:   trim(v("FARMEXC_FAOSTAT_URL", "https://bulks-faostat.fao.org/production")),
+		TWURL:        trim(v("FARMEXC_TW_MOA_URL", "https://data.moa.gov.tw")),
+		MYURL:        trim(v("FARMEXC_MY_PRICECATCHER_URL", "https://storage.data.gov.my/pricecatcher")),
+		HKURL:        v("FARMEXC_HK_AFCD_URL", "https://www.afcd.gov.hk/english/agriculture/agr_fresh/files/Wholesale_Prices.csv"),
+		IzmirURL:     trim(v("FARMEXC_IZMIR_URL", "https://openapi.izmir.bel.tr")),
+		UKPage:       v("FARMEXC_UK_DEFRA_URL", "https://www.gov.uk/api/content/government/statistical-data-sets/wholesale-fruit-and-vegetable-prices-weekly-average"),
 		MMNKey:       v("FARMEXC_USDA_MMN_KEY", ""),
 		MMNReports:   list("FARMEXC_USDA_MMN_REPORTS", nil),
 		NASSKey:      v("FARMEXC_USDA_NASS_KEY", ""),
@@ -126,8 +137,9 @@ type Obs struct {
 	Unit      string `json:"unit"`
 	Currency  string `json:"currency,omitempty"`
 	Freq      string `json:"freq"`
-	Period    string `json:"period"` // YYYY-MM-DD (first day of the month for monthly data)
-	Value     int64  `json:"value"`  // hundredths of the unit
+	Period    string `json:"period"`        // YYYY-MM-DD (first day of the month for monthly data)
+	Value     int64  `json:"value"`         // hundredths of the unit
+	FAO       int    `json:"fao,omitempty"` // FAOSTAT item code of the product page, 0 when none
 }
 
 // ErrOff is returned when a source is not switched on.

@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS ref_observations (
     PRIMARY KEY (source, country, market, item, stage, unit, period)
 );
 CREATE INDEX IF NOT EXISTS ref_observations_commodity ON ref_observations (commodity, period DESC);
+-- FAOSTAT item code of the product page (faomap.go), 0 when the product has no page.
+ALTER TABLE ref_observations ADD COLUMN IF NOT EXISTS fao integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS ref_observations_fao ON ref_observations (fao, period DESC) WHERE fao > 0;
+CREATE INDEX IF NOT EXISTS ref_observations_country ON ref_observations (country, period DESC);
 -- When each source was last synced, and how it went.
 CREATE TABLE IF NOT EXISTS ref_sync (
     source   text PRIMARY KEY,

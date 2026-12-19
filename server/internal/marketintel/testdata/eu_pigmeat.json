@@ -1,0 +1,37 @@
+[ {
+  "memberStateCode" : "ES",
+  "memberStateName" : "Spain",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€145.74",
+  "unit" : "100 KG",
+  "weekNumber" : 50,
+  "pigClass" : "R"
+}, {
+  "memberStateCode" : "ES",
+  "memberStateName" : "Spain",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€139.17",
+  "unit" : "100 KG",
+  "weekNumber" : 50,
+  "pigClass" : "S"
+}, {
+  "memberStateCode" : "ES",
+  "memberStateName" : "Spain",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€136.48",
+  "unit" : "100 KG",
+  "weekNumber" : 50,
+  "pigClass" : "E"
+}, {
+  "memberStateCode" : "ES",
+  "memberStateName" : "Spain",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€34.93",
+  "unit" : "P",
+  "weekNumber" : 50,
+  "pigClass" : "Piglet"
+} ]

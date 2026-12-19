@@ -23,6 +23,7 @@ type MarketIntel interface {
 	Countries(ctx context.Context) ([]marketintel.CountryCover, error)
 	Latest(ctx context.Context, f marketintel.Filter, limit int) ([]marketintel.Series, error)
 	History(ctx context.Context, f marketintel.Filter, limit int) ([]marketintel.Point, error)
+	DailyCoverage(ctx context.Context) (marketintel.Daily, error)
 	FAOItem(ctx context.Context, item int) (*marketintel.FAOProduct, error)
 	FAOItemCountry(ctx context.Context, item int, country string) ([]marketintel.FAOYear, error)
 	FAOCountryItems(ctx context.Context, country string) ([]marketintel.FAOCountryItem, error)
@@ -34,6 +35,7 @@ func (s *Server) marketIntelRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/official/countries", s.miCountries)
 	m.HandleFunc("GET /api/v1/official/prices", s.miLatest)
 	m.HandleFunc("GET /api/v1/official/history", s.miHistory)
+	m.HandleFunc("GET /api/v1/official/daily", s.miDaily)
 	// FAOSTAT production and producer prices for the product pages (FAO item codes).
 	m.HandleFunc("GET /api/v1/products/{item}", s.miProduct)
 	m.HandleFunc("GET /api/v1/products/{item}/countries/{country}", s.miProductCountry)
@@ -88,8 +90,25 @@ func (s *Server) miCountries(w http.ResponseWriter, r *http.Request) {
 
 func miFilter(r *http.Request) marketintel.Filter {
 	q := r.URL.Query()
+	fao, _ := strconv.Atoi(q.Get("fao"))
+	if fao < 0 || fao > 99999 {
+		fao = 0
+	}
 	return marketintel.Filter{Commodity: q.Get("commodity"), Source: q.Get("source"), Country: q.Get("country"),
-		Market: q.Get("market"), Item: q.Get("item"), Stage: q.Get("stage"), Unit: q.Get("unit")}
+		Market: q.Get("market"), Item: q.Get("item"), Stage: q.Get("stage"), Unit: q.Get("unit"), FAO: fao, Freq: q.Get("freq")}
+}
+
+func (s *Server) miDaily(w http.ResponseWriter, r *http.Request) {
+	if !s.miReady(w) {
+		return
+	}
+	out, err := s.MarketIntel.DailyCoverage(r.Context())
+	if err != nil {
+		s.logger().Warn("marketintel daily", "err", err)
+		fail(w, http.StatusInternalServerError, "official data unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, out, "")
 }
 
 func miLimit(r *http.Request) int {
@@ -102,8 +121,9 @@ func (s *Server) miLatest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := miFilter(r)
-	if (f.Commodity == "" && f.Source == "" && f.Country == "") || len(f.Commodity) > 40 || len(f.Source) > 40 || len(f.Country) > 3 {
-		fail(w, http.StatusBadRequest, "commodity, source or country required")
+	if (f.Commodity == "" && f.Source == "" && f.Country == "" && f.FAO == 0) || len(f.Commodity) > 40 || len(f.Source) > 40 || len(f.Country) > 3 ||
+		(f.Freq != "" && f.Freq != "D" && f.Freq != "W" && f.Freq != "M" && f.Freq != "Y") {
+		fail(w, http.StatusBadRequest, "commodity, fao, source or country required")
 		return
 	}
 	out, err := s.MarketIntel.Latest(r.Context(), f, miLimit(r))

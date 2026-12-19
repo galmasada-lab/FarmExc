@@ -5,7 +5,16 @@ import { getWeather, mergedForecast, rainShare, deci, type WeatherReport } from 
 import { getCountryOrgs, type CountryOrg } from "@/lib/farmer";
 import { frontContract, todayUTC } from "@/lib/market";
 import { formatCents } from "@/lib/money";
-import { commodityLabel, getOfficialCountries, getOfficialLatest, SOURCE_SHORT, type CountryCover, type OfficialSeries } from "@/lib/official";
+import {
+  commodityLabel,
+  getOfficialCountries,
+  getOfficialDaily,
+  getOfficialLatest,
+  SOURCE_SHORT,
+  type CountryCover,
+  type DailyCoverage,
+  type OfficialSeries,
+} from "@/lib/official";
 import { PRODUCTS } from "@/lib/products";
 import { byCommodity, countryName, countryParam, FARM_POINTS, productsFor } from "@/lib/regions";
 import { fill, type Words } from "@/lib/regionsI18n";
@@ -69,11 +78,16 @@ function CountryPicker({ lang, w, current = "" }: { lang: string; w: Words; curr
 
 function CountryIndex({ lang, w, picker }: { lang: string; w: Words; picker: React.ReactNode }) {
   const [cover, setCover] = useState<Load<CountryCover[]>>(null);
+  const [daily, setDaily] = useState<DailyCoverage | null>(null);
   useEffect(() => {
     getOfficialCountries()
       .then((cs) => setCover(cs.filter((c) => c.country !== "WLD")))
       .catch(() => setCover("error"));
+    getOfficialDaily()
+      .then(setDaily)
+      .catch(() => setDaily(null));
   }, []);
+  const dailySet = new Set(daily?.countries.map((c) => c.country) ?? []);
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -84,6 +98,28 @@ function CountryIndex({ lang, w, picker }: { lang: string; w: Words; picker: Rea
         {picker}
       </div>
       <CountryPicker lang={lang} w={w} />
+      {daily && daily.countries.length > 0 && (
+        <section aria-labelledby="ci-daily-h" className="rounded-xl border border-line bg-surface p-4" data-testid="ci-daily">
+          <h2 id="ci-daily-h" className="text-lg font-semibold">
+            {w.cDailyAll}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {fill(w.cDailyCount, {
+              n: daily.countries.length,
+              p: daily.products,
+            })}
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {daily.countries.map((c) => (
+              <li key={c.country}>
+                <a href={`/countries/?c=${c.country}`} className="inline-block rounded-full border border-line px-3 py-1 text-sm hover:bg-raised">
+                  {countryName(c.country, lang)} <span className="text-xs text-muted">· {c.products}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section aria-labelledby="ci-data-h" className="rounded-xl border border-line bg-surface p-4">
         <h2 id="ci-data-h" className="text-lg font-semibold">
           {w.cWithData}
@@ -102,6 +138,7 @@ function CountryIndex({ lang, w, picker }: { lang: string; w: Words; picker: Rea
               <li key={c.country}>
                 <a href={`/countries/?c=${c.country}`} className="block rounded-lg border border-line p-3 hover:bg-raised">
                   <span className="font-semibold">{countryName(c.country, lang)}</span>
+                  {dailySet.has(c.country) && <span className="ms-2 rounded bg-raised px-1.5 py-0.5 text-xs font-medium">{w.cDailyTag}</span>}
                   <span className="block text-xs text-muted">
                     {c.series} {w.fiSeries} · {c.sources.map((s) => SOURCE_SHORT[s] ?? s).join(", ")} · {c.latest}
                   </span>
@@ -117,6 +154,7 @@ function CountryIndex({ lang, w, picker }: { lang: string; w: Words; picker: Rea
 
 function Country({ code, lang, w, picker, catalogue }: { code: string; lang: string; w: Words; picker: React.ReactNode; catalogue: ItemRef[] }) {
   const [official, setOfficial] = useState<Load<OfficialSeries[]>>(null);
+  const [daily, setDaily] = useState<OfficialSeries[]>([]);
   const [weather, setWeather] = useState<Load<WeatherReport>>(null);
   const [lots, setLots] = useState<Load<FeedItem[]>>(null);
   const [orgs, setOrgs] = useState<Load<CountryOrg[]>>(null);
@@ -125,8 +163,11 @@ function Country({ code, lang, w, picker, catalogue }: { code: string; lang: str
 
   useEffect(() => {
     getOfficialLatest({ country: code }, 300)
-      .then(setOfficial)
+      .then((all) => setOfficial(all.filter((x) => x.freq !== "D" || !x.fao)))
       .catch(() => setOfficial("error"));
+    getOfficialLatest({ country: code, freq: "D" }, 500)
+      .then((d) => setDaily(d.filter((x) => x.fao)))
+      .catch(() => setDaily([]));
     getFeed()
       .then((f) => setLots(f.filter((l) => l.country === code)))
       .catch(() => setLots("error"));
@@ -164,30 +205,33 @@ function Country({ code, lang, w, picker, catalogue }: { code: string; lang: str
       <CountryPicker lang={lang} w={w} current={code} />
 
       <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
-        <section className="space-y-3 rounded-xl border border-line bg-surface p-4 lg:col-span-2" aria-labelledby="c-off-h" data-testid="c-official">
-          <h2 id="c-off-h" className="text-lg font-semibold">
-            {w.cOfficial}
-          </h2>
-          {official === null ? (
-            <p className="text-sm text-muted" aria-busy="true">
-              {w.loading}
-            </p>
-          ) : official === "error" ? (
-            <p className="text-sm">{w.unavailable}</p>
-          ) : groups.length === 0 ? (
-            <p className="text-sm">{w.cNoOfficial}</p>
-          ) : (
-            groups.map((g) => (
-              <div key={g.commodity}>
-                <h3 className="text-sm font-semibold">{commodityLabel(g.commodity)}</h3>
-                <SeriesTable rows={g.series} w={w} lang={lang} testid={`c-off-${g.commodity}`} label={commodityLabel(g.commodity)} market />
-              </div>
-            ))
-          )}
-          {Array.isArray(official) && official.length > 0 && (
-            <p className="text-xs text-muted">{Array.from(new Set(official.map((s) => s.attribution))).join(" · ")}</p>
-          )}
-        </section>
+        <div className="space-y-6 lg:col-span-2">
+          {daily.length > 0 && <DailyPrices code={code} rows={daily} lang={lang} w={w} catalogue={catalogue} />}
+          <section className="space-y-3 rounded-xl border border-line bg-surface p-4" aria-labelledby="c-off-h" data-testid="c-official">
+            <h2 id="c-off-h" className="text-lg font-semibold">
+              {w.cOfficial}
+            </h2>
+            {official === null ? (
+              <p className="text-sm text-muted" aria-busy="true">
+                {w.loading}
+              </p>
+            ) : official === "error" ? (
+              <p className="text-sm">{w.unavailable}</p>
+            ) : groups.length === 0 ? (
+              <p className="text-sm">{w.cNoOfficial}</p>
+            ) : (
+              groups.map((g) => (
+                <div key={g.commodity}>
+                  <h3 className="text-sm font-semibold">{commodityLabel(g.commodity)}</h3>
+                  <SeriesTable rows={g.series} w={w} lang={lang} testid={`c-off-${g.commodity}`} label={commodityLabel(g.commodity)} market />
+                </div>
+              ))
+            )}
+            {Array.isArray(official) && official.length > 0 && (
+              <p className="text-xs text-muted">{Array.from(new Set(official.map((s) => s.attribution))).join(" · ")}</p>
+            )}
+          </section>
+        </div>
 
         <div className="space-y-6">
           <section className="rounded-xl border border-line bg-surface p-4" aria-labelledby="c-wx-h" data-testid="c-weather">
@@ -413,5 +457,50 @@ function WeatherCard({ r, place, w }: { r: WeatherReport; place: string; w: Word
       )}
       {r.attribution && r.attribution.length > 0 && <p className="text-xs text-muted">{r.attribution.join(" · ")}</p>}
     </div>
+  );
+}
+
+/** Today's official daily prices in one country, one block per product, linked to the product × country page. */
+function DailyPrices({ code, rows, lang, w, catalogue }: { code: string; rows: OfficialSeries[]; lang: string; w: Words; catalogue: ItemRef[] }) {
+  const byCode = useMemo(() => new Map(catalogue.map((x) => [x.code, x] as const)), [catalogue]);
+  const groups = useMemo(() => {
+    const m = new Map<number, OfficialSeries[]>();
+    for (const r of rows) if (r.fao) m.set(r.fao, [...(m.get(r.fao) ?? []), r]);
+    return Array.from(m.entries())
+      .map(([fao, series]) => ({ fao, item: byCode.get(fao), series }))
+      .sort((a, b) => b.series.length - a.series.length);
+  }, [rows, byCode]);
+  const SHOW = 3;
+  return (
+    <section className="space-y-3 rounded-xl border border-line bg-surface p-4" aria-labelledby="c-daily-h" data-testid="c-daily">
+      <h2 id="c-daily-h" className="text-lg font-semibold">
+        {w.cDaily}
+      </h2>
+      <p className="text-sm text-muted">{w.cDailyNote}</p>
+      {groups.slice(0, 30).map((g) => {
+        const name = g.item ? (g.item.names[lang as keyof typeof g.item.names] ?? g.item.names.en) : String(g.fao);
+        const href = g.item ? `/products/${g.item.slug}/?c=${code}` : undefined;
+        return (
+          <div key={g.fao}>
+            <h3 className="text-sm font-semibold">
+              {href ? (
+                <a href={href} className="underline underline-offset-2 hover:no-underline">
+                  {name}
+                </a>
+              ) : (
+                name
+              )}
+              {g.series.length > SHOW && href && (
+                <a href={href} className="ms-2 text-xs font-normal text-muted underline underline-offset-2">
+                  {fill(w.cMore, { n: g.series.length - SHOW })}
+                </a>
+              )}
+            </h3>
+            <SeriesTable rows={g.series.slice(0, SHOW)} w={w} lang={lang} testid={`c-daily-${g.fao}`} label={name} market />
+          </div>
+        );
+      })}
+      <p className="text-xs text-muted">{Array.from(new Set(rows.map((s) => s.attribution))).join(" · ")}</p>
+    </section>
   );
 }

@@ -68,3 +68,21 @@ test("country index lists countries with data and opens one", async ({ page }) =
   await expect(page.getByTestId("country-name")).toHaveText("France");
   await expect(page.getByTestId("c-official")).toContainText("Rouen");
 });
+
+test("country pages show daily national prices per product, linked to the product page", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/countries/", 1280);
+  await expect(page.getByTestId("ci-daily")).toContainText("Taiwan");
+  await expect(page.getByTestId("ci-daily")).toContainText("2 countries");
+  await page
+    .getByTestId("ci-daily")
+    .getByRole("link", { name: /Taiwan/ })
+    .click();
+  await expect(page.getByTestId("country-name")).toHaveText("Taiwan");
+  const daily = page.getByTestId("c-daily");
+  await expect(daily).toContainText("番茄-牛番茄");
+  await expect(daily).toContainText("21.80");
+  await expect(daily.getByRole("link", { name: "Tomatoes" })).toHaveAttribute("href", "/products/tomatoes/?c=TW");
+  await expect(page.getByTestId("c-official")).not.toContainText("番茄");
+  expect(await axeViolations(page)).toEqual([]);
+});

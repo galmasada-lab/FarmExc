@@ -1,0 +1,21 @@
+[ {
+  "memberStateCode" : "ES",
+  "memberStateName" : "Spain",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€122.54",
+  "unit" : "100KG",
+  "weekNumber" : 50,
+  "year" : 2026,
+  "product" : "CREAM"
+}, {
+  "memberStateCode" : "ES",
+  "memberStateName" : "Spain",
+  "beginDate" : "07/12/2026",
+  "endDate" : "13/12/2026",
+  "price" : "€158.07",
+  "unit" : "100KG",
+  "weekNumber" : 50,
+  "year" : 2026,
+  "product" : "WHEYPOWDER"
+} ]

@@ -28,6 +28,7 @@ type Series struct {
 	Since       string `json:"since"`
 	Points      int    `json:"points"`
 	Attribution string `json:"attribution"`
+	FAO         int    `json:"fao,omitempty"`
 }
 
 // Commodity is one commodity with official data, for the picker.
@@ -88,7 +89,7 @@ type CountryCover struct {
 func (s *Service) Countries(ctx context.Context) ([]CountryCover, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT country, count(DISTINCT (source, market, item, stage, unit)),
 		string_agg(DISTINCT source, ',' ORDER BY source), to_char(max(period), 'YYYY-MM-DD')
-		FROM ref_observations WHERE commodity <> 'other' GROUP BY country ORDER BY 2 DESC, country`)
+		FROM ref_observations WHERE (commodity <> 'other' OR fao > 0) GROUP BY country ORDER BY 2 DESC, country`)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +111,8 @@ func (s *Service) Countries(ctx context.Context) ([]CountryCover, error) {
 // series key.
 type Filter struct {
 	Commodity, Source, Country, Market, Item, Stage, Unit string
+	FAO                                                   int // FAOSTAT item code of a product page
+	Freq                                                  string
 }
 
 // Latest returns up to limit series of a commodity, a source or a country (the country pages and
@@ -117,8 +120,8 @@ type Filter struct {
 // first, series that stopped more than two years ago left out. Items no rule knows ("other") are
 // left out unless a commodity is named.
 func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, error) {
-	if f.Commodity == "" && f.Source == "" && f.Country == "" {
-		return nil, fmt.Errorf("commodity, source or country required")
+	if f.Commodity == "" && f.Source == "" && f.Country == "" && f.FAO == 0 {
+		return nil, fmt.Errorf("commodity, product, source or country required")
 	}
 	if limit <= 0 || limit > 500 {
 		limit = 200
@@ -132,19 +135,24 @@ func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, er
 			where = append(where, fmt.Sprintf("%s = $%d", col, len(args)))
 		}
 	}
-	if f.Commodity == "" {
-		where = append(where, "commodity <> 'other'")
+	if f.Commodity == "" && f.FAO == 0 {
+		where = append(where, "(commodity <> 'other' OR fao > 0)")
 	}
+	if f.FAO > 0 {
+		args = append(args, f.FAO)
+		where = append(where, fmt.Sprintf("fao = $%d", len(args)))
+	}
+	add("freq", f.Freq)
 	add("commodity", f.Commodity)
 	add("source", f.Source)
 	add("country", strings.ToUpper(f.Country))
 	args = append(args, limit)
 	q := `WITH r AS (
-		SELECT source, country, market, commodity, item, stage, unit, currency, freq, period, value,
+		SELECT source, country, market, commodity, item, stage, unit, currency, freq, period, value, fao,
 		       row_number() OVER (PARTITION BY source, country, market, item, stage, unit ORDER BY period DESC) AS rn
 		FROM ref_observations WHERE ` + strings.Join(where, " AND ") + `)
 	SELECT a.source, a.country, a.market, a.commodity, a.item, a.stage, a.unit, a.currency, a.freq,
-	       to_char(a.period, 'YYYY-MM-DD'), a.value, to_char(b.period, 'YYYY-MM-DD'), b.value
+	       to_char(a.period, 'YYYY-MM-DD'), a.value, to_char(b.period, 'YYYY-MM-DD'), b.value, a.fao
 	FROM r a LEFT JOIN r b ON b.rn = 2 AND (b.source, b.country, b.market, b.item, b.stage, b.unit) = (a.source, a.country, a.market, a.item, a.stage, a.unit)
 	WHERE a.rn = 1 ORDER BY a.period DESC, a.source, a.country, a.market, a.item LIMIT $` + fmt.Sprint(len(args))
 	rows, err := s.DB.QueryContext(ctx, q, args...)
@@ -157,7 +165,7 @@ func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, er
 		var x Series
 		var pp *string
 		var pv *int64
-		if err := rows.Scan(&x.Source, &x.Country, &x.Market, &x.Commodity, &x.Item, &x.Stage, &x.Unit, &x.Currency, &x.Freq, &x.Latest.Period, &x.Latest.Value, &pp, &pv); err != nil {
+		if err := rows.Scan(&x.Source, &x.Country, &x.Market, &x.Commodity, &x.Item, &x.Stage, &x.Unit, &x.Currency, &x.Freq, &x.Latest.Period, &x.Latest.Value, &pp, &pv, &x.FAO); err != nil {
 			return nil, err
 		}
 		if pp != nil && pv != nil {
@@ -223,4 +231,49 @@ func (s *Service) Status(ctx context.Context) ([]SyncStatus, error) {
 		out = append(out, x)
 	}
 	return out, rows.Err()
+}
+
+// Daily says which countries and products have daily official prices (freq D, newest in the last
+// 14 days): the coverage line on the official-prices page and the "how many" report.
+type Daily struct {
+	Countries []DailyCountry `json:"countries"`
+	Products  int            `json:"products"` // distinct FAOSTAT products with a daily price somewhere
+	Series    int            `json:"series"`
+}
+
+// DailyCountry is one country with daily prices.
+type DailyCountry struct {
+	Country  string   `json:"country"`
+	Products int      `json:"products"`
+	Series   int      `json:"series"`
+	Latest   string   `json:"latest"`
+	Sources  []string `json:"sources"`
+}
+
+// DailyCoverage counts the daily official prices FarmExc holds.
+func (s *Service) DailyCoverage(ctx context.Context) (Daily, error) {
+	cut := s.Now().UTC().AddDate(0, 0, -14).Format("2006-01-02")
+	out := Daily{Countries: []DailyCountry{}}
+	rows, err := s.DB.QueryContext(ctx, `SELECT country, count(DISTINCT fao) FILTER (WHERE fao > 0),
+		count(DISTINCT (source, market, item, stage, unit)), to_char(max(period), 'YYYY-MM-DD'), string_agg(DISTINCT source, ',' ORDER BY source)
+		FROM ref_observations WHERE freq = 'D' AND period >= $1::date GROUP BY country ORDER BY 2 DESC, country`, cut)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c DailyCountry
+		var src string
+		if err := rows.Scan(&c.Country, &c.Products, &c.Series, &c.Latest, &src); err != nil {
+			return out, err
+		}
+		c.Sources = strings.Split(src, ",")
+		out.Countries = append(out.Countries, c)
+		out.Series += c.Series
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	err = s.DB.QueryRowContext(ctx, `SELECT count(DISTINCT fao) FROM ref_observations WHERE freq = 'D' AND period >= $1::date AND fao > 0`, cut).Scan(&out.Products)
+	return out, err
 }

@@ -25,6 +25,7 @@ export interface OfficialSeries {
   since: string;
   points: number;
   attribution: string;
+  fao?: number; // FAOSTAT item code of the product page
 }
 
 export interface OfficialCommodity {
@@ -104,9 +105,13 @@ export interface CountryCover {
 export const getOfficialCountries = (f?: Fetch) => call<CountryCover[]>("/api/v1/official/countries", {}, f);
 
 /** Latest figures of every commodity for a source or a country (food index, country pages). */
-export function getOfficialLatest(by: { source?: string; country?: string; commodity?: string }, limit = 300, f?: Fetch) {
+export function getOfficialLatest(
+  by: { source?: string; country?: string; commodity?: string; fao?: number; freq?: OfficialSeries["freq"] },
+  limit = 300,
+  f?: Fetch,
+) {
   const q = new URLSearchParams({ limit: String(limit) });
-  for (const [k, v] of Object.entries(by)) if (v) q.set(k, v);
+  for (const [k, v] of Object.entries(by)) if (v) q.set(k, String(v));
   return call<OfficialSeries[]>(`/api/v1/official/prices?${q.toString()}`, {}, f);
 }
 
@@ -120,4 +125,26 @@ export const SOURCE_SHORT: Record<string, string> = {
   "usda-psd": "USDA FAS",
   agmarknet: "Agmarknet (India)",
   "usda-mmn": "USDA Market News",
+  "tw-moa": "Taiwan MOA",
+  "my-pricecatcher": "PriceCatcher (Malaysia)",
+  "hk-afcd": "AFCD (Hong Kong)",
+  "tr-izmir": "Izmir market (Turkey)",
+  "uk-defra": "DEFRA (UK)",
 };
+
+/** Countries with daily official prices (newest within 14 days). */
+export interface DailyCoverage {
+  countries: { country: string; products: number; series: number; latest: string; sources: string[] }[];
+  products: number;
+  series: number;
+}
+export const getOfficialDaily = (f?: Fetch) => call<DailyCoverage>("/api/v1/official/daily", {}, f);
+
+/** Merges series lists without repeats: daily first, then the newest. */
+export function mergeSeries(...lists: OfficialSeries[][]): OfficialSeries[] {
+  const seen = new Set<string>();
+  const out: OfficialSeries[] = [];
+  for (const l of lists) for (const s of l) if (!seen.has(seriesKey(s)) && seen.add(seriesKey(s))) out.push(s);
+  const rank = (s: OfficialSeries) => (s.freq === "D" ? 0 : s.freq === "W" ? 1 : 2);
+  return out.sort((a, b) => rank(a) - rank(b) || b.latest.period.localeCompare(a.latest.period));
+}
