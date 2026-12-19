@@ -160,7 +160,7 @@ country produces, linking back.
 Owner's point (19 Dec 2026): many governments publish daily wholesale or retail prices per product.
 Researched which of them are free, machine-readable and open for commercial reuse, and wired
 those in. Every price is joined to its product page by FAOSTAT item code (`faomap.go`, one name
-table per language: English, Chinese, Malay, Turkish), so `/products/tomatoes/` shows Taiwan's
+table per language: English, Chinese, Malay, Turkish, Korean), so `/products/tomatoes/` shows Taiwan's
 番茄, Malaysia's TOMATO and Izmir's DOMATES side by side.
 
 | Source id | Country | What | Freq | Licence | First run measured 19 Dec 2026 |
@@ -171,6 +171,7 @@ table per language: English, Chinese, Malay, Turkish), so `/products/tomatoes/` 
 | `tr-izmir` | Turkey | Izmir wholesale market (hal), ~150 fruit and veg (openapi.izmir.bel.tr) | daily | Izmir open data licence (CC BY 4.0 based) | not reachable from the build container; parser tested on the published format |
 | `uk-defra` | United Kingdom | Wholesale fruit and veg, UK markets (DEFRA CSV via GOV.UK content API) | weekly | Open Government Licence v3 | 17,426 rows since 2017, 25 products |
 | `eu-agrifood-sectors` | all 27 EU states | Beef, pig carcass, chicken, eggs, dairy, oilseeds, rice, olive oil (one request per state: all 27 at once is >90 MB) | weekly | EU reuse policy | 88,149 rows |
+| `kr-kamis` | South Korea | KAMIS (aT) national wholesale and retail prices, ~150 products, 5 categories x 2 stages per day (`dailyPriceByCategoryList`, kg-converted) | daily | Korean public data, commercial reuse with credit | needs the owner's free key + member id (`FARMEXC_KAMIS_KEY`, `FARMEXC_KAMIS_ID`, set-keys E5/E6); kamis.or.kr is not reachable from the build container |
 | `usda-mmn` (widened) | US, every state | With `FARMEXC_USDA_MMN_REPORTS` unset or `all`: every cash-market report published in the last 10 days (terminal and shipping-point produce, livestock auctions, grain bids), up to 400 | daily | public domain | needs the owner's key on the server |
 
 `eu-agrifood` cereals now default to all 27 member states too.
@@ -186,8 +187,10 @@ Checked and not wired (yet):
   (appweb.dane.gov.co); next candidate, needs testing from the server.
 - **France RNM (FranceAgriMer)**: daily quotes exist, but the open file on data.gouv.fr was last
   updated June 2026; the live site is not an API.
-- **South Korea KAMIS**, **India Agmarknet (data.gov.in)**, **Japan e-Stat**: free API keys
-  (owner signup); data.gov.in already dropped (Indian phone only).
+- **Japan**: e-Stat's wholesale-market survey (青果物卸売市場調査) is annual/monthly only; MAFF's
+  daily market prices are published only as Power BI dashboards; the Tokyo central market open
+  data (CC BY) covers FY2024 only. No daily feed, so no e-Stat key was requested.
+- **India Agmarknet (data.gov.in)**: dropped (sign-in needs an Indian phone).
 - **Mexico SNIIM, Kenya KAMIS, Brazil CEAGESP, Israel Plants Board, Philippines DA,
   Indonesia Panel Harga, Chile ODEPA, Argentina MCBA, Bangladesh DAM, Nepal Kalimati**:
   published as web pages or PDFs without an open-data licence statement; scraping them would

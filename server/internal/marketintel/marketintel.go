@@ -16,6 +16,7 @@
 //   - USDA FAS PSD (FARMEXC_USDA_FAS_KEY, an api.data.gov key): world production and stocks.
 //   - India Agmarknet via data.gov.in (FARMEXC_DATA_GOV_IN_KEY): daily mandi prices.
 //   - USDA AMS My Market News (FARMEXC_USDA_MMN_KEY): daily US cash grain, cattle and produce prices.
+//   - KAMIS, South Korea (FARMEXC_KAMIS_KEY + FARMEXC_KAMIS_ID): daily wholesale and retail prices.
 //
 // Values are integers in hundredths of the unit (ARCHITECTURE.md D3). Tests use recorded
 // fixtures in testdata/ and an httptest server; no test makes a network call.
@@ -57,11 +58,14 @@ type Config struct {
 	HKURL      string // FARMEXC_HK_AFCD_URL, Hong Kong AFCD wholesale prices CSV
 	IzmirURL   string // FARMEXC_IZMIR_URL, Izmir open API
 	UKPage     string // FARMEXC_UK_DEFRA_URL, GOV.UK content API of the DEFRA price page
+	KAMISURL   string // FARMEXC_KAMIS_URL, default https://www.kamis.or.kr
 
-	NASSKey string // FARMEXC_USDA_NASS_KEY
-	FASKey  string // FARMEXC_USDA_FAS_KEY
-	INKey   string // FARMEXC_DATA_GOV_IN_KEY
-	MMNKey  string // FARMEXC_USDA_MMN_KEY (My Market News profile API key)
+	NASSKey  string // FARMEXC_USDA_NASS_KEY
+	FASKey   string // FARMEXC_USDA_FAS_KEY
+	INKey    string // FARMEXC_DATA_GOV_IN_KEY
+	MMNKey   string // FARMEXC_USDA_MMN_KEY (My Market News profile API key)
+	KAMISKey string // FARMEXC_KAMIS_KEY (KAMIS Open API p_cert_key)
+	KAMISID  string // FARMEXC_KAMIS_ID (the KAMIS member id the key was issued to, p_cert_id)
 
 	MMNReports []string // FARMEXC_USDA_MMN_REPORTS, report slug ids
 
@@ -116,7 +120,10 @@ func FromEnv(get func(string) string) Config {
 		HKURL:        v("FARMEXC_HK_AFCD_URL", "https://www.afcd.gov.hk/english/agriculture/agr_fresh/files/Wholesale_Prices.csv"),
 		IzmirURL:     trim(v("FARMEXC_IZMIR_URL", "https://openapi.izmir.bel.tr")),
 		UKPage:       v("FARMEXC_UK_DEFRA_URL", "https://www.gov.uk/api/content/government/statistical-data-sets/wholesale-fruit-and-vegetable-prices-weekly-average"),
+		KAMISURL:     trim(v("FARMEXC_KAMIS_URL", "https://www.kamis.or.kr")),
 		MMNKey:       v("FARMEXC_USDA_MMN_KEY", ""),
+		KAMISKey:     v("FARMEXC_KAMIS_KEY", ""),
+		KAMISID:      v("FARMEXC_KAMIS_ID", ""),
 		MMNReports:   list("FARMEXC_USDA_MMN_REPORTS", nil),
 		NASSKey:      v("FARMEXC_USDA_NASS_KEY", ""),
 		FASKey:       v("FARMEXC_USDA_FAS_KEY", ""),

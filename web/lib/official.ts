@@ -129,6 +129,7 @@ export const SOURCE_SHORT: Record<string, string> = {
   "tw-moa": "Taiwan MOA",
   "my-pricecatcher": "PriceCatcher (Malaysia)",
   "hk-afcd": "AFCD (Hong Kong)",
+  "kr-kamis": "KAMIS (Korea)",
   "tr-izmir": "Izmir market (Turkey)",
   "uk-defra": "DEFRA (UK)",
 };
