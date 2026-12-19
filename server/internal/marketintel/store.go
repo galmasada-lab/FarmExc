@@ -15,11 +15,11 @@ var backfillFrom = time.Date(1960, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func lookback(src string) time.Duration {
 	switch src {
-	case "eu-agrifood", "eu-agrifood-sectors", "agmarknet", "usda-nass", "usda-mmn", "uk-defra":
+	case "eu-agrifood", "eu-agrifood-sectors", "agmarknet", "usda-nass", "usda-mmn", "uk-defra", "cl-odepa":
 		return 70 * 24 * time.Hour
 	case "tw-moa", "tr-izmir", "my-pricecatcher", "hk-afcd", "kr-kamis":
 		return 7 * 24 * time.Hour
-	case "usda-psd":
+	case "usda-psd", "usda-nass-prices", "ca-statcan":
 		return 2 * 366 * 24 * time.Hour
 	default:
 		return 400 * 24 * time.Hour
@@ -42,6 +42,12 @@ func (s *Service) since(ctx context.Context, src string) time.Time {
 			return time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC) // the API answers in one go; keep it sane
 		case "usda-nass", "usda-psd":
 			return time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+		case "usda-nass-prices":
+			return time.Date(1908, 1, 1, 0, 0, 0, 0, time.UTC)
+		case "ca-statcan":
+			return time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC)
+		case "cl-odepa":
+			return s.Now().UTC().AddDate(-2, 0, 0) // two yearly files; older years on request
 		}
 		return backfillFrom
 	}
@@ -162,12 +168,14 @@ func (s *Service) Run(stop <-chan struct{}) {
 	}
 	t := time.NewTimer(2 * time.Minute)
 	defer t.Stop()
+	var lastExternal time.Time
 	for {
 		select {
 		case <-stop:
 			return
 		case <-t.C:
 		}
+		synced := false
 		for _, src := range s.Sources() {
 			if !src.On || !s.due(src) {
 				continue
@@ -175,6 +183,7 @@ func (s *Service) Run(stop <-chan struct{}) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 			n, err := s.Sync(ctx, src)
 			cancel()
+			synced = synced || (err == nil && n > 0)
 			if err != nil {
 				s.Log.Warn("marketintel sync", "source", src.ID, "rows", n, "err", err)
 			} else {
@@ -184,6 +193,13 @@ func (s *Service) Run(stop <-chan struct{}) {
 			case <-stop:
 				return
 			default:
+			}
+		}
+		if synced {
+			ext := s.Now().Sub(lastExternal) >= 24*time.Hour
+			s.logCheck(ext)
+			if ext {
+				lastExternal = s.Now()
 			}
 		}
 		t.Reset(30 * time.Minute)

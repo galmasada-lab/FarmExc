@@ -64,11 +64,14 @@ func faoUpstream(t *testing.T, w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"Datasets":{"Dataset":[
 			{"DatasetCode":"QCL","FileLocation":"https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_(Normalized).zip","DateUpdate":"` + faoUpdated + `"},
 			{"DatasetCode":"PP","FileLocation":"https://bulks-faostat.fao.org/production/Prices_E_All_Data_(Normalized).zip","DateUpdate":"2026-10-09T00:00:00"},
+			{"DatasetCode":"PA","FileLocation":"https://bulks-faostat.fao.org/production/PricesArchive_E_All_Data_(Normalized).zip","DateUpdate":"2025-11-18T00:00:00"},
 			{"DatasetCode":"SCL","FileLocation":"https://bulks-faostat.fao.org/production/SUA_Crops_Livestock_E_All_Data_(Normalized).zip","DateUpdate":"2026-11-23T00:00:00"}]}}`))
 	case "/faostat/Production_Crops_Livestock_E_All_Data_(Normalized).zip":
 		w.Write(faoZipOf(t, "Production_Crops_Livestock_E", faoQCL))
 	case "/faostat/Prices_E_All_Data_(Normalized).zip":
 		w.Write(faoZipOf(t, "Prices_E", faoPP))
+	case "/faostat/PricesArchive_E_All_Data_(Normalized).zip":
+		w.Write(faoZipOf(t, "PricesArchive_E", faoPA))
 	case "/faostat/SUA_Crops_Livestock_E_All_Data_(Normalized).zip":
 		w.Write(faoZipOf(t, "SUA_Crops_Livestock_E", faoSCL))
 	default:

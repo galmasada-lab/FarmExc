@@ -59,6 +59,9 @@ type Config struct {
 	IzmirURL   string // FARMEXC_IZMIR_URL, Izmir open API
 	UKPage     string // FARMEXC_UK_DEFRA_URL, GOV.UK content API of the DEFRA price page
 	KAMISURL   string // FARMEXC_KAMIS_URL, default https://www.kamis.or.kr
+	StatCanURL string // FARMEXC_STATCAN_URL, default https://www150.statcan.gc.ca
+	ODEPAURL   string // FARMEXC_ODEPA_URL, default https://datos.odepa.gob.cl
+	AWPURL     string // FARMEXC_AWP_URL, default https://api.agriculturalwholesaleprices.com (cross-check only)
 
 	NASSKey  string // FARMEXC_USDA_NASS_KEY
 	FASKey   string // FARMEXC_USDA_FAS_KEY
@@ -66,6 +69,7 @@ type Config struct {
 	MMNKey   string // FARMEXC_USDA_MMN_KEY (My Market News profile API key)
 	KAMISKey string // FARMEXC_KAMIS_KEY (KAMIS Open API p_cert_key)
 	KAMISID  string // FARMEXC_KAMIS_ID (the KAMIS member id the key was issued to, p_cert_id)
+	AWPKey   string // FARMEXC_AWP_KEY, a free agriculturalwholesaleprices.com key, used only to cross-check
 
 	MMNReports []string // FARMEXC_USDA_MMN_REPORTS, report slug ids
 
@@ -73,12 +77,11 @@ type Config struct {
 	WFPCountries []string // FARMEXC_WFP_COUNTRIES, ISO3 codes for WFP prices
 }
 
-// Default lists: every EU member state, and the WFP countries among the pilots and their neighbours.
+// Default lists: every EU member state, and every country WFP publishes market prices for.
 var (
 	defaultEU = []string{"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU",
 		"LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"} // all 27 member states
-	defaultWFP = []string{"KEN", "NGA", "ETH", "UGA", "TZA", "GHA", "SEN", "MLI", "BFA", "NER", "SDN", "SOM", "MOZ", "MWI", "ZMB",
-		"ZWE", "MDG", "BGD", "PAK", "AFG", "NPL", "LKA", "MMR", "PHL", "IDN", "HTI", "GTM", "HND", "COL", "YEM", "SYR", "LBN", "JOR", "IRQ", "UKR"}
+	defaultWFP = allWFP()
 )
 
 // FromEnv reads the configuration with get (os.Getenv in production).
@@ -121,6 +124,10 @@ func FromEnv(get func(string) string) Config {
 		IzmirURL:     trim(v("FARMEXC_IZMIR_URL", "https://openapi.izmir.bel.tr")),
 		UKPage:       v("FARMEXC_UK_DEFRA_URL", "https://www.gov.uk/api/content/government/statistical-data-sets/wholesale-fruit-and-vegetable-prices-weekly-average"),
 		KAMISURL:     trim(v("FARMEXC_KAMIS_URL", "https://www.kamis.or.kr")),
+		StatCanURL:   trim(v("FARMEXC_STATCAN_URL", "https://www150.statcan.gc.ca")),
+		ODEPAURL:     trim(v("FARMEXC_ODEPA_URL", "https://datos.odepa.gob.cl")),
+		AWPURL:       trim(v("FARMEXC_AWP_URL", "https://api.agriculturalwholesaleprices.com")),
+		AWPKey:       v("FARMEXC_AWP_KEY", ""),
 		MMNKey:       v("FARMEXC_USDA_MMN_KEY", ""),
 		KAMISKey:     v("FARMEXC_KAMIS_KEY", ""),
 		KAMISID:      v("FARMEXC_KAMIS_ID", ""),
@@ -129,7 +136,7 @@ func FromEnv(get func(string) string) Config {
 		FASKey:       v("FARMEXC_USDA_FAS_KEY", ""),
 		INKey:        v("FARMEXC_DATA_GOV_IN_KEY", ""),
 		EUStates:     list("FARMEXC_EU_STATES", defaultEU),
-		WFPCountries: list("FARMEXC_WFP_COUNTRIES", defaultWFP),
+		WFPCountries: wfpList(list("FARMEXC_WFP_COUNTRIES", defaultWFP)),
 	}
 }
 

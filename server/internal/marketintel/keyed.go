@@ -458,3 +458,98 @@ func parseMMN(b []byte, slug string) ([]Obs, error) {
 	}
 	return out, nil
 }
+
+// ---- USDA NASS Quick Stats: prices received by farmers, since 1908 -------------------------
+
+// nassPriceCrops are the national "PRICE RECEIVED" series read; each answer stays well under
+// Quick Stats' 50,000-row limit.
+var nassPriceCrops = []string{"CORN", "SOYBEANS", "WHEAT", "BARLEY", "OATS", "SORGHUM", "RICE", "COTTON", "PEANUTS", "HAY",
+	"POTATOES", "APPLES", "ORANGES", "HOGS", "CATTLE", "CALVES", "SHEEP", "MILK", "EGGS", "CHICKENS", "TURKEYS", "SUNFLOWER", "CANOLA"}
+
+var nassMonths = map[string]string{"JAN": "01", "FEB": "02", "MAR": "03", "APR": "04", "MAY": "05", "JUN": "06",
+	"JUL": "07", "AUG": "08", "SEP": "09", "OCT": "10", "NOV": "11", "DEC": "12"}
+
+func fetchNASSPrices(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
+	if s.Cfg.NASSKey == "" {
+		return nil, ErrOff
+	}
+	var out []Obs
+	var problems []string
+	for _, crop := range nassPriceCrops {
+		q := url.Values{}
+		q.Set("key", s.Cfg.NASSKey)
+		q.Set("source_desc", "SURVEY")
+		q.Set("statisticcat_desc", "PRICE RECEIVED")
+		q.Set("agg_level_desc", "NATIONAL")
+		q.Set("commodity_desc", crop)
+		q.Set("year__GE", strconv.Itoa(since.Year()))
+		q.Set("format", "JSON")
+		b, err := s.get(ctx, s.Cfg.NASSURL+"/api/api_GET/?"+q.Encode(), nil, 64<<20)
+		if err != nil {
+			problems = append(problems, crop+": "+err.Error())
+			continue
+		}
+		obs, err := parseNASSPrices(b)
+		if err != nil {
+			problems = append(problems, crop+": "+err.Error())
+			continue
+		}
+		out = append(out, obs...)
+	}
+	return out, partial("NASS prices", out, problems, s)
+}
+
+// parseNASSPrices keeps monthly and marketing-year national prices received, in US dollars per
+// the unit NASS gives ("$ / BU" → bu). Withheld values such as "(D)" are skipped.
+func parseNASSPrices(b []byte) ([]Obs, error) {
+	var a struct {
+		Data []struct {
+			Short  string `json:"short_desc"`
+			Unit   string `json:"unit_desc"`
+			Year   int    `json:"year"`
+			Period string `json:"reference_period_desc"`
+			Freq   string `json:"freq_desc"`
+			Value  string `json:"Value"`
+		} `json:"data"`
+		Error []string `json:"error"`
+	}
+	if err := json.Unmarshal(b, &a); err != nil {
+		return nil, fmt.Errorf("NASS prices: %w", err)
+	}
+	if len(a.Error) > 0 && len(a.Data) == 0 {
+		return nil, fmt.Errorf("NASS prices: %s", strings.Join(a.Error, "; "))
+	}
+	var out []Obs
+	for _, d := range a.Data {
+		u := strings.ToUpper(strings.TrimSpace(d.Unit))
+		if !strings.HasPrefix(u, "$ / ") || d.Year < 1800 {
+			continue // index numbers ("INDEX FOR PRICE RECEIVED") and percentages are not prices
+		}
+		item := d.Short
+		if i := strings.Index(item, " - PRICE RECEIVED"); i > 0 {
+			item = item[:i]
+		}
+		item = strings.Title(strings.ToLower(item)) //nolint:staticcheck // ASCII names
+		v, err := hundredths(strings.ReplaceAll(d.Value, ",", ""))
+		if err != nil || v <= 0 {
+			continue
+		}
+		freq, period := "", ""
+		switch {
+		case strings.EqualFold(d.Freq, "MONTHLY"):
+			m, ok := nassMonths[strings.ToUpper(strings.TrimSpace(d.Period))]
+			if !ok {
+				continue
+			}
+			freq, period = "M", fmt.Sprintf("%04d-%s-01", d.Year, m)
+		case strings.EqualFold(d.Freq, "ANNUAL") && (strings.EqualFold(d.Period, "YEAR") || strings.EqualFold(d.Period, "MARKETING YEAR")):
+			freq, period = "Y", fmt.Sprintf("%04d-01-01", d.Year)
+		default:
+			continue
+		}
+		out = append(out, Obs{Source: "usda-nass-prices", Country: "US", Market: "United States", Commodity: classify(item), Item: item,
+			Stage: "producer", Unit: strings.ToLower(strings.TrimSpace(u[4:])), Currency: "USD", Freq: freq, Period: period, Value: v})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Item+out[i].Period < out[j].Item+out[j].Period })
+	return out, nil
+}

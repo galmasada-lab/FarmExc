@@ -45,6 +45,10 @@ var faoElements = map[string]map[string]struct {
 	"PP": {
 		"5532": {"price", 1}, // USD/tonne, annual
 	},
+	// PA "Producer Prices (archive)": 1966-1990, local currency per tonne only.
+	"PA": {
+		"5530": {"price_lcu", 1}, // LCU/tonne, annual
+	},
 	// SCL "Supply Utilization Accounts": what happens to each country's supply of an item. Only
 	// the parts No Harvest Wasted reads are kept (production comes from QCL).
 	"SCL": {
@@ -58,7 +62,7 @@ var faoElements = map[string]map[string]struct {
 
 // faoFromYear is the first year kept per dataset (default faoFirstYear). SCL is large; ten
 // years are enough for multi-year averages and trends.
-var faoFromYear = map[string]int{"SCL": 2014}
+var faoFromYear = map[string]int{"SCL": 2014, "PA": 1966}
 
 // PP lists meat prices by live weight under their own "(biological)" codes; they are kept with
 // the meat item as price_lw.
@@ -70,7 +74,7 @@ var faoLiveWeight = map[string]string{
 
 // FAOMeasures says what each measure is, for the API and the pages.
 var FAOMeasures = map[string]string{
-	"production": "t", "area": "ha", "yield": "kg/ha", "stocks": "head", "price": "USD/t", "price_lw": "USD/t live weight",
+	"production": "t", "area": "ha", "yield": "kg/ha", "stocks": "head", "price": "USD/t", "price_lw": "USD/t live weight", "price_lcu": "local currency/t", "price_lcu_lw": "local currency/t live weight",
 	"loss": "t", "imports": "t", "exports": "t", "processed": "t", "feed": "t",
 }
 
@@ -225,9 +229,9 @@ func parseFAOCSV(r io.Reader, dataset string, emit func(faoRow) error) error {
 		}
 		itemCode := rec[col["Item Code"]]
 		measure := el.measure
-		if dataset == "PP" {
+		if dataset == "PP" || dataset == "PA" {
 			if meat, ok := faoLiveWeight[itemCode]; ok {
-				itemCode, measure = meat, "price_lw"
+				itemCode, measure = meat, measure+"_lw" // price_lw, or price_lcu_lw in the archive
 			}
 		}
 		item, err := strconv.Atoi(itemCode)
@@ -418,7 +422,7 @@ func years(m map[int]*FAOYear) []FAOYear {
 // FAOItem returns the world series, the producers and the producer prices of one item.
 func (s *Service) FAOItem(ctx context.Context, item int) (*FAOProduct, error) {
 	p := &FAOProduct{Item: item, World: []FAOYear{}, Producers: []FAOCountry{}, Prices: []FAOCountry{}, Updated: map[string]string{}, Attribution: faoAttribution}
-	rows, err := s.DB.QueryContext(ctx, `SELECT year, measure, value FROM ref_fao WHERE item = $1 AND country = 'WLD'`, item)
+	rows, err := s.DB.QueryContext(ctx, `SELECT year, measure, value FROM ref_fao WHERE item = $1 AND country = 'WLD' AND dataset <> 'PA'`, item)
 	if err != nil {
 		return nil, err
 	}
@@ -546,7 +550,7 @@ func (s *Service) FAOItem(ctx context.Context, item int) (*FAOProduct, error) {
 
 // FAOItemCountry returns every year FarmExc holds of one item in one country, oldest first.
 func (s *Service) FAOItemCountry(ctx context.Context, item int, country string) ([]FAOYear, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT year, measure, value FROM ref_fao WHERE item = $1 AND country = $2`, item, strings.ToUpper(country))
+	rows, err := s.DB.QueryContext(ctx, `SELECT year, measure, value FROM ref_fao WHERE item = $1 AND country = $2 AND dataset <> 'PA'`, item, strings.ToUpper(country))
 	if err != nil {
 		return nil, err
 	}
