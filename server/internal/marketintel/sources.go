@@ -25,6 +25,9 @@ type Source struct {
 	URL         string        `json:"url"`
 	Every       time.Duration `json:"-"`
 	fetch       func(ctx context.Context, s *Service, since time.Time) ([]Obs, error)
+	// load, when set, replaces fetch: the source keeps its own table (FAOSTAT) and returns the
+	// number of rows written.
+	load func(ctx context.Context, s *Service) (int, error)
 }
 
 // Sources lists every source and whether it is on.
@@ -64,6 +67,14 @@ func (s *Service) Sources() []Source {
 			On: live && c.MMNKey != "", Needs: "a free My Market News account API key (FARMEXC_USDA_MMN_KEY)", License: "US public domain",
 			Attribution: "Source: USDA Agricultural Marketing Service, Market News", URL: "https://mymarketnews.ams.usda.gov",
 			Every: 12 * time.Hour, fetch: fetchMMN},
+		{ID: "faostat-qcl", Name: "FAOSTAT Production: Crops and livestock products", Provides: "yearly production, harvested area, yield and animal numbers for about 300 farm products in every country, since 2000",
+			On: live, Needs: "nothing (free, no key)", License: "CC BY 4.0",
+			Attribution: "Source: FAO. FAOSTAT, Production: Crops and livestock products. Rome", URL: "https://www.fao.org/faostat/en/#data/QCL",
+			Every: 7 * 24 * time.Hour, fetch: fetchNothing, load: faoLoader("QCL")},
+		{ID: "faostat-pp", Name: "FAOSTAT Producer Prices", Provides: "yearly prices farmers receive for about 200 products in every country, US dollars per tonne, since 2000",
+			On: live, Needs: "nothing (free, no key)", License: "CC BY 4.0",
+			Attribution: "Source: FAO. FAOSTAT, Producer Prices. Rome", URL: "https://www.fao.org/faostat/en/#data/PP",
+			Every: 7 * 24 * time.Hour, fetch: fetchNothing, load: faoLoader("PP")},
 	}
 }
 

@@ -8,6 +8,8 @@
 //   - WFP VAM market prices via HDX: monthly local prices in food-insecure countries (CC BY-IGO).
 //   - FAO Food Price Index: monthly world index since 1990 (FAO terms, CC BY 4.0 based).
 //   - World Bank Pink Sheet: monthly world commodity prices since 1960 (CC BY 4.0).
+//   - FAOSTAT production and producer prices: yearly, every country, about 300 products
+//     (CC BY 4.0), kept in ref_fao (faostat.go) for the product pages.
 //
 // Sources that need a free key (owner signs up; keys via `sudo farmexc-set-keys`):
 //   - USDA NASS Quick Stats (FARMEXC_USDA_NASS_KEY): weekly US crop condition.
@@ -41,14 +43,15 @@ type Config struct {
 	Live      bool   // FARMEXC_OPEN_DATA=live
 	UserAgent string // FARMEXC_OPEN_DATA_USER_AGENT
 
-	EUURL   string // FARMEXC_EU_AGRIFOOD_URL, default https://api.tech.ec.europa.eu/agrifood
-	HDXURL  string // FARMEXC_HDX_URL, default https://data.humdata.org
-	FAOURL  string // FARMEXC_FAO_FFPI_URL, the FAO Food Price Index CSV
-	WBPage  string // FARMEXC_WB_COMMODITY_PAGE, the page that links the Pink Sheet file
-	NASSURL string // FARMEXC_USDA_NASS_URL, default https://quickstats.nass.usda.gov
-	FASURL  string // FARMEXC_USDA_FAS_URL, default https://api.fas.usda.gov
-	INURL   string // FARMEXC_DATA_GOV_IN_URL, default https://api.data.gov.in
-	MMNURL  string // FARMEXC_USDA_MMN_URL, default https://marsapi.ams.usda.gov
+	EUURL      string // FARMEXC_EU_AGRIFOOD_URL, default https://api.tech.ec.europa.eu/agrifood
+	HDXURL     string // FARMEXC_HDX_URL, default https://data.humdata.org
+	FAOURL     string // FARMEXC_FAO_FFPI_URL, the FAO Food Price Index CSV
+	WBPage     string // FARMEXC_WB_COMMODITY_PAGE, the page that links the Pink Sheet file
+	NASSURL    string // FARMEXC_USDA_NASS_URL, default https://quickstats.nass.usda.gov
+	FASURL     string // FARMEXC_USDA_FAS_URL, default https://api.fas.usda.gov
+	INURL      string // FARMEXC_DATA_GOV_IN_URL, default https://api.data.gov.in
+	MMNURL     string // FARMEXC_USDA_MMN_URL, default https://marsapi.ams.usda.gov
+	FAOSTATURL string // FARMEXC_FAOSTAT_URL, the FAOSTAT bulk download folder
 
 	NASSKey string // FARMEXC_USDA_NASS_KEY
 	FASKey  string // FARMEXC_USDA_FAS_KEY
@@ -101,6 +104,7 @@ func FromEnv(get func(string) string) Config {
 		FASURL:       trim(v("FARMEXC_USDA_FAS_URL", "https://api.fas.usda.gov")),
 		INURL:        trim(v("FARMEXC_DATA_GOV_IN_URL", "https://api.data.gov.in")),
 		MMNURL:       trim(v("FARMEXC_USDA_MMN_URL", "https://marsapi.ams.usda.gov")),
+		FAOSTATURL:   trim(v("FARMEXC_FAOSTAT_URL", "https://bulks-faostat.fao.org/production")),
 		MMNKey:       v("FARMEXC_USDA_MMN_KEY", ""),
 		MMNReports:   list("FARMEXC_USDA_MMN_REPORTS", nil),
 		NASSKey:      v("FARMEXC_USDA_NASS_KEY", ""),

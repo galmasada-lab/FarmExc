@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/galmasada-lab/farmexc/server/internal/marketintel"
@@ -29,6 +30,22 @@ func (f *fakeMI) Latest(_ context.Context, fl marketintel.Filter, _ int) ([]mark
 func (f *fakeMI) History(_ context.Context, fl marketintel.Filter, _ int) ([]marketintel.Point, error) {
 	f.got = fl
 	return []marketintel.Point{{Period: "2026-12-07", Value: 23965}}, nil
+}
+
+func (f *fakeMI) FAOItem(_ context.Context, item int) (*marketintel.FAOProduct, error) {
+	if item != 15 {
+		return nil, marketintel.ErrNoFAO
+	}
+	v := int64(79900000000)
+	return &marketintel.FAOProduct{Item: 15, World: []marketintel.FAOYear{{Year: 2024, Production: &v}}}, nil
+}
+func (f *fakeMI) FAOItemCountry(_ context.Context, item int, c string) ([]marketintel.FAOYear, error) {
+	f.got = marketintel.Filter{Country: c, Item: strconv.Itoa(item)}
+	return []marketintel.FAOYear{{Year: 2024}}, nil
+}
+func (f *fakeMI) FAOCountryItems(_ context.Context, c string) ([]marketintel.FAOCountryItem, error) {
+	f.got = marketintel.Filter{Country: c}
+	return []marketintel.FAOCountryItem{{Item: 15, Measure: "production", Year: 2024, Value: 100, Rank: 3}}, nil
 }
 
 func TestMarketIntelRoutes(t *testing.T) {
@@ -72,6 +89,19 @@ func TestMarketIntelRoutes(t *testing.T) {
 	if mi.got.Market != "Rouen" || mi.got.Item != "Milling wheat" {
 		t.Fatalf("filter %+v", mi.got)
 	}
+	get("/api/v1/products/15", 200)
+	get("/api/v1/products/99", 404)
+	get("/api/v1/products/wheat", 400)
+	get("/api/v1/products/15/countries/ke", 200)
+	if mi.got.Country != "KE" || mi.got.Item != "15" {
+		t.Fatalf("product country %+v", mi.got)
+	}
+	get("/api/v1/products/15/countries/KEN", 400)
+	get("/api/v1/countries/in/products", 200)
+	if mi.got.Country != "IN" {
+		t.Fatalf("country products %+v", mi.got)
+	}
+	get("/api/v1/countries/1A/products", 400)
 	off := httptest.NewServer((&Server{}).Handler())
 	defer off.Close()
 	resp, err := http.Get(off.URL + "/api/v1/official/commodities")

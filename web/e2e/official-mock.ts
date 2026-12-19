@@ -109,8 +109,55 @@ const SOURCES = {
 const ok = (route: Route, data: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "simulation", data }) });
 const err = (route: Route, status: number, error: string) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ mode: "simulation", error }) });
 
+// FAOSTAT product figures (api/marketintel.go miProduct*): made-up numbers in the server's shape.
+const FAO_WHEAT = {
+  item: 15,
+  world: [
+    { year: 2022, production: 80000000000, area: 22000000000, yield: 360000 },
+    { year: 2023, production: 79000000000, area: 21900000000, yield: 361000 },
+    { year: 2024, production: 80000000000, area: 22000000000, yield: 363600 },
+  ],
+  producers: [
+    { country: "CN", latest: { year: 2024, production: 14000000000, area: 2350000000, yield: 595000 }, prev: { year: 2023, production: 13600000000 } },
+    { country: "IN", latest: { year: 2024, production: 11000000000, area: 3100000000, yield: 354800 }, prev: { year: 2023, production: 10000000000 } },
+    { country: "FR", latest: { year: 2024, production: 2600000000, yield: 620000 } },
+  ],
+  prices: [
+    { country: "FR", latest: { year: 2024, price: 23000 }, prev: { year: 2023, price: 25000 } },
+    { country: "IN", latest: { year: 2023, price: 27040 } },
+  ],
+  updated: { QCL: "2025-12-31T00:00:00" },
+  attribution: "Source: FAO. FAOSTAT, Production: Crops and livestock products, and Producer Prices. Rome. CC BY 4.0",
+};
+
+const FAO_WHEAT_IN = [
+  { year: 2022, production: 10700000000, area: 3040000000, yield: 351900, price: 26000 },
+  { year: 2023, production: 10000000000, area: 3000000000, yield: 333300, price: 27040 },
+  { year: 2024, production: 11000000000, area: 3100000000, yield: 354800 },
+];
+
+const FAO_BD = [
+  { item: 27, measure: "production", year: 2024, value: 5800000000, world: 80000000000, rank: 3 },
+  { item: 116, measure: "production", year: 2024, value: 1050000000, world: 38000000000, rank: 7 },
+  { item: 1735, measure: "production", year: 2024, value: 2000000000, rank: 9 },
+];
+
+/** Answers /api/v1/products/* and /api/v1/countries/{cc}/products; false for any other path. */
+export async function handleFAO(route: Route, url: URL): Promise<boolean> {
+  const m = /^\/api\/v1\/products\/(\d+)(?:\/countries\/([A-Za-z]{2}))?$/.exec(url.pathname);
+  if (m) {
+    if (m[1] !== "15") return err(route, 404, "no FAOSTAT data for this item yet").then(() => true);
+    if (m[2]) return ok(route, m[2].toUpperCase() === "IN" ? FAO_WHEAT_IN : []).then(() => true);
+    return ok(route, FAO_WHEAT).then(() => true);
+  }
+  const c = /^\/api\/v1\/countries\/([A-Za-z]{2})\/products$/.exec(url.pathname);
+  if (c) return ok(route, c[1]!.toUpperCase() === "BD" ? FAO_BD : []).then(() => true);
+  return false;
+}
+
 /** Answers /api/v1/official/*; false for any other path. */
 export async function handleOfficial(route: Route, url: URL): Promise<boolean> {
+  if (await handleFAO(route, url)) return true;
   if (!url.pathname.startsWith("/api/v1/official/")) return false;
   switch (url.pathname) {
     case "/api/v1/official/commodities":

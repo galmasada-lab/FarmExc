@@ -132,3 +132,25 @@ Surfaces (owner wants everything visible on the site, not API-only):
 - API: `/official/prices` now also takes `source` or `country` without `commodity`;
   `GET /api/v1/official/countries` (coverage per country); `GET /api/v1/farmer/orgs?country=KE`
   (active invites: name, join link, WhatsApp link, farmers joined; no outreach ref or account).
+
+## Product pages (19 Dec 2026)
+
+`/products/` lists every item of FAOSTAT "Production: Crops and livestock products" with data
+since 2020: 299 products (crops, live animals, meat, dairy, eggs, honey, wool, oils, sugar, wine,
+beer and FAO's group totals), each at `/products/{slug}/`, and each producing country at
+`/products/{slug}/?c=XX` (21,948 pairs, all in `sitemap.xml`). Country pages list what the
+country produces, linking back.
+
+- Figures: two more marketintel sources, `faostat-qcl` (production, area, yield, animal numbers)
+  and `faostat-pp` (producer prices, USD/t), CC BY 4.0, no key, on with `FARMEXC_OPEN_DATA=live`.
+  Bulk zips from `bulks-faostat.fao.org` (`FARMEXC_FAOSTAT_URL`), downloaded only when FAO's
+  `datasets_E.json` shows a new release; table `ref_fao` (about 1.2 million rows since 2000,
+  ~20 s to load). API: `GET /api/v1/products/{faoItemCode}`, `.../countries/{cc}`,
+  `GET /api/v1/countries/{cc}/products`.
+- Catalogue: `web/data/products/items.psv` (slug, group, names in 7 languages, edited by hand)
+  → `scripts/catalogue.py` → `catalogue.json` (adds FAO's official name, CPC code and the ISO codes
+  of producing countries; no numbers). Re-run it after editing the list or once a year.
+- Each page also shows the matching official market prices and USDA world supply and demand
+  (`web/lib/fao.ts` ITEM_COMMODITY), FarmExc contracts (ITEM_EXCHANGE) and rescue lots (ITEM_RESCUE).
+- Not yet: trade flows per country (FAOSTAT TCL is 270 MB; UN Comtrade needs a paid licence) and
+  FAO food balance sheets (supply, food, feed, losses per country).

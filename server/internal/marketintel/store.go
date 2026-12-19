@@ -46,9 +46,16 @@ func (s *Service) Sync(ctx context.Context, src Source) (int, error) {
 		return 0, ErrOff
 	}
 	now := s.Now()
-	obs, ferr := src.fetch(ctx, s, s.since(ctx, src.ID))
-	n, serr := s.store(ctx, obs, now)
-	err := errors.Join(ferr, serr)
+	var n int
+	var err error
+	if src.load != nil {
+		n, err = src.load(ctx, s)
+	} else {
+		obs, ferr := src.fetch(ctx, s, s.since(ctx, src.ID))
+		var serr error
+		n, serr = s.store(ctx, obs, now)
+		err = errors.Join(ferr, serr)
+	}
 	problem := ""
 	if err != nil {
 		problem = short(err)

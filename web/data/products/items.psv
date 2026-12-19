@@ -1,0 +1,305 @@
+# FarmExc product catalogue: every FAOSTAT "Production: Crops and livestock products" (QCL) item
+# with data since 2020. code = FAOSTAT item code (official), slug = FarmExc URL, group = page
+# section. Names are FarmExc's short names in 7 languages; the official FAO English item name is
+# read from data/products/faostat-items.csv (FAO, CC BY 4.0). scripts/products.mjs builds
+# lib/catalogue*.ts from both files.
+# code|slug|group|en|fr|es|pt|sw|he|ar
+15|wheat|cereals|Wheat|Blé|Trigo|Trigo|Ngano|חיטה|القمح
+27|rice|cereals|Rice (paddy)|Riz (paddy)|Arroz (con cáscara)|Arroz (em casca)|Mpunga|אורז|الأرز
+44|barley|cereals|Barley|Orge|Cebada|Cevada|Shayiri|שעורה|الشعير
+56|maize-corn|cereals|Maize (corn)|Maïs|Maíz|Milho|Mahindi|תירס|الذرة
+71|rye|cereals|Rye|Seigle|Centeno|Centeio|Shayiri ya rye|שיפון|الجاودار
+75|oats|cereals|Oats|Avoine|Avena|Aveia|Shayiri ya oats|שיבולת שועל|الشوفان
+79|millet|cereals|Millet|Mil|Mijo|Milheto|Mtama mwembamba|דוחן|الدخن
+83|sorghum|cereals|Sorghum|Sorgho|Sorgo|Sorgo|Mtama|סורגום|الذرة الرفيعة
+89|buckwheat|cereals|Buckwheat|Sarrasin|Alforfón|Trigo-sarraceno|Buckwheat|כוסמת|الحنطة السوداء
+92|quinoa|cereals|Quinoa|Quinoa|Quinua|Quinoa|Kinoa|קינואה|الكينوا
+94|fonio|cereals|Fonio|Fonio|Fonio|Fónio|Fonio|פוניו|الفونيو
+97|triticale|cereals|Triticale|Triticale|Triticale|Triticale|Tritikale|טריטיקלה|التريتيكال
+101|canary-seed|cereals|Canary seed|Alpiste|Alpiste|Alpiste|Mbegu za kanari|זרעי קנרית|بذور الكناري
+103|mixed-grain|cereals|Mixed grain|Méteil|Cereales mixtos|Grãos mistos|Nafaka mchanganyiko|דגנים מעורבים|حبوب مختلطة
+108|other-cereals|cereals|Other cereals|Autres céréales|Otros cereales|Outros cereais|Nafaka nyingine|דגנים אחרים|حبوب أخرى
+446|green-corn|vegetables|Green corn (sweet maize)|Maïs vert|Maíz verde|Milho verde|Mahindi mabichi|תירס ירוק|الذرة الخضراء
+116|potatoes|roots|Potatoes|Pommes de terre|Papas|Batatas|Viazi|תפוחי אדמה|البطاطس
+122|sweet-potatoes|roots|Sweet potatoes|Patates douces|Batatas|Batata-doce|Viazi vitamu|בטטה|البطاطا الحلوة
+125|cassava|roots|Cassava|Manioc|Yuca|Mandioca|Muhogo|קסאווה|الكسافا
+135|yautia|roots|Yautia (cocoyam)|Yautia|Yautía|Taioba|Yautia|יאוטיה|اليوتيا
+136|taro|roots|Taro|Taro|Taro|Inhame-coco|Magimbi|טארו|القلقاس
+137|yams|roots|Yams|Ignames|Ñame|Inhame|Viazi vikuu|יאם|اليام
+149|other-roots-tubers|roots|Other roots and tubers|Autres racines et tubercules|Otras raíces y tubérculos|Outras raízes e tubérculos|Mizizi na viazi vingine|פקעות ושורשים אחרים|جذور ودرنات أخرى
+459|chicory-roots|roots|Chicory roots|Racines de chicorée|Raíces de achicoria|Raízes de chicória|Mizizi ya chikori|שורשי עולש|جذور الهندباء
+156|sugar-cane|sugar|Sugar cane|Canne à sucre|Caña de azúcar|Cana-de-açúcar|Miwa|קני סוכר|قصب السكر
+157|sugar-beet|sugar|Sugar beet|Betterave à sucre|Remolacha azucarera|Beterraba sacarina|Shamandari ya sukari|סלק סוכר|بنجر السكر
+161|other-sugar-crops|sugar|Other sugar crops|Autres plantes sucrières|Otros cultivos azucareros|Outras culturas açucareiras|Mazao mengine ya sukari|גידולי סוכר אחרים|محاصيل سكرية أخرى
+162|raw-sugar|processed|Raw sugar (cane or beet)|Sucre brut|Azúcar en bruto|Açúcar bruto|Sukari ghafi|סוכר גולמי|السكر الخام
+165|molasses|processed|Molasses|Mélasse|Melaza|Melaço|Molasi|מולסה|الدبس
+176|dry-beans|pulses|Dry beans|Haricots secs|Frijoles secos|Feijão seco|Maharage makavu|שעועית יבשה|الفاصوليا الجافة
+181|broad-beans-dry|pulses|Broad beans (dry)|Fèves sèches|Habas secas|Fava seca|Maharage mapana makavu|פול יבש|الفول الجاف
+187|dry-peas|pulses|Dry peas|Pois secs|Arvejas secas|Ervilha seca|Njegere kavu|אפונה יבשה|البازلاء الجافة
+191|chickpeas|pulses|Chickpeas|Pois chiches|Garbanzos|Grão-de-bico|Dengu|חומוס (גרגרים)|الحمص
+195|cowpeas|pulses|Cowpeas|Niébé|Caupí|Feijão-frade|Kunde|לוביה|اللوبياء
+197|pigeon-peas|pulses|Pigeon peas|Pois d'Angole|Guandú|Feijão-guandu|Mbaazi|אפונת יונים|البازلاء الهندية
+201|lentils|pulses|Lentils|Lentilles|Lentejas|Lentilha|Dengu ndogo|עדשים|العدس
+203|bambara-beans|pulses|Bambara beans|Pois bambara|Guisante bambara|Feijão-bambara|Njugu mawe|אגוזי במבארה|فول بامبارا
+205|vetches|pulses|Vetches|Vesces|Vezas|Ervilhaca|Vechi|בקיה|البيقية
+210|lupins|pulses|Lupins|Lupins|Altramuces|Tremoço|Lupini|תורמוס|الترمس
+211|other-pulses|pulses|Other pulses|Autres légumineuses|Otras legumbres|Outras leguminosas|Kunde nyingine|קטניות אחרות|بقول أخرى
+216|brazil-nuts|nuts|Brazil nuts|Noix du Brésil|Nueces de Brasil|Castanha-do-pará|Njugu za Brazil|אגוזי ברזיל|جوز البرازيل
+217|cashew-nuts|nuts|Cashew nuts|Noix de cajou|Anacardos|Castanha de caju|Korosho|אגוזי קשיו|الكاجو
+220|chestnuts|nuts|Chestnuts|Châtaignes|Castañas|Castanhas|Chestnuts|ערמונים|الكستناء
+221|almonds|nuts|Almonds|Amandes|Almendras|Amêndoas|Lozi|שקדים|اللوز
+222|walnuts|nuts|Walnuts|Noix|Nueces|Nozes|Njugu za walnut|אגוזי מלך|الجوز
+223|pistachios|nuts|Pistachios|Pistaches|Pistachos|Pistácios|Pistachio|פיסטוקים|الفستق الحلبي
+224|kola-nuts|nuts|Kola nuts|Noix de kola|Nueces de cola|Noz-de-cola|Kola|אגוזי קולה|جوز الكولا
+225|hazelnuts|nuts|Hazelnuts|Noisettes|Avellanas|Avelãs|Hazelnuts|אגוזי לוז|البندق
+226|areca-nuts|nuts|Areca nuts|Noix d'arec|Nueces de areca|Noz-de-areca|Popoo|אגוזי ארקה|جوز الأريكا
+234|other-nuts|nuts|Other nuts|Autres noix|Otros frutos secos|Outras nozes|Njugu nyingine|אגוזים אחרים|مكسرات أخرى
+236|soybeans|oilseeds|Soybeans|Soja|Soja|Soja|Soya|פולי סויה|فول الصويا
+242|groundnuts|oilseeds|Groundnuts (peanuts)|Arachides|Maní|Amendoim|Karanga|בוטנים|الفول السوداني
+249|coconuts|oilseeds|Coconuts|Noix de coco|Cocos|Coco|Nazi|קוקוס|جوز الهند
+254|oil-palm-fruit|oilseeds|Oil palm fruit|Fruits du palmier à huile|Fruto de palma aceitera|Fruto de dendê|Matunda ya mchikichi|פרי דקל השמן|ثمار نخيل الزيت
+256|palm-kernels|oilseeds|Palm kernels|Palmistes|Almendras de palma|Palmiste|Kokwa za mchikichi|גלעיני דקל|نوى النخيل
+260|olives|oilseeds|Olives|Olives|Aceitunas|Azeitonas|Zeituni|זיתים|الزيتون
+263|shea-nuts|oilseeds|Shea nuts (karité)|Noix de karité|Nueces de karité|Noz de karité|Njugu za shea|אגוזי שיאה|جوز الشيا
+265|castor-oil-seeds|oilseeds|Castor oil seeds|Graines de ricin|Semillas de ricino|Mamona|Mbarika|זרעי קיקיון|بذور الخروع
+267|sunflower-seed|oilseeds|Sunflower seed|Graines de tournesol|Semillas de girasol|Semente de girassol|Mbegu za alizeti|זרעי חמנייה|بذور عباد الشمس
+270|rapeseed-canola|oilseeds|Rapeseed (canola)|Colza|Colza|Colza|Kanola|לפתית (קנולה)|بذور اللفت (الكانولا)
+275|tung-nuts|oilseeds|Tung nuts|Noix de tung|Nueces de tung|Noz de tungue|Njugu za tung|אגוזי טונג|جوز التونغ
+277|jojoba-seeds|oilseeds|Jojoba seeds|Graines de jojoba|Semillas de jojoba|Sementes de jojoba|Mbegu za jojoba|זרעי חוחובה|بذور الجوجوبا
+280|safflower-seed|oilseeds|Safflower seed|Graines de carthame|Semillas de cártamo|Semente de cártamo|Mbegu za safflower|זרעי קורטם|بذور العصفر
+289|sesame-seed|oilseeds|Sesame seed|Graines de sésame|Semillas de sésamo|Gergelim|Ufuta|שומשום|السمسم
+292|mustard-seed|oilseeds|Mustard seed|Graines de moutarde|Semillas de mostaza|Semente de mostarda|Haradali|זרעי חרדל|بذور الخردل
+296|poppy-seed|oilseeds|Poppy seed|Graines de pavot|Semillas de amapola|Semente de papoila|Mbegu za mpopi|פרג|بذور الخشخاش
+299|melonseed|oilseeds|Melon seed|Graines de melon|Semillas de melón|Semente de melão|Mbegu za tikiti|זרעי מלון|بذور البطيخ
+305|tallowtree-seeds|oilseeds|Tallow tree seeds|Graines d'arbre à suif|Semillas de árbol del sebo|Sementes de árvore-do-sebo|Mbegu za mti wa shahamu|זרעי עץ החלב|بذور شجرة الشحم
+310|kapok-fruit|oilseeds|Kapok fruit|Fruits de kapokier|Fruto de capoc|Fruto de sumaúma|Matunda ya msufi|פרי קפוק|ثمار الكابوك
+311|kapokseed|oilseeds|Kapok seed|Graines de kapok|Semillas de capoc|Semente de sumaúma|Mbegu za msufi|זרעי קפוק|بذور الكابوك
+328|seed-cotton|fibres|Seed cotton (unginned)|Coton graine|Algodón en rama|Algodão em caroço|Pamba isiyochambuliwa|כותנה לא מנופטת|القطن الزهر
+329|cotton-seed|oilseeds|Cottonseed|Graines de coton|Semilla de algodón|Caroço de algodão|Mbegu za pamba|זרעי כותנה|بذور القطن
+333|linseed|oilseeds|Linseed (flaxseed)|Graines de lin|Linaza|Linhaça|Mbegu za kitani|זרעי פשתן|بذور الكتان
+336|hempseed|oilseeds|Hempseed|Chènevis|Cañamones|Semente de cânhamo|Mbegu za katani|זרעי קנבוס|بذور القنب
+339|other-oilseeds|oilseeds|Other oilseeds|Autres oléagineux|Otras oleaginosas|Outras oleaginosas|Mbegu nyingine za mafuta|זרעי שמן אחרים|بذور زيتية أخرى
+366|artichokes|vegetables|Artichokes|Artichauts|Alcachofas|Alcachofras|Artichoke|ארטישוק|الخرشوف
+367|asparagus|vegetables|Asparagus|Asperges|Espárragos|Espargos|Asparagasi|אספרגוס|الهليون
+358|cabbages|vegetables|Cabbages|Choux|Coles|Couves|Kabichi|כרוב|الملفوف
+372|lettuce-chicory|vegetables|Lettuce and chicory|Laitues et chicorée|Lechuga y achicoria|Alface e chicória|Saladi|חסה ועולש|الخس والهندباء
+373|spinach|vegetables|Spinach|Épinards|Espinacas|Espinafre|Spinachi|תרד|السبانخ
+388|tomatoes|vegetables|Tomatoes|Tomates|Tomates|Tomates|Nyanya|עגבניות|الطماطم
+393|cauliflower-broccoli|vegetables|Cauliflower and broccoli|Choux-fleurs et brocolis|Coliflor y brócoli|Couve-flor e brócolis|Koliflawa na brokoli|כרובית וברוקולי|القرنبيط والبروكلي
+394|pumpkins-squash|vegetables|Pumpkins, squash and gourds|Citrouilles, courges et calebasses|Calabazas|Abóboras|Maboga|דלעות וקישואים|القرع
+397|cucumbers|vegetables|Cucumbers and gherkins|Concombres et cornichons|Pepinos|Pepinos|Matango|מלפפונים|الخيار
+399|eggplants|vegetables|Eggplants (aubergines)|Aubergines|Berenjenas|Berinjelas|Biringanya|חצילים|الباذنجان
+401|chillies-peppers-green|vegetables|Chillies and peppers (green)|Piments et poivrons verts|Chiles y pimientos verdes|Pimentas e pimentões verdes|Pilipili na pilipili hoho|פלפלים (טריים)|الفلفل الأخضر
+402|green-onions|vegetables|Onions and shallots (green)|Oignons et échalotes verts|Cebollas verdes|Cebolinhas|Vitunguu vibichi|בצל ירוק|البصل الأخضر
+403|onions|vegetables|Onions (dry)|Oignons secs|Cebollas secas|Cebolas secas|Vitunguu|בצל יבש|البصل الجاف
+406|garlic|vegetables|Garlic|Ail|Ajo|Alho|Kitunguu saumu|שום|الثوم
+407|leeks|vegetables|Leeks and other alliums|Poireaux et autres alliacées|Puerros|Alho-francês|Liki|כרישה|الكراث
+414|green-beans|vegetables|Green beans|Haricots verts|Judías verdes|Feijão-verde|Maharage mabichi|שעועית ירוקה|الفاصوليا الخضراء
+417|green-peas|vegetables|Green peas|Petits pois|Guisantes verdes|Ervilhas verdes|Njegere mbichi|אפונה ירוקה|البازلاء الخضراء
+420|broad-beans-green|vegetables|Broad beans (green)|Fèves vertes|Habas verdes|Favas verdes|Maharage mapana mabichi|פול ירוק|الفول الأخضر
+423|string-beans|vegetables|String beans|Haricots mange-tout|Ejotes|Vagem|Maharage marefu|שעועית מטפסת|الفاصوليا الخيطية
+426|carrots-turnips|vegetables|Carrots and turnips|Carottes et navets|Zanahorias y nabos|Cenouras e nabos|Karoti na turnipu|גזר ולפת|الجزر واللفت
+430|okra|vegetables|Okra|Gombo|Okra|Quiabo|Bamia|במיה|البامية
+449|mushrooms|vegetables|Mushrooms and truffles|Champignons et truffes|Hongos y trufas|Cogumelos e trufas|Uyoga|פטריות|الفطر والكمأة
+463|other-vegetables|vegetables|Other fresh vegetables|Autres légumes frais|Otras hortalizas frescas|Outras hortaliças|Mboga nyingine|ירקות אחרים|خضروات أخرى
+486|bananas|fruits|Bananas|Bananes|Bananos|Bananas|Ndizi|בננות|الموز
+489|plantains|fruits|Plantains and cooking bananas|Plantains|Plátanos|Banana-da-terra|Ndizi za kupika|בננות בישול|موز الطبخ
+490|oranges|fruits|Oranges|Oranges|Naranjas|Laranjas|Machungwa|תפוזים|البرتقال
+495|tangerines|fruits|Tangerines and mandarins|Mandarines et clémentines|Mandarinas|Tangerinas|Machenza|קלמנטינות|اليوسفي
+497|lemons-limes|fruits|Lemons and limes|Citrons et limes|Limones y limas|Limões e limas|Ndimu|לימונים וליים|الليمون
+507|grapefruit|fruits|Grapefruit and pomelos|Pamplemousses et pomélos|Toronjas|Toranjas|Balungi|אשכוליות ופומלות|الجريب فروت
+512|other-citrus|fruits|Other citrus fruit|Autres agrumes|Otros cítricos|Outros citrinos|Machungwa mengine|הדרים אחרים|حمضيات أخرى
+515|apples|fruits|Apples|Pommes|Manzanas|Maçãs|Tufaha|תפוחים|التفاح
+521|pears|fruits|Pears|Poires|Peras|Peras|Pea|אגסים|الكمثرى
+523|quinces|fruits|Quinces|Coings|Membrillos|Marmelos|Mirungi|חבושים|السفرجل
+526|apricots|fruits|Apricots|Abricots|Albaricoques|Damascos|Aprikoti|משמשים|المشمش
+530|sour-cherries|fruits|Sour cherries|Griottes|Guindas|Ginjas|Cheri chachu|דובדבנים חמוצים|الكرز الحامض
+531|cherries|fruits|Cherries|Cerises|Cerezas|Cerejas|Cheri|דובדבנים|الكرز
+534|peaches-nectarines|fruits|Peaches and nectarines|Pêches et nectarines|Melocotones y nectarinas|Pêssegos e nectarinas|Pichi|אפרסקים ונקטרינות|الخوخ والنكتارين
+536|plums|fruits|Plums and sloes|Prunes et prunelles|Ciruelas|Ameixas|Plamu|שזיפים|البرقوق
+541|other-stone-fruits|fruits|Other stone fruits|Autres fruits à noyau|Otras frutas de hueso|Outros frutos de caroço|Matunda mengine ya kokwa|פירות גלעין אחרים|فواكه ذات نواة أخرى
+542|other-pome-fruits|fruits|Other pome fruits|Autres fruits à pépins|Otras frutas de pepita|Outros pomóideos|Matunda mengine ya mbegu|פירות גרעיניים אחרים|فواكه تفاحية أخرى
+544|strawberries|fruits|Strawberries|Fraises|Fresas|Morangos|Stroberi|תותים|الفراولة
+547|raspberries|fruits|Raspberries|Framboises|Frambuesas|Framboesas|Rasiberi|פטל|التوت الأحمر
+549|gooseberries|fruits|Gooseberries|Groseilles à maquereau|Grosellas espinosas|Groselhas-espinhosas|Gooseberi|דומדמניות סגולות|عنب الثعلب
+550|currants|fruits|Currants|Groseilles et cassis|Grosellas|Groselhas|Currants|דומדמניות|الكشمش
+552|blueberries|fruits|Blueberries|Myrtilles|Arándanos|Mirtilos|Blueberi|אוכמניות|التوت الأزرق
+554|cranberries|fruits|Cranberries|Canneberges|Arándanos rojos|Oxicocos|Kranberi|חמוציות|التوت البري
+558|other-berries|fruits|Other berries (vaccinium)|Autres baies (vaccinium)|Otras bayas (vaccinium)|Outras bagas (vaccinium)|Beri nyingine|פירות יער אחרים|توت آخر
+560|grapes|fruits|Grapes|Raisins|Uvas|Uvas|Zabibu|ענבים|العنب
+567|watermelons|fruits|Watermelons|Pastèques|Sandías|Melancias|Matikiti maji|אבטיחים|البطيخ الأحمر
+568|melons|fruits|Melons and cantaloupes|Melons|Melones|Melões|Matikiti|מלונים|الشمام
+569|figs|fruits|Figs|Figues|Higos|Figos|Tini|תאנים|التين
+571|mangoes|fruits|Mangoes, guavas and mangosteens|Mangues, goyaves et mangoustans|Mangos, guayabas y mangostanes|Mangas, goiabas e mangostões|Maembe na mapera|מנגו וגויאבה|المانجو والجوافة
+572|avocados|fruits|Avocados|Avocats|Aguacates|Abacates|Parachichi|אבוקדו|الأفوكادو
+574|pineapples|fruits|Pineapples|Ananas|Piñas|Ananases|Nanasi|אננס|الأناناس
+577|dates|fruits|Dates|Dattes|Dátiles|Tâmaras|Tende|תמרים|التمور
+587|persimmons|fruits|Persimmons|Kakis|Caquis|Dióspiros|Persimoni|אפרסמון|الكاكا
+591|cashew-apple|fruits|Cashew apple|Pomme de cajou|Marañón|Caju (pedúnculo)|Bibo|תפוח קשיו|تفاح الكاجو
+592|kiwi|fruits|Kiwi fruit|Kiwis|Kiwis|Quivis|Kiwi|קיווי|الكيوي
+600|papayas|fruits|Papayas|Papayes|Papayas|Papaias|Papai|פפאיה|البابايا
+603|other-tropical-fruits|fruits|Other tropical fruits|Autres fruits tropicaux|Otras frutas tropicales|Outras frutas tropicais|Matunda mengine ya kitropiki|פירות טרופיים אחרים|فواكه استوائية أخرى
+619|other-fruits|fruits|Other fruits|Autres fruits|Otras frutas|Outras frutas|Matunda mengine|פירות אחרים|فواكه أخرى
+461|carobs|fruits|Carobs (locust beans)|Caroubes|Algarrobas|Alfarroba|Kharubu|חרובים|الخروب
+656|coffee|stimulants|Coffee (green)|Café vert|Café verde|Café verde|Kahawa|קפה (ירוק)|البن الأخضر
+661|cocoa-beans|stimulants|Cocoa beans|Fèves de cacao|Granos de cacao|Cacau em amêndoa|Kakao|פולי קקאו|حبوب الكاكاو
+667|tea-leaves|stimulants|Tea leaves|Feuilles de thé|Hojas de té|Folhas de chá|Majani ya chai|עלי תה|أوراق الشاي
+671|mate|stimulants|Maté leaves|Maté|Yerba mate|Erva-mate|Mate|מאטה|المتة
+675|tea|processed|Tea (green and black)|Thé (vert et noir)|Té (verde y negro)|Chá (verde e preto)|Chai (kijani na nyeusi)|תה (ירוק ושחור)|الشاي (الأخضر والأسود)
+677|hops|stimulants|Hops|Houblon|Lúpulo|Lúpulo|Hops|כשות|حشيشة الدينار
+687|pepper|stimulants|Pepper (black and white)|Poivre|Pimienta|Pimenta-do-reino|Pilipili manga|פלפל שחור|الفلفل الأسود
+689|chillies-peppers-dry|stimulants|Chillies and peppers (dry)|Piments secs|Chiles secos|Pimentas secas|Pilipili kavu|פלפל חריף יבש|الفلفل الحار المجفف
+692|vanilla|stimulants|Vanilla|Vanille|Vainilla|Baunilha|Vanila|וניל|الفانيليا
+693|cinnamon|stimulants|Cinnamon|Cannelle|Canela|Canela|Mdalasini|קינמון|القرفة
+698|cloves|stimulants|Cloves|Clous de girofle|Clavo de olor|Cravinho|Karafuu|ציפורן|القرنفل
+702|nutmeg-cardamom|stimulants|Nutmeg, mace and cardamom|Noix de muscade, macis et cardamome|Nuez moscada, macis y cardamomo|Noz-moscada, macis e cardamomo|Kungumanga na iliki|אגוז מוסקט והל|جوزة الطيب والهيل
+711|anise-coriander-cumin|stimulants|Anise, coriander, cumin and fennel|Anis, coriandre, cumin et fenouil|Anís, cilantro, comino e hinojo|Anis, coentro, cominho e funcho|Anise, giligilani na jira|אניס, כוסברה וכמון|اليانسون والكزبرة والكمون
+720|ginger|stimulants|Ginger|Gingembre|Jengibre|Gengibre|Tangawizi|ג'ינג'ר|الزنجبيل
+723|other-spices|stimulants|Other spices and aromatic crops|Autres épices et plantes aromatiques|Otras especias|Outras especiarias|Viungo vingine|תבלינים אחרים|توابل أخرى
+748|peppermint|stimulants|Peppermint and spearmint|Menthe|Menta|Hortelã-pimenta|Mnanaa|נענע|النعناع
+754|pyrethrum|fibres|Pyrethrum|Pyrèthre|Piretro|Piretro|Pareto|פירתרום|البيرثرم
+767|cotton-lint|fibres|Cotton lint|Coton fibre|Algodón fibra|Algodão em pluma|Pamba nyuzi|סיבי כותנה|ألياف القطن
+771|flax-fibre|fibres|Flax fibre|Lin (fibre)|Lino (fibra)|Linho (fibra)|Kitani|פשתן (סיבים)|ألياف الكتان
+777|hemp-fibre|fibres|Hemp fibre|Chanvre (fibre)|Cáñamo (fibra)|Cânhamo (fibra)|Katani|קנבוס (סיבים)|ألياف القنب
+780|jute|fibres|Jute|Jute|Yute|Juta|Jute|יוטה|الجوت
+782|kenaf|fibres|Kenaf and bast fibres|Kénaf|Kenaf|Kenaf|Kenaf|קנאף|الكناف
+788|ramie|fibres|Ramie|Ramie|Ramio|Rami|Ramie|רמי|الرامي
+789|sisal|fibres|Sisal|Sisal|Sisal|Sisal|Katani ya mkonge|סיסל|السيزال
+800|agave-fibres|fibres|Agave fibres|Fibres d'agave|Fibras de agave|Fibras de agave|Nyuzi za mkonge|סיבי אגבה|ألياف الصبار
+809|abaca|fibres|Abaca (Manila hemp)|Abaca|Abacá|Abacá|Abaka|אבאקה|الأباكا
+778|kapok-fibre|fibres|Kapok fibre|Fibre de kapok|Fibra de capoc|Fibra de sumaúma|Nyuzi za msufi|סיבי קפוק|ألياف الكابوك
+813|coir|fibres|Coir|Coir (fibre de coco)|Fibra de coco|Fibra de coco|Makumbi|סיבי קוקוס|ألياف جوز الهند
+821|other-fibre-crops|fibres|Other fibre crops|Autres plantes à fibres|Otros cultivos de fibra|Outras fibras|Mazao mengine ya nyuzi|גידולי סיבים אחרים|محاصيل ليفية أخرى
+826|tobacco|fibres|Tobacco (unmanufactured)|Tabac brut|Tabaco en rama|Tabaco em folha|Tumbaku|טבק|التبغ الخام
+836|natural-rubber|fibres|Natural rubber|Caoutchouc naturel|Caucho natural|Borracha natural|Mpira asilia|גומי טבעי|المطاط الطبيعي
+237|soybean-oil|processed|Soybean oil|Huile de soja|Aceite de soja|Óleo de soja|Mafuta ya soya|שמן סויה|زيت الصويا
+244|groundnut-oil|processed|Groundnut oil|Huile d'arachide|Aceite de maní|Óleo de amendoim|Mafuta ya karanga|שמן בוטנים|زيت الفول السوداني
+252|coconut-oil|processed|Coconut oil|Huile de coco|Aceite de coco|Óleo de coco|Mafuta ya nazi|שמן קוקוס|زيت جوز الهند
+257|palm-oil|processed|Palm oil|Huile de palme|Aceite de palma|Óleo de palma|Mafuta ya mawese|שמן דקלים|زيت النخيل
+258|palm-kernel-oil|processed|Palm kernel oil|Huile de palmiste|Aceite de palmiste|Óleo de palmiste|Mafuta ya kokwa za mchikichi|שמן גלעיני דקל|زيت نوى النخيل
+261|olive-oil|processed|Olive oil|Huile d'olive|Aceite de oliva|Azeite|Mafuta ya zeituni|שמן זית|زيت الزيتون
+268|sunflower-oil|processed|Sunflower oil|Huile de tournesol|Aceite de girasol|Óleo de girassol|Mafuta ya alizeti|שמן חמניות|زيت عباد الشمس
+271|rapeseed-oil|processed|Rapeseed (canola) oil|Huile de colza|Aceite de colza|Óleo de colza|Mafuta ya kanola|שמן קנולה|زيت الكانولا
+281|safflower-oil|processed|Safflower oil|Huile de carthame|Aceite de cártamo|Óleo de cártamo|Mafuta ya safflower|שמן קורטם|زيت العصفر
+290|sesame-oil|processed|Sesame oil|Huile de sésame|Aceite de sésamo|Óleo de gergelim|Mafuta ya ufuta|שמן שומשום|زيت السمسم
+331|cottonseed-oil|processed|Cottonseed oil|Huile de coton|Aceite de algodón|Óleo de algodão|Mafuta ya pamba|שמן כותנה|زيت بذرة القطن
+334|linseed-oil|processed|Linseed oil|Huile de lin|Aceite de linaza|Óleo de linhaça|Mafuta ya kitani|שמן פשתן|زيت بذر الكتان
+60|maize-oil|processed|Maize (corn) oil|Huile de maïs|Aceite de maíz|Óleo de milho|Mafuta ya mahindi|שמן תירס|زيت الذرة
+1242|margarine|processed|Margarine and shortening|Margarine|Margarina|Margarina|Majarini|מרגרינה|السمن النباتي
+51|beer|processed|Beer (barley)|Bière d'orge|Cerveza de cebada|Cerveja de cevada|Bia|בירה|البيرة
+564|wine|processed|Wine|Vin|Vino|Vinho|Mvinyo|יין|النبيذ
+866|cattle|animals|Cattle|Bovins|Ganado bovino|Bovinos|Ng'ombe|בקר|الأبقار
+946|buffalo|animals|Buffalo|Buffles|Búfalos|Búfalos|Nyati|תאו מים|الجاموس
+976|sheep|animals|Sheep|Ovins|Ovejas|Ovinos|Kondoo|כבשים|الأغنام
+1016|goats|animals|Goats|Caprins|Cabras|Caprinos|Mbuzi|עיזים|الماعز
+1034|pigs|animals|Pigs|Porcins|Cerdos|Suínos|Nguruwe|חזירים|الخنازير
+1057|chickens|animals|Chickens|Poulets|Pollos|Galinhas|Kuku|תרנגולות|الدجاج
+1068|ducks|animals|Ducks|Canards|Patos|Patos|Bata|ברווזים|البط
+1072|geese|animals|Geese|Oies|Gansos|Gansos|Bata bukini|אווזים|الإوز
+1079|turkeys|animals|Turkeys|Dindes|Pavos|Perus|Bata mzinga|תרנגולי הודו|الديك الرومي
+1083|other-birds|animals|Other birds|Autres oiseaux|Otras aves|Outras aves|Ndege wengine|עופות אחרים|طيور أخرى
+1096|horses|animals|Horses|Chevaux|Caballos|Cavalos|Farasi|סוסים|الخيول
+1107|asses|animals|Donkeys|Ânes|Asnos|Asnos|Punda|חמורים|الحمير
+1110|mules|animals|Mules and hinnies|Mulets et bardots|Mulas|Mulas|Nyumbu|פרדות|البغال
+1126|camels|animals|Camels|Chameaux|Camellos|Camelos|Ngamia|גמלים|الإبل
+1140|rabbits|animals|Rabbits and hares|Lapins et lièvres|Conejos y liebres|Coelhos e lebres|Sungura|ארנבים|الأرانب
+1150|other-rodents|animals|Other rodents|Autres rongeurs|Otros roedores|Outros roedores|Panya wengine|מכרסמים אחרים|قوارض أخرى
+1157|other-camelids|animals|Other camelids (llamas, alpacas)|Autres camélidés|Otros camélidos|Outros camelídeos|Ngamia wengine|גמלאים אחרים|إبليات أخرى
+1181|bees|animals|Beehives|Ruches|Colmenas|Colmeias|Mizinga ya nyuki|כוורות|خلايا النحل
+867|beef|meat|Beef (cattle meat)|Viande bovine|Carne de vacuno|Carne bovina|Nyama ya ng'ombe|בשר בקר|لحم البقر
+947|buffalo-meat|meat|Buffalo meat|Viande de buffle|Carne de búfalo|Carne de búfalo|Nyama ya nyati|בשר תאו|لحم الجاموس
+977|lamb-mutton|meat|Sheep meat (lamb and mutton)|Viande ovine|Carne de ovino|Carne ovina|Nyama ya kondoo|בשר כבש|لحم الضأن
+1017|goat-meat|meat|Goat meat|Viande caprine|Carne de cabra|Carne de cabra|Nyama ya mbuzi|בשר עיזים|لحم الماعز
+1035|pork|meat|Pork (pig meat)|Viande porcine|Carne de cerdo|Carne suína|Nyama ya nguruwe|בשר חזיר|لحم الخنزير
+1058|chicken-meat|meat|Chicken meat|Viande de poulet|Carne de pollo|Carne de frango|Nyama ya kuku|בשר עוף|لحم الدجاج
+1069|duck-meat|meat|Duck meat|Viande de canard|Carne de pato|Carne de pato|Nyama ya bata|בשר ברווז|لحم البط
+1073|goose-meat|meat|Goose meat|Viande d'oie|Carne de ganso|Carne de ganso|Nyama ya bata bukini|בשר אווז|لحم الإوز
+1080|turkey-meat|meat|Turkey meat|Viande de dinde|Carne de pavo|Carne de peru|Nyama ya bata mzinga|בשר הודו|لحم الديك الرومي
+1089|other-bird-meat|meat|Pigeon and other bird meat|Viande de pigeon et autres oiseaux|Carne de paloma y otras aves|Carne de pombo e outras aves|Nyama ya njiwa na ndege wengine|בשר יונים ועופות אחרים|لحم الحمام وطيور أخرى
+1097|horse-meat|meat|Horse meat|Viande chevaline|Carne de caballo|Carne de cavalo|Nyama ya farasi|בשר סוס|لحم الخيل
+1108|donkey-meat|meat|Donkey meat|Viande d'âne|Carne de asno|Carne de asno|Nyama ya punda|בשר חמור|لحم الحمير
+1111|mule-meat|meat|Mule meat|Viande de mulet|Carne de mula|Carne de mula|Nyama ya nyumbu|בשר פרדה|لحم البغال
+1127|camel-meat|meat|Camel meat|Viande de chameau|Carne de camello|Carne de camelo|Nyama ya ngamia|בשר גמל|لحم الإبل
+1141|rabbit-meat|meat|Rabbit meat|Viande de lapin|Carne de conejo|Carne de coelho|Nyama ya sungura|בשר ארנב|لحم الأرانب
+1151|rodent-meat|meat|Other rodent meat|Viande d'autres rongeurs|Carne de otros roedores|Carne de outros roedores|Nyama ya panya wengine|בשר מכרסמים אחרים|لحم قوارض أخرى
+1158|camelid-meat|meat|Llama and alpaca meat|Viande de lama et d'alpaga|Carne de llama y alpaca|Carne de lhama e alpaca|Nyama ya lama|בשר למה ואלפקה|لحم اللاما والألبكة
+1163|game-meat|meat|Game meat|Gibier|Carne de caza|Carne de caça|Nyama ya porini|בשר ציד|لحم الطرائد
+1166|other-meat|meat|Other mammal meat|Viande d'autres mammifères|Carne de otros mamíferos|Carne de outros mamíferos|Nyama nyingine|בשר יונקים אחרים|لحوم ثدييات أخرى
+868|cattle-offal|meat|Cattle offal|Abats de bovins|Despojos de vacuno|Miudezas de bovinos|Matumbo ya ng'ombe|איברים פנימיים של בקר|أحشاء الأبقار
+948|buffalo-offal|meat|Buffalo offal|Abats de buffle|Despojos de búfalo|Miudezas de búfalo|Matumbo ya nyati|איברים פנימיים של תאו|أحشاء الجاموس
+978|sheep-offal|meat|Sheep offal|Abats d'ovins|Despojos de ovino|Miudezas de ovinos|Matumbo ya kondoo|איברים פנימיים של כבש|أحشاء الأغنام
+1018|goat-offal|meat|Goat offal|Abats de caprins|Despojos de cabra|Miudezas de caprinos|Matumbo ya mbuzi|איברים פנימיים של עז|أحشاء الماعز
+1036|pig-offal|meat|Pig offal|Abats de porc|Despojos de cerdo|Miudezas de suínos|Matumbo ya nguruwe|איברים פנימיים של חזיר|أحشاء الخنازير
+1098|horse-offal|meat|Horse and donkey offal|Abats d'équidés|Despojos de équidos|Miudezas de equídeos|Matumbo ya farasi na punda|איברים פנימיים של סוסים|أحشاء الخيليات
+1128|camel-offal|meat|Camel offal|Abats de chameau|Despojos de camello|Miudezas de camelo|Matumbo ya ngamia|איברים פנימיים של גמל|أحشاء الإبل
+869|cattle-fat|animal-other|Cattle fat (unrendered)|Graisse de bovin|Grasa de vacuno|Gordura bovina|Mafuta ya ng'ombe|שומן בקר|دهن البقر
+949|buffalo-fat|animal-other|Buffalo fat (unrendered)|Graisse de buffle|Grasa de búfalo|Gordura de búfalo|Mafuta ya nyati|שומן תאו|دهن الجاموس
+979|sheep-fat|animal-other|Sheep fat (unrendered)|Graisse d'ovin|Grasa de ovino|Gordura ovina|Mafuta ya kondoo|שומן כבש|دهن الضأن
+1019|goat-fat|animal-other|Goat fat (unrendered)|Graisse de caprin|Grasa de cabra|Gordura caprina|Mafuta ya mbuzi|שומן עיזים|دهن الماعز
+1037|pig-fat|animal-other|Pig fat|Graisse de porc|Grasa de cerdo|Gordura suína|Mafuta ya nguruwe|שומן חזיר|دهن الخنزير
+1043|lard|animal-other|Lard (rendered pig fat)|Saindoux|Manteca de cerdo|Banha|Mafuta ya nguruwe yaliyoyeyushwa|שומן חזיר מותך|شحم الخنزير
+1129|camel-fat|animal-other|Camel fat|Graisse de chameau|Grasa de camello|Gordura de camelo|Mafuta ya ngamia|שומן גמל|دهن الإبل
+1225|tallow|animal-other|Tallow|Suif|Sebo|Sebo|Shahamu|חלב (שומן)|الشحم
+882|cow-milk|dairy|Cow milk (raw)|Lait de vache cru|Leche cruda de vaca|Leite de vaca cru|Maziwa ya ng'ombe|חלב פרה|حليب البقر الخام
+951|buffalo-milk|dairy|Buffalo milk (raw)|Lait de bufflonne cru|Leche cruda de búfala|Leite de búfala cru|Maziwa ya nyati|חלב תאו|حليب الجاموس الخام
+982|sheep-milk|dairy|Sheep milk (raw)|Lait de brebis cru|Leche cruda de oveja|Leite de ovelha cru|Maziwa ya kondoo|חלב כבשים|حليب الأغنام الخام
+1020|goat-milk|dairy|Goat milk (raw)|Lait de chèvre cru|Leche cruda de cabra|Leite de cabra cru|Maziwa ya mbuzi|חלב עיזים|حليب الماعز الخام
+1130|camel-milk|dairy|Camel milk (raw)|Lait de chamelle cru|Leche cruda de camella|Leite de camela cru|Maziwa ya ngamia|חלב גמלים|حليب الإبل الخام
+885|cream|dairy|Cream (fresh)|Crème fraîche|Nata fresca|Nata fresca|Krimu|שמנת|القشدة الطازجة
+886|butter|dairy|Butter (cow milk)|Beurre (lait de vache)|Mantequilla (leche de vaca)|Manteiga (leite de vaca)|Siagi|חמאה|الزبدة
+887|ghee|dairy|Ghee (cow milk)|Ghee (lait de vache)|Ghee (leche de vaca)|Ghee (leite de vaca)|Samli|גהי|السمن البلدي
+952|buffalo-butter|dairy|Buffalo milk butter|Beurre de bufflonne|Mantequilla de búfala|Manteiga de búfala|Siagi ya nyati|חמאת תאו|زبدة الجاموس
+953|buffalo-ghee|dairy|Buffalo milk ghee|Ghee de bufflonne|Ghee de búfala|Ghee de búfala|Samli ya nyati|גהי מחלב תאו|سمن الجاموس
+983|sheep-butter|dairy|Sheep milk butter and ghee|Beurre et ghee de brebis|Mantequilla y ghee de oveja|Manteiga e ghee de ovelha|Siagi ya kondoo|חמאת כבשים|زبدة وسمن الأغنام
+888|skim-milk|dairy|Skim milk (cow)|Lait écrémé|Leche desnatada|Leite desnatado|Maziwa yaliyotolewa mafuta|חלב רזה|الحليب منزوع الدسم
+889|condensed-milk|dairy|Condensed milk|Lait concentré sucré|Leche condensada|Leite condensado|Maziwa mazito|חלב מרוכז|الحليب المكثف
+894|evaporated-milk|dairy|Evaporated milk|Lait évaporé|Leche evaporada|Leite evaporado|Maziwa yaliyovukizwa|חלב מאוייד|الحليب المبخر
+895|evaporated-skim-milk|dairy|Evaporated skim milk|Lait écrémé évaporé|Leche desnatada evaporada|Leite desnatado evaporado|Maziwa ya skim yaliyovukizwa|חלב רזה מאוייד|الحليب منزوع الدسم المبخر
+896|condensed-skim-milk|dairy|Condensed skim milk|Lait écrémé concentré|Leche desnatada condensada|Leite desnatado condensado|Maziwa ya skim mazito|חלב רזה מרוכז|الحليب منزوع الدسم المكثف
+897|whole-milk-powder|dairy|Whole milk powder|Lait entier en poudre|Leche entera en polvo|Leite em pó integral|Maziwa ya unga|אבקת חלב מלא|الحليب المجفف كامل الدسم
+898|skim-milk-powder|dairy|Skim milk and whey powder|Lait écrémé et lactosérum en poudre|Leche desnatada y suero en polvo|Leite desnatado e soro em pó|Unga wa maziwa ya skim|אבקת חלב רזה ומי גבינה|مسحوق الحليب منزوع الدسم ومصل اللبن
+899|buttermilk-dry|dairy|Dry buttermilk|Babeurre en poudre|Suero de mantequilla en polvo|Leitelho em pó|Unga wa maziwa ya siagi|חובצה מיובשת|اللبن الرائب المجفف
+890|whey-condensed|dairy|Whey (condensed)|Lactosérum concentré|Suero condensado|Soro condensado|Whey mzito|מי גבינה מרוכזים|مصل اللبن المكثف
+900|whey-dry|dairy|Whey (dry)|Lactosérum en poudre|Suero en polvo|Soro em pó|Whey kavu|מי גבינה יבשים|مصل اللبن المجفف
+891|yoghurt|dairy|Yoghurt|Yaourt|Yogur|Iogurte|Mtindi|יוגורט|الزبادي
+901|cheese|dairy|Cheese (whole cow milk)|Fromage (lait de vache entier)|Queso (leche entera de vaca)|Queijo (leite de vaca integral)|Jibini|גבינה (חלב פרה)|الجبن (حليب البقر كامل الدسم)
+904|skim-cheese|dairy|Cheese (skimmed cow milk)|Fromage (lait écrémé)|Queso (leche desnatada)|Queijo (leite desnatado)|Jibini ya skim|גבינה רזה|الجبن (حليب منزوع الدسم)
+955|buffalo-cheese|dairy|Buffalo milk cheese|Fromage de bufflonne|Queso de búfala|Queijo de búfala|Jibini ya nyati|גבינת תאו|جبن الجاموس
+984|sheep-cheese|dairy|Sheep milk cheese|Fromage de brebis|Queso de oveja|Queijo de ovelha|Jibini ya kondoo|גבינת כבשים|جبن الأغنام
+1021|goat-cheese|dairy|Goat milk cheese|Fromage de chèvre|Queso de cabra|Queijo de cabra|Jibini ya mbuzi|גבינת עיזים|جبن الماعز
+1062|hen-eggs|eggs|Hen eggs|Œufs de poule|Huevos de gallina|Ovos de galinha|Mayai ya kuku|ביצי תרנגולת|بيض الدجاج
+1091|other-eggs|eggs|Eggs of other birds|Œufs d'autres oiseaux|Huevos de otras aves|Ovos de outras aves|Mayai ya ndege wengine|ביצי עופות אחרים|بيض طيور أخرى
+1182|honey|animal-other|Natural honey|Miel naturel|Miel natural|Mel natural|Asali|דבש|العسل الطبيعي
+1183|beeswax|animal-other|Beeswax|Cire d'abeille|Cera de abejas|Cera de abelha|Nta ya nyuki|שעוות דבורים|شمع العسل
+987|wool|animal-other|Wool (greasy)|Laine en suint|Lana sucia|Lã suja|Sufu|צמר|الصوف الخام
+1185|silkworm-cocoons|animal-other|Silkworm cocoons|Cocons de vers à soie|Capullos de gusano de seda|Casulos do bicho-da-seda|Vifuko vya hariri|פקעות משי|شرانق دودة القز
+1186|raw-silk|animal-other|Raw silk|Soie grège|Seda cruda|Seda crua|Hariri ghafi|משי גולמי|الحرير الخام
+919|cattle-hides|animal-other|Cattle hides|Cuirs de bovins|Cueros de vacuno|Couros de bovinos|Ngozi za ng'ombe|עורות בקר|جلود الأبقار
+957|buffalo-hides|animal-other|Buffalo hides|Cuirs de buffle|Cueros de búfalo|Couros de búfalo|Ngozi za nyati|עורות תאו|جلود الجاموس
+995|sheepskins|animal-other|Sheepskins|Peaux d'ovins|Pieles de ovino|Peles de ovinos|Ngozi za kondoo|עורות כבשים|جلود الأغنام
+1025|goatskins|animal-other|Goatskins|Peaux de caprins|Pieles de cabra|Peles de caprinos|Ngozi za mbuzi|עורות עיזים|جلود الماعز
+1176|snails|animal-other|Snails|Escargots|Caracoles|Caracóis|Konokono|חלזונות|الحلزون
+1717|cereals-total|totals|All cereals|Céréales (total)|Cereales (total)|Cereais (total)|Nafaka zote|כל הדגנים|الحبوب (المجموع)
+1720|roots-tubers-total|totals|All roots and tubers|Racines et tubercules (total)|Raíces y tubérculos (total)|Raízes e tubérculos (total)|Mizizi na viazi vyote|כל הפקעות והשורשים|الجذور والدرنات (المجموع)
+1726|pulses-total|totals|All pulses|Légumineuses (total)|Legumbres (total)|Leguminosas (total)|Kunde zote|כל הקטניות|البقول (المجموع)
+1735|vegetables-total|totals|All vegetables|Légumes (total)|Hortalizas (total)|Hortaliças (total)|Mboga zote|כל הירקות|الخضروات (المجموع)
+1738|fruit-total|totals|All fruit|Fruits (total)|Frutas (total)|Frutas (total)|Matunda yote|כל הפירות|الفواكه (المجموع)
+1804|citrus-total|totals|All citrus fruit|Agrumes (total)|Cítricos (total)|Citrinos (total)|Machungwa yote|כל ההדרים|الحمضيات (المجموع)
+1729|tree-nuts-total|totals|All tree nuts|Fruits à coque (total)|Frutos secos (total)|Frutos de casca rija (total)|Njugu zote|כל האגוזים|المكسرات (المجموع)
+1723|sugar-crops-total|totals|All sugar crops|Plantes sucrières (total)|Cultivos azucareros (total)|Culturas açucareiras (total)|Mazao yote ya sukari|כל גידולי הסוכר|المحاصيل السكرية (المجموع)
+1732|oilcrops-oil-total|totals|All oil crops (oil equivalent)|Oléagineux (équivalent huile)|Oleaginosas (equivalente en aceite)|Oleaginosas (equivalente em óleo)|Mazao yote ya mafuta (sawa na mafuta)|כל גידולי השמן (שווה ערך שמן)|المحاصيل الزيتية (مكافئ الزيت)
+1841|oilcrops-cake-total|totals|All oil crops (cake equivalent)|Oléagineux (équivalent tourteau)|Oleaginosas (equivalente en torta)|Oleaginosas (equivalente em torta)|Mazao yote ya mafuta (sawa na mashudu)|כל גידולי השמן (שווה ערך כוספה)|المحاصيل الزيتية (مكافئ الكسب)
+17530|fibre-crops-total|totals|All fibre crops|Plantes à fibres (total)|Cultivos de fibra (total)|Culturas de fibra (total)|Mazao yote ya nyuzi|כל גידולי הסיבים|المحاصيل الليفية (المجموع)
+1765|meat-total|totals|All meat|Viande (total)|Carne (total)|Carne (total)|Nyama yote|כל הבשר|اللحوم (المجموع)
+1806|beef-buffalo-total|totals|Beef and buffalo meat|Viande bovine et de buffle|Carne de vacuno y búfalo|Carne bovina e de búfalo|Nyama ya ng'ombe na nyati|בשר בקר ותאו|لحم البقر والجاموس
+1807|sheep-goat-meat-total|totals|Sheep and goat meat|Viande ovine et caprine|Carne de ovino y caprino|Carne ovina e caprina|Nyama ya kondoo na mbuzi|בשר כבש ועיזים|لحم الضأن والماعز
+1808|poultry-meat-total|totals|Poultry meat|Viande de volaille|Carne de aves|Carne de aves|Nyama ya kuku na ndege|בשר עופות|لحوم الدواجن
+1780|milk-total|totals|All milk|Lait (total)|Leche (total)|Leite (total)|Maziwa yote|כל החלב|الحليب (المجموع)
+1745|cheese-total|totals|All cheese|Fromage (total)|Queso (total)|Queijo (total)|Jibini zote|כל הגבינות|الأجبان (المجموع)
+1811|butter-ghee-total|totals|Butter and ghee|Beurre et ghee|Mantequilla y ghee|Manteiga e ghee|Siagi na samli|חמאה וגהי|الزبدة والسمن
+1816|evaporated-condensed-total|totals|Evaporated and condensed milk|Lait évaporé et concentré|Leche evaporada y condensada|Leite evaporado e condensado|Maziwa yaliyovukizwa na mazito|חלב מאוייד ומרוכז|الحليب المبخر والمكثف
+1809|skim-milk-dry-total|totals|Dry skim milk and buttermilk|Lait écrémé et babeurre en poudre|Leche desnatada y suero de mantequilla en polvo|Leite desnatado e leitelho em pó|Maziwa ya skim na siagi kavu|חלב רזה וחובצה יבשים|الحليب منزوع الدسم واللبن الرائب المجفف
+1783|eggs-total|totals|All eggs|Œufs (total)|Huevos (total)|Ovos (total)|Mayai yote|כל הביצים|البيض (المجموع)
+1746|cattle-buffalo-total|totals|Cattle and buffalo|Bovins et buffles|Bovinos y búfalos|Bovinos e búfalos|Ng'ombe na nyati|בקר ותאו|الأبقار والجاموس
+1749|sheep-goats-total|totals|Sheep and goats|Ovins et caprins|Ovinos y caprinos|Ovinos e caprinos|Kondoo na mbuzi|כבשים ועיזים|الأغنام والماعز
+2029|poultry-total|totals|All poultry birds|Volailles (total)|Aves de corral (total)|Aves de capoeira (total)|Ndege wote wa kufugwa|כל העופות|الدواجن (المجموع)

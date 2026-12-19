@@ -12,13 +12,17 @@ import { fill, type Words } from "@/lib/regionsI18n";
 import { getFeed, type FeedItem } from "@/lib/rescue";
 import { COUNTRIES } from "@/lib/countries";
 import { useInstruments } from "@/lib/useInstruments";
+import type { ItemRef } from "@/lib/catalogue";
+import { compact, getFAOCountryItems, type FAOCountryItem } from "@/lib/fao";
+import type { Lang } from "@/lib/guide";
+import { PWORDS } from "@/lib/productsI18n";
 import { SeriesTable } from "./FoodIndex";
 import { LangPicker, useLang } from "./LangPicker";
 
 type Load<T> = T | null | "error";
 
 /** /countries/ lists countries; /countries/?c=KE is one country's market page. */
-export function Countries() {
+export function Countries({ catalogue = [] }: { catalogue?: ItemRef[] }) {
   const { lang, dir, w, setLang } = useLang();
   const [code, setCode] = useState<string | null>(null);
   useEffect(() => setCode(countryParam(new URLSearchParams(window.location.search).get("c"))), []);
@@ -30,7 +34,7 @@ export function Countries() {
           {w.loading}
         </p>
       ) : code ? (
-        <Country code={code} lang={lang} w={w} picker={<LangPicker lang={lang} setLang={setLang} label={w.language} />} />
+        <Country code={code} lang={lang} w={w} catalogue={catalogue} picker={<LangPicker lang={lang} setLang={setLang} label={w.language} />} />
       ) : (
         <CountryIndex lang={lang} w={w} picker={<LangPicker lang={lang} setLang={setLang} label={w.language} />} />
       )}
@@ -111,7 +115,7 @@ function CountryIndex({ lang, w, picker }: { lang: string; w: Words; picker: Rea
   );
 }
 
-function Country({ code, lang, w, picker }: { code: string; lang: string; w: Words; picker: React.ReactNode }) {
+function Country({ code, lang, w, picker, catalogue }: { code: string; lang: string; w: Words; picker: React.ReactNode; catalogue: ItemRef[] }) {
   const [official, setOfficial] = useState<Load<OfficialSeries[]>>(null);
   const [weather, setWeather] = useState<Load<WeatherReport>>(null);
   const [lots, setLots] = useState<Load<FeedItem[]>>(null);
@@ -323,7 +327,53 @@ function Country({ code, lang, w, picker }: { code: string; lang: string; w: Wor
           )}
         </section>
       </div>
+      <CountryProducts code={code} lang={lang} catalogue={catalogue} />
     </>
+  );
+}
+
+/** What the country produces (FAOSTAT), each linking to the product page for this country. */
+function CountryProducts({ code, lang, catalogue }: { code: string; lang: string; catalogue: ItemRef[] }) {
+  const p = PWORDS[lang as Lang] ?? PWORDS.en;
+  const [items, setItems] = useState<Load<FAOCountryItem[]>>(null);
+  useEffect(() => {
+    getFAOCountryItems(code)
+      .then(setItems)
+      .catch(() => setItems("error"));
+  }, [code]);
+  const byCode = useMemo(() => new Map(catalogue.map((x) => [x.code, x] as const)), [catalogue]);
+  const list = Array.isArray(items) ? items.filter((i) => byCode.has(i.item) && byCode.get(i.item)!.group !== "totals").sort((a, b) => a.rank - b.rank || b.value - a.value) : [];
+  const name = countryName(code, lang);
+  return (
+    <section className="rounded-xl border border-line bg-surface p-4" aria-labelledby="c-prod-h" data-testid="c-products">
+      <h2 id="c-prod-h" className="text-lg font-semibold">
+        {fill(p.pGrows, { country: name })}
+      </h2>
+      <p className="text-xs text-muted">{p.pGrowsNote}</p>
+      {items === null ? (
+        <p className="mt-2 text-sm text-muted" aria-busy="true">
+          …
+        </p>
+      ) : list.length === 0 ? (
+        <p className="mt-2 text-sm">{p.pNoGrows}</p>
+      ) : (
+        <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          {list.map((i) => {
+            const it = byCode.get(i.item)!;
+            return (
+              <li key={i.item} className="flex items-baseline justify-between gap-2 border-b border-line py-1">
+                <a href={`/products/${it.slug}/?c=${code}`} className="underline-offset-2 hover:underline">
+                  {it.names[lang as Lang] ?? it.names.en}
+                </a>
+                <span className="shrink-0 text-xs text-muted" dir="ltr">
+                  {compact(i.value, lang)} {it.animals ? p.pHead : "t"} · #{i.rank}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
