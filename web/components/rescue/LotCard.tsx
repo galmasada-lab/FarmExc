@@ -5,10 +5,19 @@ import type { Session } from "@/lib/api";
 import { countryName } from "@/lib/compliance";
 import { gradeText } from "@/lib/rescue-market";
 import { SellFast } from "./SellFast";
-import { KIND_LABEL, formatKg, formatPerKg, getOptions, withdrawLot, type Lot, type Option, type Valuation } from "@/lib/rescue";
+import { KIND_LABEL, confirmLot, formatKg, formatPerKg, getOptions, withdrawLot, type Listing, type Lot, type Option, type Valuation } from "@/lib/rescue";
+import { fill } from "@/lib/regionsI18n";
+import { FreshBadge } from "./Freshness";
+import { MarketCheck } from "./MarketCheck";
+import { ShareLot, tonnesToKg } from "./ExchangeShare";
+import { useRescueWords } from "./lang";
 
 /** One of the farmer's lots: clock, status, and on request its ranked destinations. */
-export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lot; onChanged: () => void }) {
+export function LotCard({ session, lot, listing, onChanged }: { session: Session; lot: Lot; listing?: Listing; onChanged: () => void }) {
+  const { w, dir, lang } = useRescueWords();
+  const [check, setCheck] = useState(false);
+  const [kgLeft, setKgLeft] = useState("");
+  const [note, setNote] = useState<string | null>(null);
   const [val, setVal] = useState<Valuation | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +47,25 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
     }
   };
 
+  const confirm = async () => {
+    const kg = tonnesToKg(kgLeft, lot.kg);
+    if (kg === null) return setError(w.badTonnes);
+    setBusy(true);
+    try {
+      await confirmLot(session.token, lot.id, kg || undefined);
+      setKgLeft("");
+      setNote(w.confirmed);
+      setError(null);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const left = Math.max(lot.daysLeft, lot.daysLeftCold);
+  const fresh = lot.freshness;
   return (
     <article className="rounded-lg border border-line bg-bg p-3" data-testid="lot-card">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -52,16 +79,68 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
       <p className="mt-0.5 text-xs text-muted">
         {lot.id} · {lot.location.name}, {countryName(lot.location.country)} · {lot.storage === "cold" ? `cold store ${lot.storageTempC} °C` : "ambient"}
       </p>
+      {lot.status === "open" && fresh && (
+        <div dir={dir} lang={lang} className="mt-1.5 space-y-1" data-testid="lot-freshness">
+          <FreshBadge f={fresh} />
+          <p className="text-xs text-muted">
+            {fill(w.confirmEvery, { n: fresh.confirmEveryHours })} {fresh.status === "stale" && <span className="text-down">{w.staleHint}</span>}
+          </p>
+          {fresh.status !== "expired" && (
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <label htmlFor={`${lot.id}-kgleft`} className="block text-xs">
+                  {w.confirmKg}
+                </label>
+                <input
+                  id={`${lot.id}-kgleft`}
+                  inputMode="decimal"
+                  value={kgLeft}
+                  onChange={(e) => setKgLeft(e.target.value)}
+                  className="mt-0.5 w-28 rounded-md border border-line bg-bg px-2 py-1 text-sm text-fg"
+                />
+              </div>
+              <button
+                type="button"
+                className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-raised disabled:opacity-60"
+                disabled={busy}
+                onClick={confirm}
+              >
+                {w.confirm}
+              </button>
+              {note && (
+                <p role="status" className="text-xs">
+                  {note}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {lot.status === "open" && (
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-raised" aria-expanded={open} onClick={toggle}>
             {open ? "Hide destinations" : "Show best destinations"}
           </button>
-          <button type="button" className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-raised disabled:opacity-60" disabled={busy} onClick={withdraw}>
+          <button
+            type="button"
+            className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-raised disabled:opacity-60"
+            disabled={busy}
+            onClick={withdraw}
+          >
             Withdraw
+          </button>
+          <button
+            type="button"
+            className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-raised"
+            aria-expanded={check}
+            onClick={() => setCheck((c) => !c)}
+          >
+            {check ? w.mcClose : w.mcOpen}
           </button>
         </div>
       )}
+      {lot.status === "open" && check && <MarketCheck lotId={lot.id} />}
+      {lot.status === "open" && lot.kg > 0 && fresh?.status !== "expired" && <ShareLot session={session} lot={lot} listing={listing} onChanged={onChanged} />}
       {error && (
         <p role="alert" className="mt-2 text-sm text-down">
           {error}
@@ -120,8 +199,8 @@ export function LotCard({ session, lot, onChanged }: { session: Session; lot: Lo
           </table>
           {val.rejections.length > 0 && (
             <p className="mt-2 text-xs text-muted">
-              Not possible: {val.rejections.length} destination{val.rejections.length === 1 ? "" : "s"} (wrong product or grade, storage, time or
-              price floor).
+              Not possible: {val.rejections.length} destination
+              {val.rejections.length === 1 ? "" : "s"} (wrong product or grade, storage, time or price floor).
             </p>
           )}
           <p className="mt-1 text-xs text-muted" data-testid="option-fee-note">

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/rescue"
@@ -53,6 +54,15 @@ type Rescue interface {
 	IssuePassport(ctx context.Context, account, id string) (rescue.SignedPassport, error)
 	PassportByCode(ctx context.Context, code string) (rescue.SignedPassport, error)
 	RecordCustoms(ctx context.Context, operator, id string, in rescue.CustomsInput) (rescue.ShipmentView, error)
+
+	// Live & Freshness, market check and exchange sharing.
+	Confirm(ctx context.Context, owner, id string, in rescue.ConfirmInput) (rescue.LotView, error)
+	Insight(ctx context.Context, id string) (rescue.Insight, error)
+	Share(ctx context.Context, owner, lotID string, in rescue.ShareInput) (rescue.Listing, error)
+	Unshare(ctx context.Context, owner, id string) (rescue.Listing, error)
+	MyListings(ctx context.Context, owner string) ([]rescue.Listing, error)
+	Board(ctx context.Context, symbol string) (rescue.ExchangeBoard, error)
+	Take(ctx context.Context, buyer, id string, in rescue.TakeInput) (rescue.Deal, error)
 }
 
 // CatalogEntry is one product as the intake form needs it.
@@ -60,11 +70,23 @@ type CatalogEntry struct {
 	Code     string   `json:"code"`
 	Name     string   `json:"name"`
 	Pathways []string `json:"pathways"`
+	// FAOItem is the FAOSTAT item code; Symbol the exchange spot book a lot can be listed next to;
+	// ConfirmEveryHours how often a seller confirms a live lot (Live & Freshness).
+	FAOItem           int    `json:"faoItem,omitempty"`
+	Symbol            string `json:"symbol,omitempty"`
+	ConfirmEveryHours int64  `json:"confirmEveryHours"`
 }
 
 func (s *Server) rescueRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/rescue/catalog", s.rescueCatalog)
 	m.HandleFunc("GET /api/v1/rescue/feed", s.rescueFeed)
+	m.HandleFunc("GET /api/v1/rescue/lots/{id}/insight", s.rescueInsight)
+	m.HandleFunc("GET /api/v1/rescue/exchange-board", s.rescueBoard)
+	m.HandleFunc("POST /api/v1/rescue/lots/{id}/confirm", s.authed(s.rescueConfirm))
+	m.HandleFunc("POST /api/v1/rescue/lots/{id}/share", s.authed(s.trader(s.rescueShare)))
+	m.HandleFunc("GET /api/v1/rescue/listings", s.authed(s.rescueMyListings))
+	m.HandleFunc("POST /api/v1/rescue/listings/{id}/withdraw", s.authed(s.rescueUnshare))
+	m.HandleFunc("POST /api/v1/rescue/listings/{id}/take", s.authed(s.trader(s.rescueTake)))
 	m.HandleFunc("GET /api/v1/rescue/impact", s.rescueImpact)
 	m.HandleFunc("GET /api/v1/rescue/lots", s.authed(s.rescueMine))
 	m.HandleFunc("POST /api/v1/rescue/lots", s.authed(s.rescueSubmit))
@@ -368,7 +390,10 @@ func (s *Server) rescueCatalog(w http.ResponseWriter, _ *http.Request) {
 		if !ok {
 			continue
 		}
-		e := CatalogEntry{Code: p.Code, Name: p.Name}
+		e := CatalogEntry{Code: p.Code, Name: p.Name, FAOItem: p.FAOItem, ConfirmEveryHours: int64(rescue.ConfirmEvery(p) / time.Hour)}
+		if x, ok := rescue.ExchangeProduct(p.Code); ok {
+			e.Symbol = x.SpotSymbol()
+		}
 		for _, pw := range p.Pathways {
 			e.Pathways = append(e.Pathways, pw.Kind.String()+":"+pw.Code)
 		}
@@ -514,4 +539,49 @@ func (s *Server) rescuePlan(w http.ResponseWriter, r *http.Request, c auth.Claim
 	}
 	s.logger().Info("operator rescue plan", "operator", c.Sub, "kg", p.TotalKg)
 	writeJSON(w, http.StatusOK, planResp{Plan: p, Impact: im}, "")
+}
+
+// ---- Live & Freshness, market check, exchange sharing ---------------------------------------
+
+func (s *Server) rescueConfirm(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.ConfirmInput
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusOK, func() (rescue.LotView, error) { return s.Rescue.Confirm(r.Context(), c.Sub, r.PathValue("id"), in) })
+}
+
+// rescueInsight is public: the market check shows no owner, floor or exact location.
+func (s *Server) rescueInsight(w http.ResponseWriter, r *http.Request) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Insight, error) { return s.Rescue.Insight(r.Context(), r.PathValue("id")) })
+}
+
+func (s *Server) rescueBoard(w http.ResponseWriter, r *http.Request) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.ExchangeBoard, error) {
+		return s.Rescue.Board(r.Context(), r.URL.Query().Get("symbol"))
+	})
+}
+
+func (s *Server) rescueShare(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.ShareInput
+	if !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Listing, error) { return s.Rescue.Share(r.Context(), c.Sub, r.PathValue("id"), in) })
+}
+
+func (s *Server) rescueMyListings(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() ([]rescue.Listing, error) { return s.Rescue.MyListings(r.Context(), c.Sub) })
+}
+
+func (s *Server) rescueUnshare(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	rescueDo(s, w, http.StatusOK, func() (rescue.Listing, error) { return s.Rescue.Unshare(r.Context(), c.Sub, r.PathValue("id")) })
+}
+
+func (s *Server) rescueTake(w http.ResponseWriter, r *http.Request, c auth.Claims) {
+	var in rescue.TakeInput
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	rescueDo(s, w, http.StatusCreated, func() (rescue.Deal, error) { return s.Rescue.Take(r.Context(), c.Sub, r.PathValue("id"), in) })
 }

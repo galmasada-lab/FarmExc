@@ -25,6 +25,9 @@ type Lot struct {
 	FloorCentsPerT int64     `json:"floorCentsPerT"` // farmer's floor for commercial rungs; 0 = none
 	Photos         []string  `json:"photos,omitempty"`
 	Trace          Trace     `json:"trace"` // farm, plot and co-op member (R1, R2)
+	// Details says what kind of surplus this is, where in the chain it sits, why, and whether it
+	// happens every season (No Harvest Wasted record fields).
+	Details LotDetails `json:"details"`
 }
 
 // Destination is a buyer, processor, humanitarian buyer, food bank or feed/compost outlet with

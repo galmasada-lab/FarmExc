@@ -25,6 +25,7 @@ const EMPTY: LotForm = {
 };
 
 type K = keyof LotForm;
+type SK = Exclude<K, "seasonMonths">;
 
 /** The farmer's one form: what, how much, where, how it is kept, and an optional floor price. */
 export function SurplusForm({ session, onSubmitted, members }: { session: Session; onSubmitted: () => void; members?: Member[] | null }) {
@@ -43,7 +44,7 @@ export function SurplusForm({ session, onSubmitted, members }: { session: Sessio
     return () => ac.abort();
   }, []);
 
-  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const set = (k: SK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const aria = (k: K) => (problems[k] ? { "aria-invalid": true, "aria-describedby": `${id(k)}-err` } : {});
   const msg = (k: K) =>
     problems[k] ? (
@@ -51,7 +52,7 @@ export function SurplusForm({ session, onSubmitted, members }: { session: Sessio
         {problems[k]}
       </p>
     ) : null;
-  const input = (k: K, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => (
+  const input = (k: SK, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => (
     <div>
       <label htmlFor={id(k)} className="block text-sm font-medium">
         {label} {hint && <span className="font-normal text-muted">{hint}</span>}
@@ -101,7 +102,10 @@ export function SurplusForm({ session, onSubmitted, members }: { session: Sessio
       {input("variety", "Variety", { maxLength: 64 }, "(optional)")}
       {input("grade", "Grade", { maxLength: 8, placeholder: "A" })}
       {input("tonnes", "Quantity in tonnes", { inputMode: "decimal" })}
-      {input("place", "Where it is", { maxLength: 80, placeholder: "Farm, cold store or town" })}
+      {input("place", "Where it is", {
+        maxLength: 80,
+        placeholder: "Farm, cold store or town",
+      })}
       <div>
         <label htmlFor={id("country")} className="block text-sm font-medium">
           Country
@@ -117,7 +121,10 @@ export function SurplusForm({ session, onSubmitted, members }: { session: Sessio
         {msg("country")}
       </div>
       {input("lat", "Latitude", { inputMode: "decimal", placeholder: "24.85" })}
-      {input("lon", "Longitude", { inputMode: "decimal", placeholder: "89.37" })}
+      {input("lon", "Longitude", {
+        inputMode: "decimal",
+        placeholder: "89.37",
+      })}
       <fieldset className="sm:col-span-2" aria-describedby={problems.storage ? `${id("storage")}-err` : undefined}>
         <legend className="text-sm font-medium">How it is stored</legend>
         <div className="mt-1.5 flex flex-wrap gap-2">
@@ -127,7 +134,10 @@ export function SurplusForm({ session, onSubmitted, members }: { session: Sessio
               ["ambient", "Ambient (field, shed, warehouse)"],
             ] as const
           ).map(([v, label]) => (
-            <label key={v} className="flex cursor-pointer items-center gap-2 rounded-md border border-line px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-raised">
+            <label
+              key={v}
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-line px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-raised"
+            >
               <input type="radio" name={`${base}-storage`} checked={f.storage === v} onChange={() => setF((x) => ({ ...x, storage: v }))} />
               {label}
             </label>
@@ -166,18 +176,33 @@ export function SurplusForm({ session, onSubmitted, members }: { session: Sessio
           deforestation rules).
         </p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          {input("farmId", "Farm ID", { maxLength: 40, placeholder: "BD-BOG-0042" })}
+          {input("farmId", "Farm ID", {
+            maxLength: 40,
+            placeholder: "BD-BOG-0042",
+          })}
           <div>
             <label htmlFor={id("plot")} className="block text-sm font-medium">
               Field plot <span className="font-normal text-muted">(lat, lon; one point or 3+ corners)</span>
             </label>
-            <textarea id={id("plot")} rows={2} value={f.plot ?? ""} onChange={set("plot")} className={`${field} mt-1`} placeholder="24.850, 89.370" {...aria("plot")} />
+            <textarea
+              id={id("plot")}
+              rows={2}
+              value={f.plot ?? ""}
+              onChange={set("plot")}
+              className={`${field} mt-1`}
+              placeholder="24.850, 89.370"
+              {...aria("plot")}
+            />
             {msg("plot")}
           </div>
         </div>
       </details>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <button type="submit" className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-fg hover:brightness-95 disabled:opacity-60" disabled={busy}>
+        <button
+          type="submit"
+          className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-fg hover:brightness-95 disabled:opacity-60"
+          disabled={busy}
+        >
           {busy ? "Sending…" : "Find destinations"}
         </button>
         {error && (

@@ -252,6 +252,10 @@ func (s *Service) CreateOffer(ctx context.Context, owner, lotID string, in Offer
 	} else {
 		d.Clock.ID = id
 	}
+	// Offering the lot is the seller confirming it is still there (Live & Freshness).
+	if _, err := tx.ExecContext(ctx, `UPDATE rescue_lots SET updated_ms = $2 WHERE id = $1`, lot.ID, now.UnixMilli()); err != nil {
+		return OfferView{}, err
+	}
 	b, _ := json.Marshal(d)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO rescue_offers (seq, id, lot_id, kind, state, data, expires_ms, created_ms)
 		VALUES ($1,$2,$3,$4,'open',$5,$6,$7)`, seq, id, lot.ID, in.Kind, b, expires.UnixMilli(), now.UnixMilli()); err != nil {
@@ -355,7 +359,9 @@ func sortBuyers(bs []OfferBuyer) {
 func feedItem(l LotView) FeedItem {
 	return FeedItem{ID: l.ID, Product: l.Product, Variety: l.Variety, Grade: l.Grade, Kg: l.Kg, Country: l.Location.Country,
 		Port: l.Location.Port, Storage: l.Storage, DaysLeft: max(l.DaysLeft, l.DaysLeftCold), CreatedMs: l.CreatedMs,
-		Traceable: l.Trace.Traceable(), Simulated: true}
+		Traceable: l.Trace.Traceable(), Simulated: true,
+		Region: l.Details.Region, Category: l.Details.Category, ChainStage: l.Details.ChainStage, Reason: l.Details.Reason,
+		Recurrence: l.Details.Recurrence, Freshness: l.Freshness, Kind: DataLive, Ref: l.Ref}
 }
 
 // offer returns one offer as viewer sees it: its lot's owner, a buyer it was made to, or (clock

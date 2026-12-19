@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -44,7 +45,20 @@ var faoElements = map[string]map[string]struct {
 	"PP": {
 		"5532": {"price", 1}, // USD/tonne, annual
 	},
+	// SCL "Supply Utilization Accounts": what happens to each country's supply of an item. Only
+	// the parts No Harvest Wasted reads are kept (production comes from QCL).
+	"SCL": {
+		"5016": {"loss", 1},      // t lost between harvest and retail (post-harvest, storage, transport, processing)
+		"5610": {"imports", 1},   // t
+		"5910": {"exports", 1},   // t
+		"5023": {"processed", 1}, // t sent to processing
+		"5520": {"feed", 1},      // t fed to animals
+	},
 }
+
+// faoFromYear is the first year kept per dataset (default faoFirstYear). SCL is large; ten
+// years are enough for multi-year averages and trends.
+var faoFromYear = map[string]int{"SCL": 2014}
 
 // PP lists meat prices by live weight under their own "(biological)" codes; they are kept with
 // the meat item as price_lw.
@@ -57,7 +71,11 @@ var faoLiveWeight = map[string]string{
 // FAOMeasures says what each measure is, for the API and the pages.
 var FAOMeasures = map[string]string{
 	"production": "t", "area": "ha", "yield": "kg/ha", "stocks": "head", "price": "USD/t", "price_lw": "USD/t live weight",
+	"loss": "t", "imports": "t", "exports": "t", "processed": "t", "feed": "t",
 }
+
+// FAOSCLAttribution credits the Supply Utilization Accounts (loss, trade, processing, feed).
+const FAOSCLAttribution = "Source: FAO. FAOSTAT, Supply Utilization Accounts. Rome. CC BY 4.0"
 
 const faoAttribution = "Source: FAO. FAOSTAT, Production: Crops and livestock products, and Producer Prices. Rome. CC BY 4.0"
 
@@ -147,6 +165,10 @@ func parseFAOZip(b []byte, dataset string, emit func(faoRow) error) error {
 // countries and the World).
 func parseFAOCSV(r io.Reader, dataset string, emit func(faoRow) error) error {
 	elems := faoElements[dataset]
+	from := faoFirstYear
+	if y, ok := faoFromYear[dataset]; ok {
+		from = y
+	}
 	cr := csv.NewReader(r)
 	cr.FieldsPerRecord = -1
 	cr.LazyQuotes = true
@@ -186,7 +208,7 @@ func parseFAOCSV(r io.Reader, dataset string, emit func(faoRow) error) error {
 			continue
 		}
 		year, err := strconv.Atoi(rec[col["Year"]])
-		if err != nil || year < faoFirstYear {
+		if err != nil || year < from {
 			continue
 		}
 		country := ""
@@ -318,6 +340,12 @@ type FAOYear struct {
 	Stocks     *int64 `json:"stocks,omitempty"`
 	Price      *int64 `json:"price,omitempty"`
 	PriceLW    *int64 `json:"priceLw,omitempty"`
+	// Supply Utilization Accounts (SCL), tonnes in hundredths.
+	Loss      *int64 `json:"loss,omitempty"`
+	Imports   *int64 `json:"imports,omitempty"`
+	Exports   *int64 `json:"exports,omitempty"`
+	Processed *int64 `json:"processed,omitempty"`
+	Feed      *int64 `json:"feed,omitempty"`
 }
 
 func (y *FAOYear) set(measure string, v int64) {
@@ -335,6 +363,16 @@ func (y *FAOYear) set(measure string, v int64) {
 		y.Price = p
 	case "price_lw":
 		y.PriceLW = p
+	case "loss":
+		y.Loss = p
+	case "imports":
+		y.Imports = p
+	case "exports":
+		y.Exports = p
+	case "processed":
+		y.Processed = p
+	case "feed":
+		y.Feed = p
 	}
 }
 
@@ -565,4 +603,50 @@ func pqArray(xs []string) string {
 		q[i] = `"` + strings.ReplaceAll(strings.ReplaceAll(x, `\`, `\\`), `"`, `\"`) + `"`
 	}
 	return "{" + strings.Join(q, ",") + "}"
+}
+
+// FAOMarket is one country's demand for an item in FAO's newest supply-utilization year: how
+// much it imports, produces and exports, and its newest producer price.
+type FAOMarket struct {
+	Country    string `json:"country"`
+	Year       int    `json:"year"`
+	Imports    int64  `json:"imports"`              // t, hundredths
+	Production *int64 `json:"production,omitempty"` // t, hundredths (QCL, same year)
+	Exports    *int64 `json:"exports,omitempty"`    // t, hundredths
+	// Price is the newest producer price (USD/t, hundredths) no older than four years before Year.
+	Price     *int64 `json:"price,omitempty"`
+	PriceYear int    `json:"priceYear,omitempty"`
+}
+
+// FAOImporters returns the countries importing the most of an item in the newest year FAOSTAT's
+// supply utilization accounts cover, largest first.
+func (s *Service) FAOImporters(ctx context.Context, item, limit int) ([]FAOMarket, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	rows, err := s.DB.QueryContext(ctx, `WITH y AS (SELECT max(year) AS y FROM ref_fao WHERE item = $1 AND measure = 'imports' AND country <> 'WLD'),
+		top AS (SELECT f.country, f.year, f.value FROM ref_fao f, y WHERE f.item = $1 AND f.measure = 'imports' AND f.year = y.y
+			AND f.country <> 'WLD' AND f.value > 0 ORDER BY f.value DESC, f.country LIMIT $2)
+		SELECT top.country, top.year, top.value,
+			(SELECT value FROM ref_fao WHERE item = $1 AND country = top.country AND measure = 'production' AND year = top.year),
+			(SELECT value FROM ref_fao WHERE item = $1 AND country = top.country AND measure = 'exports' AND year = top.year),
+			p.value, p.year
+		FROM top LEFT JOIN LATERAL (SELECT value, year FROM ref_fao WHERE item = $1 AND country = top.country AND measure = 'price'
+			AND year >= top.year - 4 ORDER BY year DESC LIMIT 1) p ON true
+		ORDER BY top.value DESC, top.country`, item, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []FAOMarket{}
+	for rows.Next() {
+		var m FAOMarket
+		var py sql.NullInt64
+		if err := rows.Scan(&m.Country, &m.Year, &m.Imports, &m.Production, &m.Exports, &m.Price, &py); err != nil {
+			return nil, err
+		}
+		m.PriceYear = int(py.Int64)
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
