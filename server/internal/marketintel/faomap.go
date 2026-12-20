@@ -288,3 +288,36 @@ func withFAO(o Obs) Obs {
 	}
 	return o
 }
+
+// faoES: Spanish product names of Latin American wholesale markets (ODEPA Chile), folded to
+// ASCII lower case. The first matching key, longest first, decides.
+var faoES = map[string]int{
+	"palta": 572, "aguacate": 572, "tomate": 388, "papa": 116, "cebolla": 403, "ajo": 406, "zanahoria": 426, "lechuga": 372,
+	"repollo": 358, "coliflor": 393, "brocoli": 393, "zapallo italiano": 394, "zapallo": 394, "pepino": 397, "pimiento": 401,
+	"aji": 401, "berenjena": 399, "espinaca": 373, "acelga": 373, "choclo": 446, "maiz": 56, "poroto verde": 414, "poroto": 176,
+	"arveja": 417, "haba": 420, "alcachofa": 366, "esparrago": 367, "apio": 463, "betarraga": 463, "puerro": 407, "rabano": 463,
+	"champinon": 449, "manzana": 515, "pera": 521, "uva": 560, "durazno": 534, "nectarin": 534, "ciruela": 536, "cereza": 531,
+	"damasco": 526, "kiwi": 592, "limon": 497, "naranja": 490, "mandarina": 495, "clementina": 495, "pomelo": 507, "platano": 486,
+	"banano": 486, "pina": 574, "frutilla": 544, "fresa": 544, "frambuesa": 547, "arandano": 552, "mora": 558, "sandia": 567,
+	"melon": 568, "membrillo": 523, "caqui": 587, "higo": 569, "granada": 603, "chirimoya": 603, "lucuma": 603, "mango": 571,
+	"papaya": 600, "coco": 249, "camote": 122, "yuca": 125, "nuez": 222, "almendra": 221, "trigo": 15, "arroz": 27,
+}
+
+var esKeys = func() []string {
+	k := make([]string, 0, len(faoES))
+	for s := range faoES {
+		k = append(k, s)
+	}
+	sort.Slice(k, func(i, j int) bool { return len(k[i]) > len(k[j]) || (len(k[i]) == len(k[j]) && k[i] < k[j]) })
+	return k
+}()
+
+func faoOfES(name string) int {
+	n := " " + strings.ReplaceAll(esKey(name), "_", " ") + " "
+	for _, k := range esKeys {
+		if strings.Contains(n, " "+k) {
+			return faoES[k]
+		}
+	}
+	return 0
+}

@@ -118,7 +118,7 @@ func twMarket(m string) string {
 // ---- Malaysia: PriceCatcher (KPDN, via data.gov.my) ----------------------------------------
 
 // PriceCatcher holds every price that officers record in about 2,800 shops and markets each day.
-// FarmExc keeps the national median per fresh product and day.
+// FarmExc keeps the national median and the median of each state per fresh product and day.
 func fetchMY(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
 	b, err := s.get(ctx, s.Cfg.MYURL+"/lookup_item.csv", nil, 4<<20)
 	if err != nil {
@@ -127,6 +127,12 @@ func fetchMY(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
 	items, err := parseMYItems(b)
 	if err != nil {
 		return nil, err
+	}
+	var states map[string]string
+	if pb, err := s.get(ctx, s.Cfg.MYURL+"/lookup_premise.csv", nil, 16<<20); err == nil {
+		states = parseMYPremises(pb)
+	} else {
+		s.Log.Warn("marketintel PriceCatcher premises", "err", err) // national medians still come
 	}
 	now := s.Now().UTC()
 	months := []time.Time{time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)}
@@ -141,7 +147,7 @@ func fetchMY(ctx context.Context, s *Service, since time.Time) ([]Obs, error) {
 			problems = append(problems, m.Format("2006-01")+": "+err.Error())
 			continue
 		}
-		obs, err := parseMY(bytes.NewReader(body), items, since)
+		obs, err := parseMY(bytes.NewReader(body), items, states, since)
 		if err != nil {
 			problems = append(problems, m.Format("2006-01")+": "+err.Error())
 			continue
@@ -199,9 +205,39 @@ func parseMYItems(b []byte) (map[string]myItem, error) {
 	return out, nil
 }
 
+// parseMYPremises maps premise_code to its state ("W.P. Kuala Lumpur", "Johor"…).
+func parseMYPremises(b []byte) map[string]string {
+	r := csv.NewReader(bytes.NewReader(b))
+	r.FieldsPerRecord = -1
+	head, err := r.Read()
+	if err != nil {
+		return nil
+	}
+	col := index(head)
+	pi, ok1 := col["premise_code"]
+	si, ok2 := col["state"]
+	if !ok1 || !ok2 {
+		return nil
+	}
+	out := map[string]string{}
+	for {
+		rec, err := r.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil || len(rec) <= max(pi, si) {
+			continue
+		}
+		if st := strings.TrimSpace(rec[si]); st != "" {
+			out[strings.TrimSpace(rec[pi])] = st
+		}
+	}
+	return out
+}
+
 // parseMY reads one month of PriceCatcher (date, premise_code, item_code, price) and returns the
-// national median per item and day from since on.
-func parseMY(rd io.Reader, items map[string]myItem, since time.Time) ([]Obs, error) {
+// national median, and with states the median of each state, per item and day from since on.
+func parseMY(rd io.Reader, items map[string]myItem, states map[string]string, since time.Time) ([]Obs, error) {
 	r := csv.NewReader(rd)
 	r.ReuseRecord = true
 	head, err := r.Read()
@@ -212,11 +248,12 @@ func parseMY(rd io.Reader, items map[string]myItem, since time.Time) ([]Obs, err
 	di, ok1 := col["date"]
 	ii, ok2 := col["item_code"]
 	pi, ok3 := col["price"]
+	mi, hasPremise := col["premise_code"]
 	if !ok1 || !ok2 || !ok3 {
 		return nil, fmt.Errorf("PriceCatcher: unexpected columns %v", head)
 	}
 	from := since.UTC().Format("2006-01-02")
-	type key struct{ date, item string }
+	type key struct{ date, item, area string }
 	prices := map[key][]int64{}
 	for {
 		rec, err := r.Read()
@@ -240,19 +277,31 @@ func parseMY(rd io.Reader, items map[string]myItem, since time.Time) ([]Obs, err
 		if err != nil || v <= 0 {
 			continue
 		}
-		k := key{d, rec[ii]}
+		k := key{d, rec[ii], ""}
 		prices[k] = append(prices[k], v)
+		if hasPremise && mi < len(rec) {
+			if st := states[rec[mi]]; st != "" {
+				k.area = st
+				prices[k] = append(prices[k], v)
+			}
+		}
 	}
 	out := make([]Obs, 0, len(prices))
 	for k, vs := range prices {
-		if len(vs) < 3 { // too few shops for a national figure
+		if len(vs) < 3 { // too few shops for a median that means anything
 			continue
 		}
 		it := items[k.item]
-		out = append(out, Obs{Source: "my-pricecatcher", Country: "MY", Market: "National median", Commodity: "other", Item: it.name,
+		market := "National median"
+		if k.area != "" {
+			market = k.area
+		}
+		out = append(out, Obs{Source: "my-pricecatcher", Country: "MY", Market: market, Commodity: "other", Item: it.name,
 			Stage: "retail", Unit: it.unit, Currency: "MYR", Freq: "D", Period: k.date, Value: median(vs), FAO: it.fao})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Period+out[i].Item < out[j].Period+out[j].Item })
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Period+out[i].Item+out[i].Market < out[j].Period+out[j].Item+out[j].Market
+	})
 	return out, nil
 }
 

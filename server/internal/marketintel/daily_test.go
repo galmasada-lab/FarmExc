@@ -97,9 +97,23 @@ func TestParseMY(t *testing.T) {
 			t.Fatalf("processed food kept: %s %v", code, it)
 		}
 	}
-	obs, err := parseMY(bytes.NewReader(fixture(t, "my_prices.csv")), items, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	states := parseMYPremises([]byte("premise_code,premise,address,premise_type,state,district\n2,PASAR BESAR IPOH,x,Pasar Basah,Perak,Kinta\n" +
+		"3,JUSCO AYER KEROH,x,Pasar Raya,Melaka,Melaka Tengah\n16,A,x,Kedai,Perak,Kinta\n115,B,x,Kedai,Perak,Kinta\n"))
+	obs, err := parseMY(bytes.NewReader(fixture(t, "my_prices.csv")), items, states, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
+	}
+	var perak *Obs
+	for i := range obs {
+		if obs[i].Market == "Perak" && obs[i].FAO == 388 {
+			perak = &obs[i]
+		}
+		if obs[i].Market == "Melaka" {
+			t.Fatalf("state with one shop kept: %+v", obs[i])
+		}
+	}
+	if perak == nil || perak.Value != 850 {
+		t.Fatalf("Perak tomato median %+v (all %+v)", perak, obs)
 	}
 	tom := find(obs, "TOMATO")
 	if tom == nil || tom.Value != 775 || tom.Unit != "kg" || tom.Period != "2026-12-17" || tom.FAO != 388 || tom.Currency != "MYR" || tom.Stage != "retail" {

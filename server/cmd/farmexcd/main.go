@@ -629,6 +629,14 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "marketintel-crosscheck" {
+		// Compare each product's price across sources (and the aggregator, with FARMEXC_AWP_KEY).
+		if err := marketIntelCrossCheck(os.Args[2:], os.Getenv, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "farmexcd marketintel-crosscheck:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "partners-check" {
 		// One read call per logistics partner connector that is on (farmexc-set-keys runs it).
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

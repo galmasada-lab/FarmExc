@@ -340,6 +340,10 @@ func upstream(t *testing.T) (*httptest.Server, *[]string) {
 				return
 			}
 			if r.URL.Query().Get("commodity_desc") == "CORN" {
+				if r.URL.Query().Get("statisticcat_desc") == "PRICE RECEIVED" {
+					fmt.Fprint(w, nassPricesJSON)
+					return
+				}
 				fmt.Fprint(w, nassJSON)
 				return
 			}
@@ -372,6 +376,20 @@ func upstream(t *testing.T) (*httptest.Server, *[]string) {
 			w.Write([]byte("[]"))
 		case r.URL.Path == "/tw/Service/OpenData/FromM/FarmTransData.aspx":
 			w.Write(fixture(t, "tw_trans.json"))
+		case r.URL.Path == "/statcan/t1/wds/rest/getFullTableDownloadCSV/32100077/en":
+			fmt.Fprint(w, `{"status":"SUCCESS","object":"https://www150.statcan.gc.ca/n1/tbl/csv/32100077-eng.zip"}`)
+		case r.URL.Path == "/statcan/n1/tbl/csv/32100077-eng.zip":
+			w.Write(statcanZip(t))
+		case r.URL.Path == "/odepa/api/3/action/package_show":
+			fmt.Fprint(w, `{"success":true,"result":{"resources":[{"format":"CSV","url":"https://datos.odepa.gob.cl/dataset/x/resource/y/download/precio_mayorista_fruta-hortaliza_2026.csv"}]}}`)
+		case r.URL.Path == "/odepa/dataset/x/resource/y/download/precio_mayorista_fruta-hortaliza_2026.csv":
+			fmt.Fprint(w, odepaCSV)
+		case r.URL.Path == "/madrid/api/3/action/package_show":
+			fmt.Fprint(w, `{"success":true,"result":{"resources":[{"url":"https://datos.madrid.es/dataset/300357-0-mercamadrid-volumen-precio/resource/300357-15-mercamadrid-volumen-precio/download/volpre2026.csv"}]}}`)
+		case r.URL.Path == "/madrid/dataset/300357-0-mercamadrid-volumen-precio/resource/300357-15-mercamadrid-volumen-precio/download/volpre2026.csv":
+			w.Write(mercamadridCSV)
+		case r.URL.Path == "/my/lookup_premise.csv":
+			fmt.Fprint(w, "premise_code,premise,address,premise_type,state,district\n2,A,x,y,Perak,K\n16,B,x,y,Perak,K\n115,C,x,y,Perak,K\n")
 		case r.URL.Path == "/my/lookup_item.csv":
 			w.Write(fixture(t, "my_items.csv"))
 		case r.URL.Path == "/my/pricecatcher_2026-12.csv":
@@ -400,6 +418,7 @@ func testService(t *testing.T, db *sql.DB, base string, now time.Time) *Service 
 	c.EUURL, c.HDXURL, c.FAOURL, c.WBPage = base+"/eu", base+"/hdx", base+"/fao.csv", base+"/wb"
 	c.NASSURL, c.FASURL, c.INURL, c.MMNURL = base+"/nass", base+"/fas", base+"/in", base+"/mmn"
 	c.FAOSTATURL = base + "/faostat"
+	c.StatCanURL, c.ODEPAURL, c.MadridURL = base+"/statcan", base+"/odepa", base+"/madrid"
 	c.TWURL, c.MYURL, c.HKURL, c.IzmirURL, c.UKPage = base+"/tw", base+"/my", base+"/hk.csv", base+"/izmir", base+"/uk"
 	return New(c, db, nil, func() time.Time { return now }, nil)
 }
@@ -439,6 +458,11 @@ func TestSyncStoresAndServes(t *testing.T) {
 	db.QueryRow(`SELECT count(*) FROM ref_observations`).Scan(&after)
 	if before == 0 || before != after {
 		t.Fatalf("rows %d then %d", before, after)
+	}
+
+	rep, err := s.CrossCheck(ctx, 60, true) // no aggregator key in tests: internal only
+	if err != nil || rep.External != "" || rep.Compared != rep.Agree+countBad(rep.Rows) {
+		t.Fatalf("cross-check %+v %v", rep, err)
 	}
 
 	wheat, err := s.Latest(ctx, Filter{Commodity: "wheat"}, 50)
@@ -524,7 +548,7 @@ func TestSyncStoresAndServes(t *testing.T) {
 		}
 	}
 	st, err := s.Status(ctx)
-	if err != nil || len(st) != 17 {
+	if err != nil || len(st) != 22 {
 		t.Fatalf("status %+v %v", st, err)
 	}
 	for _, x := range st {
@@ -547,4 +571,14 @@ func TestSyncStoresAndServes(t *testing.T) {
 			t.Error("fao not due after a day")
 		}
 	}
+}
+
+func countBad(rows []CheckRow) int {
+	n := 0
+	for _, r := range rows {
+		if !r.OK {
+			n++
+		}
+	}
+	return n
 }

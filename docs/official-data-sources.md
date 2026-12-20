@@ -60,7 +60,7 @@ Package `server/internal/marketintel`, page `/markets/official/` (main navigatio
 | Source id | On | Key (env) | Sync | First sync reaches back to |
 |---|---|---|---|---|
 | `eu-agrifood` | `FARMEXC_OPEN_DATA=live` | none | daily (weekly data) | 2010 |
-| `wfp` | live | none | weekly (monthly data, ~35 countries, `FARMEXC_WFP_COUNTRIES`) | 1990s |
+| `wfp` | live | none | weekly (monthly data, every WFP country (~100) by default; `FARMEXC_WFP_COUNTRIES` narrows it, `all` = every one) | 1990s |
 | `fao-ffpi` | live | none | daily (monthly index) | 1990 |
 | `worldbank-pink` | live | none | weekly (monthly prices; file link read from the commodity-markets page) | 1960 |
 | `usda-nass` | live + key | `FARMEXC_USDA_NASS_KEY` | daily (weekly condition, good+excellent %) | 2000 |
@@ -196,3 +196,50 @@ Checked and not wired (yet):
   published as web pages or PDFs without an open-data licence statement; scraping them would
   need each licence checked first.
 - **Non-EU Europe** (Norway, Switzerland, Ukraine, Serbia): no free daily feed found.
+
+## Gap sources and cross-checking (19 Dec 2026)
+
+Owner asked where the paid aggregator agriculturalwholesaleprices.com gets its data (it names no
+source). From its own market names, start years and update lags it uses SNIIM (Mexico), USDA
+Market News and NASS, Statistics Canada, FAOSTAT incl. the 1966-1990 archive, WFP in every
+country, ODEPA (Chile), PriceCatcher per state (Malaysia), and single wholesale markets
+(Xinfadi, Talaad Thai, Bronisze, Mercamadrid, OKAA, Joburg, CEAGESP, Kalimati). Full table:
+project file `research/agriculturalwholesaleprices-sources.md`. Added:
+
+| Source id | What | Key | First sync reaches back to |
+|---|---|---|---|
+| `wfp` (widened) | every country WFP publishes on HDX (88, checked 20 Dec 2026) instead of 35 | none | 1990s |
+| `usda-nass-prices` | US prices received by farmers, monthly and marketing year, 23 commodities | `FARMEXC_USDA_NASS_KEY` | 1908 |
+| `ca-statcan` | Canada farm product prices per province (table 32-10-0077-01), Statistics Canada Open Licence | none | 1980 |
+| `cl-odepa` | Chile wholesale fruit and veg, daily, every market, CC BY (datos.odepa.gob.cl CKAN, one CSV per year) | none | 2 years (files go back to 1994) |
+| `es-mercamadrid` | Mercamadrid monthly most frequent price per kg, every product, kilo-weighted over origins (datos.madrid.es CKAN, CC BY 4.0, refreshed quarterly) | none | 2019 |
+| `my-pricecatcher` (widened) | median per state as well as national | none | 1 month |
+| `faostat-pa` | FAOSTAT producer price archive, local currency per tonne, 1966-1990 (kept in ref_fao as `price_lcu`, not shown on product pages) | none | 1966 |
+
+Tested on the real files 20 Dec 2026: ODEPA 2026 (UTF-8 with BOM; Fecha, Mercado, Producto,
+"Variedad / Tipo", Calidad, "Unidad de comercializacion" such as "$/bandeja 18 kilos", Origen,
+Volumen, Precio minimo/maximo/promedio with decimal commas) gave 9,795 daily prices for 1-11 Dec,
+95% joined to a product page; rows of one market and product from several origins are
+volume-weighted into one price. StatCan gave 109,756 monthly prices since 1985. Mercamadrid gave
+402 product-months for Sep 2026. NASS prices received is untested until the NASS key is on the
+server. If a publisher renames a column the sync fails naming the columns it found.
+
+**Cross-check (owner's standing rule).** Every source is compared with every other source that
+prices the same product (FAOSTAT code) in the same country and stage: `farmexcd
+marketintel-crosscheck [days]` prints each product, the median price per kilo by source and the
+spread; more than x2 is a disagreement (exit 1). The scheduled loop runs it after every round that
+synced something and logs disagreements. With `FARMEXC_AWP_KEY` (free key from
+agriculturalwholesaleprices.com, set-keys section G) the aggregator's latest prices are added to
+the comparison, at most 40 calls a day; they are only compared, never shown or stored.
+
+Manual check, 19 Dec 2026 (their public page vs our PriceCatcher Johor median, 16 Dec): chicken
+standard 9.20 vs 8.99, chicken super 11.0 vs 11.39, green chilli 12.0 vs 11.99, red chilli Kulai
+13.0 vs 12.00, red chilli Minyak 11.0 vs 10.59 MYR/kg: within 8%, and they round to 3 digits.
+
+Licence check of the rest:
+
+- **Mexico SNIIM**: HTML pages only, "free to the public", no licence or reuse statement. Not
+  wired; ask Secretaría de Economía, or use only via WFP/FAOSTAT.
+- **Mercamadrid**: CC BY 4.0 on datos.madrid.es, wired (`es-mercamadrid`).
+- **Next candidates with open licences**: Brazil CONAB Prohort (covers the CEASAs incl. CEAGESP), Indonesia Bapanas monthly provincial prices on data.go.id.
+- **No open licence** (not wired, would need written permission): Xinfadi, Talaad Thai, Bronisze, OKAA, Joburg Market, Kalimati official site (the CC BY copy on opendatanepal.com is a community scrape, 2013-2023).
