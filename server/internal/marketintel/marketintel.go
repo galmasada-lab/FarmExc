@@ -61,6 +61,7 @@ type Config struct {
 	KAMISURL   string // FARMEXC_KAMIS_URL, default https://www.kamis.or.kr
 	StatCanURL string // FARMEXC_STATCAN_URL, default https://www150.statcan.gc.ca
 	ODEPAURL   string // FARMEXC_ODEPA_URL, default https://datos.odepa.gob.cl
+	MadridURL  string // FARMEXC_MADRID_URL, default https://datos.madrid.es (Mercamadrid)
 	AWPURL     string // FARMEXC_AWP_URL, default https://api.agriculturalwholesaleprices.com (cross-check only)
 
 	NASSKey  string // FARMEXC_USDA_NASS_KEY
@@ -126,6 +127,7 @@ func FromEnv(get func(string) string) Config {
 		KAMISURL:     trim(v("FARMEXC_KAMIS_URL", "https://www.kamis.or.kr")),
 		StatCanURL:   trim(v("FARMEXC_STATCAN_URL", "https://www150.statcan.gc.ca")),
 		ODEPAURL:     trim(v("FARMEXC_ODEPA_URL", "https://datos.odepa.gob.cl")),
+		MadridURL:    trim(v("FARMEXC_MADRID_URL", "https://datos.madrid.es")),
 		AWPURL:       trim(v("FARMEXC_AWP_URL", "https://api.agriculturalwholesaleprices.com")),
 		AWPKey:       v("FARMEXC_AWP_KEY", ""),
 		MMNKey:       v("FARMEXC_USDA_MMN_KEY", ""),

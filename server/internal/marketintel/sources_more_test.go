@@ -146,22 +146,43 @@ func TestODEPAFiles(t *testing.T) {
 		{"format":"CSV","url":"https://datos.odepa.gob.cl/dataset/33f1/resource/a/download/precio_mayorista_fruta-hortaliza_2026.csv"},
 		{"format":"CSV","url":"https://datos.odepa.gob.cl/dataset/33f1/resource/b/download/precio_mayorista_fruta-hortaliza_2024.csv"},
 		{"format":"CSV","url":"https://datos.odepa.gob.cl/dataset/33f1/resource/c/download/precio_mayorista_fruta-hortaliza_2025.csv"}]}}`)
-	fs, err := odepaFiles(b, 2025)
+	fs, err := ckanYearFiles(b, 2025)
 	if err != nil || len(fs) != 2 || fs[0] != "/dataset/33f1/resource/c/download/precio_mayorista_fruta-hortaliza_2025.csv" || !strings.HasSuffix(fs[1], "_2026.csv") {
 		t.Fatalf("files %v %v", fs, err)
 	}
-	if _, err := odepaFiles(b, 2030); err == nil {
+	if _, err := ckanYearFiles(b, 2030); err == nil {
 		t.Error("no file accepted")
 	}
 }
 
 func TestWFPAll(t *testing.T) {
 	c := FromEnv(func(string) string { return "" })
-	if len(c.WFPCountries) < 90 {
+	if len(c.WFPCountries) < 85 {
 		t.Fatalf("default WFP countries %d", len(c.WFPCountries))
 	}
 	c = FromEnv(func(k string) string { return map[string]string{"FARMEXC_WFP_COUNTRIES": "all"}[k] })
 	if len(c.WFPCountries) != len(iso3to2) {
 		t.Fatalf("all: %d", len(c.WFPCountries))
+	}
+}
+
+// mercamadridCSV is the real layout: ISO-8859-1, semicolons, padded fields, decimal commas.
+var mercamadridCSV = []byte("Fecha Desde; Fecha Hasta; C\xf3digo Variedad; Descripci\xf3n Variedad; Origen; Descripci\xf3n Origen; Kilos; Precio M\xe1s Frecuente; Precio M\xe1ximo; Precio M\xednimo\r\n" +
+	"20260901; 20260930; HF 0101; TOMATE PERA                   ; 004; ALMERIA             ; 000030000; 2,00; 2,20; 1,80\r\n" +
+	"20260901; 20260930; HF 0101; TOMATE PERA                   ; 030; MURCIA              ; 000010000; 1,60; 1,80; 1,40\r\n" +
+	"20260901; 20260930; P6 9901; RESTO CONGELADOS CONG         ; 051; NACIONAL SIN ASIGNAR; 000204583; 0,01; 0,01; 0,01\r\n" +
+	"20250101; 20250131; HF 0101; TOMATE PERA                   ; 004; ALMERIA             ; 000030000; 1,00; 1,20; 0,80\r\n")
+
+func TestParseMercamadrid(t *testing.T) {
+	obs, err := parseMercamadrid(mercamadridCSV, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(obs) != 1 {
+		t.Fatalf("%d obs %+v", len(obs), obs)
+	}
+	o := obs[0]
+	if o.Item != "TOMATE PERA" || o.Value != 190 || o.Period != "2026-09-01" || o.FAO != 388 || o.Unit != "kg" || o.Currency != "EUR" || o.Freq != "M" {
+		t.Errorf("kilo-weighted tomato %+v", o)
 	}
 }

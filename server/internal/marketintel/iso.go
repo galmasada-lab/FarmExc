@@ -12,9 +12,9 @@ var iso3to2 = map[string]string{
 	"NGA": "NG", "NIC": "NI", "NPL": "NP", "PAK": "PK", "PER": "PE", "PHL": "PH", "PSE": "PS", "RWA": "RW", "SDN": "SD", "SEN": "SN",
 	"SLE": "SL", "SLV": "SV", "SOM": "SO", "SSD": "SS", "SWZ": "SZ", "SYR": "SY", "TCD": "TD", "TGO": "TG", "TJK": "TJ", "TLS": "TL",
 	"TUR": "TR", "TZA": "TZ", "UGA": "UG", "UKR": "UA", "VEN": "VE", "YEM": "YE", "ZAF": "ZA", "ZMB": "ZM", "ZWE": "ZW",
-	// More countries HDX has WFP price files for; a country with none is skipped with a warning.
-	"GEO": "GE", "AZE": "AZ", "MNG": "MN", "NAM": "NA", "BWA": "BW", "PAN": "PA", "CUB": "CU", "CPV": "CV", "GAB": "GA",
-	"KAZ": "KZ", "UZB": "UZ", "VNM": "VN", "TUN": "TN", "MAR": "MA", "BRA": "BR",
+	// More countries HDX has WFP price files for (checked 20 Dec 2026).
+	"GEO": "GE", "AZE": "AZ", "MNG": "MN", "NAM": "NA", "PAN": "PA", "CPV": "CV", "GAB": "GA",
+	"KAZ": "KZ", "VNM": "VN",
 }
 
 func iso2Of(iso3 string) string {

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +29,7 @@ func fetchODEPA(ctx context.Context, s *Service, since time.Time) ([]Obs, error)
 	if err != nil {
 		return nil, err
 	}
-	files, err := odepaFiles(b, since.Year())
+	files, err := ckanYearFiles(b, since.Year())
 	if err != nil {
 		return nil, err
 	}
@@ -49,56 +51,52 @@ func fetchODEPA(ctx context.Context, s *Service, since time.Time) ([]Obs, error)
 	return out, partial("ODEPA", out, problems, s)
 }
 
-// odepaFiles returns the CSV links of the yearly files from year on, oldest first, rewritten to
-// the configured host.
-func odepaFiles(b []byte, year int) ([]string, error) {
+// ckanYearFiles returns the links of a CKAN dataset's yearly CSV files (name ending in the year,
+// "…_2026.csv" or "volpre2026.csv") from year on, oldest first, as paths on the portal's host.
+func ckanYearFiles(b []byte, year int) ([]string, error) {
 	var p struct {
 		Success bool `json:"success"`
 		Result  struct {
 			Resources []struct {
-				URL    string `json:"url"`
-				Format string `json:"format"`
+				URL string `json:"url"`
 			} `json:"resources"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(b, &p); err != nil {
-		return nil, fmt.Errorf("ODEPA: %w", err)
+		return nil, fmt.Errorf("CKAN: %w", err)
 	}
-	type file struct {
-		year int
-		url  string
-	}
-	var fs []file
+	byYear := map[int]string{}
+	var years []int
 	for _, r := range p.Result.Resources {
+		m := yearCSV.FindStringSubmatch(r.URL)
+		if m == nil {
+			continue
+		}
+		y, _ := strconv.Atoi(m[1])
+		if y < year {
+			continue
+		}
 		u := r.URL
-		i := strings.LastIndex(u, "_")
-		j := strings.LastIndex(u, ".csv")
-		if i < 0 || j < i {
-			continue
-		}
-		y, err := strconv.Atoi(u[i+1 : j])
-		if err != nil || y < year {
-			continue
-		}
 		if k := strings.Index(u, "/dataset/"); k >= 0 {
 			u = u[k:] // keep the path only
 		}
-		fs = append(fs, file{y, u})
-	}
-	if len(fs) == 0 {
-		return nil, fmt.Errorf("ODEPA: no yearly CSV since %d", year)
-	}
-	for i := 1; i < len(fs); i++ { // few files: insertion sort by year
-		for k := i; k > 0 && fs[k].year < fs[k-1].year; k-- {
-			fs[k], fs[k-1] = fs[k-1], fs[k]
+		if _, dup := byYear[y]; !dup {
+			years = append(years, y)
 		}
+		byYear[y] = u
 	}
-	out := make([]string, len(fs))
-	for i, f := range fs {
-		out[i] = f.url
+	if len(years) == 0 {
+		return nil, fmt.Errorf("CKAN: no yearly CSV since %d", year)
+	}
+	sort.Ints(years)
+	out := make([]string, len(years))
+	for i, y := range years {
+		out[i] = byYear[y]
 	}
 	return out, nil
 }
+
+var yearCSV = regexp.MustCompile(`(?i)(?:^|[^0-9])((?:19|20)\d\d)\.csv$`)
 
 var esFold = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ñ", "n", "Á", "a", "É", "e", "Í", "i", "Ó", "o", "Ú", "u", "Ñ", "n", " ", "_", "-", "_")
 
@@ -122,7 +120,7 @@ func latin1(b []byte) []byte {
 // parseODEPA keeps one average wholesale price per market, product, variety, quality, unit and
 // day, in Chilean pesos per commercial unit (box, kg, sack…).
 func parseODEPA(b []byte, since time.Time) ([]Obs, error) {
-	b = latin1(b)
+	b = bytes.TrimPrefix(latin1(b), []byte("\ufeff"))
 	line := b
 	if i := bytes.IndexByte(b, '\n'); i >= 0 {
 		line = b[:i]
@@ -161,9 +159,17 @@ func parseODEPA(b []byte, since time.Time) ([]Obs, error) {
 			return nil, fmt.Errorf("ODEPA CSV: no %s column (columns %v)", k, head)
 		}
 	}
-	vi, qi := find("variedad"), find("calidad")
+	vi, qi := find("variedad_/_tipo", "variedad", "variedad/tipo", "tipo"), find("calidad")
+	voli := find("volumen")
 	from := since.UTC().Format("2006-01-02")
-	var out []Obs
+	// One market lists a product once per origin: keep the volume-weighted average.
+	type key struct{ market, item, stage, unit, date string }
+	type acc struct {
+		sum, vol float64
+		fao      int
+	}
+	agg := map[key]*acc{}
+	var order []key
 	for {
 		rec, err := r.Read()
 		if err == io.EOF {
@@ -198,9 +204,27 @@ func parseODEPA(b []byte, since time.Time) ([]Obs, error) {
 		if q := get(qi); q != "" {
 			stage += " " + strings.ToLower(q)
 		}
-		out = append(out, Obs{Source: "cl-odepa", Country: "CL", Market: get(ci["market"]), Commodity: "other", Item: item,
-			Stage: stage, Unit: strings.ToLower(get(ci["unit"])), Currency: "CLP", Freq: "D", Period: d, Value: v,
-			FAO: faoOfES(get(ci["product"]))})
+		w := 1.0
+		if vs := strings.ReplaceAll(get(voli), ",", "."); vs != "" {
+			if f, err := strconv.ParseFloat(vs, 64); err == nil && f > 0 {
+				w = f
+			}
+		}
+		k := key{get(ci["market"]), item, stage, strings.ToLower(get(ci["unit"])), d}
+		a := agg[k]
+		if a == nil {
+			a = &acc{fao: faoOfES(get(ci["product"]))}
+			agg[k] = a
+			order = append(order, k)
+		}
+		a.sum += float64(v) * w
+		a.vol += w
+	}
+	out := make([]Obs, 0, len(order))
+	for _, k := range order {
+		a := agg[k]
+		out = append(out, Obs{Source: "cl-odepa", Country: "CL", Market: k.market, Commodity: "other", Item: k.item, Stage: k.stage,
+			Unit: k.unit, Currency: "CLP", Freq: "D", Period: k.date, Value: int64(a.sum/a.vol + 0.5), FAO: a.fao})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("ODEPA CSV: no prices since %s", from)

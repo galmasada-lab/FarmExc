@@ -19,7 +19,7 @@ func lookback(src string) time.Duration {
 		return 70 * 24 * time.Hour
 	case "tw-moa", "tr-izmir", "my-pricecatcher", "hk-afcd", "kr-kamis":
 		return 7 * 24 * time.Hour
-	case "usda-psd", "usda-nass-prices", "ca-statcan":
+	case "usda-psd", "usda-nass-prices", "ca-statcan", "es-mercamadrid":
 		return 2 * 366 * 24 * time.Hour
 	default:
 		return 400 * 24 * time.Hour
@@ -45,7 +45,9 @@ func (s *Service) since(ctx context.Context, src string) time.Time {
 		case "usda-nass-prices":
 			return time.Date(1908, 1, 1, 0, 0, 0, 0, time.UTC)
 		case "ca-statcan":
-			return time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC)
+			return time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC) // the table starts in 1980
+		case "es-mercamadrid":
+			return time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)
 		case "cl-odepa":
 			return s.Now().UTC().AddDate(-2, 0, 0) // two yearly files; older years on request
 		}

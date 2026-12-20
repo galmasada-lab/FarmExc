@@ -208,15 +208,21 @@ project file `research/agriculturalwholesaleprices-sources.md`. Added:
 
 | Source id | What | Key | First sync reaches back to |
 |---|---|---|---|
-| `wfp` (widened) | every country WFP publishes (~100) instead of 35 | none | 1990s |
+| `wfp` (widened) | every country WFP publishes on HDX (88, checked 20 Dec 2026) instead of 35 | none | 1990s |
 | `usda-nass-prices` | US prices received by farmers, monthly and marketing year, 23 commodities | `FARMEXC_USDA_NASS_KEY` | 1908 |
-| `ca-statcan` | Canada farm product prices per province (table 32-10-0077-01), Statistics Canada Open Licence | none | 1985 |
+| `ca-statcan` | Canada farm product prices per province (table 32-10-0077-01), Statistics Canada Open Licence | none | 1980 |
 | `cl-odepa` | Chile wholesale fruit and veg, daily, every market, CC BY (datos.odepa.gob.cl CKAN, one CSV per year) | none | 2 years (files go back to 1994) |
+| `es-mercamadrid` | Mercamadrid monthly most frequent price per kg, every product, kilo-weighted over origins (datos.madrid.es CKAN, CC BY 4.0, refreshed quarterly) | none | 2019 |
 | `my-pricecatcher` (widened) | median per state as well as national | none | 1 month |
 | `faostat-pa` | FAOSTAT producer price archive, local currency per tonne, 1966-1990 (kept in ref_fao as `price_lcu`, not shown on product pages) | none | 1966 |
 
-ODEPA's yearly CSV columns are not documented; the parser matches names loosely and, if a needed
-column is missing, the sync fails naming the columns it found (fix the alias list then).
+Tested on the real files 20 Dec 2026: ODEPA 2026 (UTF-8 with BOM; Fecha, Mercado, Producto,
+"Variedad / Tipo", Calidad, "Unidad de comercializacion" such as "$/bandeja 18 kilos", Origen,
+Volumen, Precio minimo/maximo/promedio with decimal commas) gave 9,795 daily prices for 1-11 Dec,
+95% joined to a product page; rows of one market and product from several origins are
+volume-weighted into one price. StatCan gave 109,756 monthly prices since 1985. Mercamadrid gave
+402 product-months for Sep 2026. NASS prices received is untested until the NASS key is on the
+server. If a publisher renames a column the sync fails naming the columns it found.
 
 **Cross-check (owner's standing rule).** Every source is compared with every other source that
 prices the same product (FAOSTAT code) in the same country and stage: `farmexcd
@@ -234,5 +240,6 @@ Licence check of the rest:
 
 - **Mexico SNIIM**: HTML pages only, "free to the public", no licence or reuse statement. Not
   wired; ask Secretaría de Economía, or use only via WFP/FAOSTAT.
-- **Single markets** (Xinfadi, Talaad Thai, Bronisze, Mercamadrid, OKAA, Joburg, CEAGESP, Kalimati,
-  Indonesia Panel Harga): see the project file for each verdict; none is wired yet.
+- **Mercamadrid**: CC BY 4.0 on datos.madrid.es, wired (`es-mercamadrid`).
+- **Next candidates with open licences**: Brazil CONAB Prohort (covers the CEASAs incl. CEAGESP), Indonesia Bapanas monthly provincial prices on data.go.id.
+- **No open licence** (not wired, would need written permission): Xinfadi, Talaad Thai, Bronisze, OKAA, Joburg Market, Kalimati official site (the CC BY copy on opendatanepal.com is a community scrape, 2013-2023).
