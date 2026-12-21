@@ -63,3 +63,36 @@ describe("units", () => {
     expect(defaultUnit("US", "fruit", "apples")).toBe("lb");
   });
 });
+
+import { paymentSentence, qualityText, QUALITY_LABELS, rejectionSentence, threadsByParty, turnOf, unitPrice, type Bid, type Terms } from "./board";
+import { readFileSync } from "node:fs";
+
+describe("board", () => {
+  const t: Terms = { incoterm: "FCA", place: "x", packaging: "bulk", deliverFrom: "2027-01-01", deliverTo: "2027-01-02", paymentMethod: "advance_balance", advancePct: 20, payDays: 0, inspectionHours: 48, tolerancePct: 5, remedy: "return" };
+  it("explains payment and rejection in words", () => {
+    expect(paymentSentence(t)).toContain("20% is released to the seller at signing");
+    expect(paymentSentence(t)).toContain("the same day");
+    expect(paymentSentence({ ...t, paymentMethod: "escrow_on_delivery", payDays: 1 })).toContain("1 day later");
+    expect(rejectionSentence(t)).toBe("The buyer has 48 hours after arrival to check the goods. If they are outside the agreed quality, the buyer may refuse the goods and the seller takes them back. Quantity may differ by up to 5%.");
+  });
+  it("prices per unit and words quality", () => {
+    expect(unitPrice(4_200_000, "KES", "bag90")).toMatch(/3,780\.00 \/ 90 kg bag/);
+    expect(unitPrice(undefined, "KES", "kg")).toBe("Open to offers");
+    expect(qualityText("moisture_pct", 1350)).toBe("Moisture at most 13.5 %");
+    expect(qualityText("unknown_x", 100)).toBe("unknown x 1");
+  });
+  it("knows whose turn it is and groups threads", () => {
+    const b = (id: string, by: "owner" | "party", status: Bid["status"], party = "p1", at = "2026-12-01T00:00:0" + id): Bid => ({ id, listingId: "l", party, by, qtyKg: 1, priceMinorPerT: 1, terms: t, status, at: at + "Z" });
+    expect(turnOf([b("1", "party", "countered"), b("2", "owner", "open")])).toBe("party");
+    expect(turnOf([b("1", "party", "open")])).toBe("owner");
+    expect(turnOf([b("1", "party", "accepted")])).toBeNull();
+    const g = threadsByParty([b("1", "party", "open", "a"), b("2", "party", "open", "b"), b("3", "owner", "open", "a")]);
+    expect(g.map((x) => x.party)).toEqual(["a", "b"]);
+  });
+  it("labels every quality parameter the server has", () => {
+    const go = readFileSync("../server/internal/board/quality.go", "utf8");
+    const codes = [...go.matchAll(/Code: "([a-z0-9_]+)"/g)].map((m) => m[1]!);
+    expect(codes.length).toBeGreaterThan(20);
+    for (const c of codes) expect(QUALITY_LABELS[c], c).toBeDefined();
+  });
+});
