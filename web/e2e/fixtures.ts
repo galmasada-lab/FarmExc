@@ -233,6 +233,23 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     if (await liquidity.handle(route, url, method, exchange.operators.has(bearer), bearer)) return;
     if (await reports.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (await rescue.handleAdmin(route, url, method, exchange.operators.has(bearer))) return;
+    if (url.pathname.startsWith("/api/v1/admin/sanctions") && exchange.operators.has(bearer)) {
+      // Sanctions desk: lists loaded, nothing waiting (the rules are tested in Go, package sanctions).
+      if (url.pathname === "/api/v1/admin/sanctions")
+        return json(route, 200, {
+          mode: "simulation",
+          data: {
+            live: true,
+            lists: [
+              { list: "un", source: "", fetchedMs: FIXED_NOW.getTime() - 3_600_000, sha256: "0".repeat(64), entries: 1003 },
+              { list: "eu", source: "", fetchedMs: FIXED_NOW.getTime() - 3_600_000, sha256: "0".repeat(64), entries: 5512 },
+              { list: "ofac", source: "", fetchedMs: FIXED_NOW.getTime() - 3_600_000, sha256: "0".repeat(64), entries: 17890 },
+            ],
+            sources: {},
+          },
+        });
+      if (url.pathname === "/api/v1/admin/sanctions/screenings") return json(route, 200, { mode: "simulation", data: [] });
+    }
     if (url.pathname.startsWith("/api/v1/admin/")) {
       if (await exchange.handleAdmin(route, exchange.operators.has(bearer) ? bearer : null, bearer)) return;
     }

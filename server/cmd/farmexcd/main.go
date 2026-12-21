@@ -24,6 +24,8 @@
 //	                    (api.DefaultLimits); "off" only for load tests
 //	FARMEXC_PHONE_DEMO  "1": farmer sign-in codes are shown on screen while no SMS provider is
 //	                    connected (simulation only); SMS and WhatsApp keys: docs/farmer-onboarding.md
+//	FARMEXC_SANCTIONS   "live": download the UN, EU and OFAC sanctions lists daily for KYC screening
+//	                    (free, no keys); "off" (default) screens against the last stored copy
 //	GOGC, GOMEMLIMIT    Go runtime settings; default 300 and 1.5 GiB (see tuneGC)
 //
 // `farmexcd admin-token [name]` prints a 12-hour operator token for the /admin/ page instead of
@@ -77,9 +79,12 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/reports"
 	"github.com/galmasada-lab/farmexc/server/internal/rescue"
 	"github.com/galmasada-lab/farmexc/server/internal/risk"
+	"github.com/galmasada-lab/farmexc/server/internal/sanctions"
 	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
+	"github.com/galmasada-lab/farmexc/server/internal/suppliers"
 	"github.com/galmasada-lab/farmexc/server/internal/surveillance"
+	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 	"github.com/galmasada-lab/farmexc/server/internal/waitlist"
 )
 
@@ -108,6 +113,9 @@ type Config struct {
 	// Anchor is public blockchain anchoring of escrow audit chains and shipment passports
 	// (FARMEXC_ANCHOR=opentimestamps; default off; free, package anchor).
 	Anchor anchor.Config
+	// Sanctions is daily download of the UN, EU and OFAC sanctions lists for screening
+	// (FARMEXC_SANCTIONS=live; default off; free, package sanctions).
+	Sanctions sanctions.Config
 }
 
 // LoadConfig reads the environment. It refuses any mode other than simulation.
@@ -199,6 +207,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		return c, err
 	}
 	if c.Anchor, err = anchor.FromEnv(getenv); err != nil {
+		return c, err
+	}
+	if c.Sanctions, err = sanctions.FromEnv(getenv); err != nil {
 		return c, err
 	}
 	return c, nil
@@ -350,9 +361,10 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	alerts := &surveillance.Store{DB: l.DB, Now: now, Log: log}
 	alerts.Start()
 	detector := surveillance.New(surveillance.Config{}, alerts.Raise)
+	screener := &sanctions.Service{DB: l.DB, Config: c.Sanctions, Now: now, Log: log}
 	rk.Now = now
 	rk.OnLargeTrader = func(lt risk.LargeTrader) { alerts.Raise(surveillance.LargeTraderAlert(lt)) }
-	profiles := &kyc.Service{DB: l.DB, Now: now, OnOwners: detector.SetOwners}
+	profiles := &kyc.Service{DB: l.DB, Now: now, OnOwners: detector.SetOwners, Screener: screener}
 	rescueSvc := rescue.NewService(l.DB, now)
 	rescueSvc.Fees = &c.Escrow.Fees                   // one fee engine for escrowed deals and rescue sales
 	if err := rescueSvc.Init(ctx, true); err != nil { // simulated demo destinations (D1)
@@ -536,6 +548,9 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	bg.Add(5)
 	go func() { defer bg.Done(); anchors.Run(stopSched, c.Anchor.Every) }()
+	// Sanctions lists: loaded from the database now, downloaded daily when FARMEXC_SANCTIONS=live.
+	bg.Add(1)
+	go func() { defer bg.Done(); screener.Run(stopSched) }()
 	go func() {
 		defer bg.Done()
 		liq.Run(stopSched, time.Hour, func(err error) { log.Error("liquidity evaluation failed", "err", err) })
@@ -595,7 +610,10 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now, TradingHours: !c.NoTradingHours, EFP: efps, Basis: &basis.Service{DB: l.DB, FX: rates, Now: now},
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates, Board: offers}
+		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates, Board: offers,
+		// Trade documents gate deal-escrow release (package tradedocs).
+		TradeDocs: &tradedocs.Service{DB: l.DB, Deals: escrowLayer.Provider, Now: now}, Sanctions: screener,
+		Suppliers: &suppliers.Service{DB: l.DB, Screenings: screener, Farmers: farmers}}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}

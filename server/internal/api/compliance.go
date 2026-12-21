@@ -41,7 +41,7 @@ func complianceFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, kyc.ErrNotFound), errors.Is(err, surveillance.ErrNotFound):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, kyc.ErrState), errors.Is(err, surveillance.ErrState):
+	case errors.Is(err, kyc.ErrState), errors.Is(err, surveillance.ErrState), errors.Is(err, kyc.ErrScreening):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.Is(err, kyc.ErrInvalid), errors.Is(err, surveillance.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, err.Error())

@@ -9,6 +9,8 @@ export const NAV: { href: string; label: string; more?: true; exchange?: true }[
   { href: "/board/", label: "Buy & sell" },
   { href: "/trade/", label: "Trade", exchange: true },
   { href: "/portfolio/", label: "Portfolio", more: true, exchange: true },
+  { href: "/deals/", label: "My deals", more: true },
+  { href: "/landed-cost/", label: "Landed cost", more: true },
   { href: "/farmers/", label: "For farmers" },
   { href: "/rescue/", label: "No Harvest Wasted" },
   { href: "/products/", label: "Products" },

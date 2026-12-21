@@ -385,3 +385,83 @@ CREATE TRIGGER consent_events_append_only BEFORE UPDATE OR DELETE ON consent_eve
     FOR EACH ROW EXECUTE FUNCTION farmexc_append_only();
 CREATE TRIGGER consent_events_no_truncate BEFORE TRUNCATE ON consent_events
     FOR EACH STATEMENT EXECUTE FUNCTION farmexc_append_only();
+
+-- Trade documents (ARCHITECTURE.md §6c, package tradedocs): the documents a seller hands in for
+-- a deal escrow (phytosanitary, origin, health, analysis certificates, ...). Only the file's
+-- SHA-256 fingerprint is kept, never the file. One live (not rejected) document per type and
+-- deal; the buyer or the operator accepts or rejects it once. trade_document_events is the
+-- append-only history.
+CREATE TABLE IF NOT EXISTS trade_documents (
+    id           bigserial PRIMARY KEY,
+    deal_id      text   NOT NULL CHECK (length(deal_id) BETWEEN 1 AND 128),
+    doc_type     text   NOT NULL CHECK (doc_type ~ '^[a-z][a-z0-9_]{1,47}$'),
+    issuer       text   NOT NULL CHECK (length(issuer) BETWEEN 2 AND 120),
+    number       text   NOT NULL CHECK (length(number) BETWEEN 1 AND 64),
+    issued_on    text   NOT NULL CHECK (issued_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+    sha256       text   NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    submitted_by text   NOT NULL,
+    submitted_ms bigint NOT NULL,
+    status       text   NOT NULL CHECK (status IN ('submitted', 'accepted', 'rejected')),
+    decided_by   text   NOT NULL DEFAULT '',
+    decided_ms   bigint,
+    note         text   NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS trade_documents_deal ON trade_documents (deal_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS trade_documents_one_live ON trade_documents (deal_id, doc_type) WHERE status <> 'rejected';
+CREATE TABLE IF NOT EXISTS trade_document_events (
+    id      bigserial PRIMARY KEY,
+    doc_id  bigint NOT NULL REFERENCES trade_documents (id),
+    ts_ms   bigint NOT NULL,
+    actor   text   NOT NULL,
+    action  text   NOT NULL CHECK (action IN ('submitted', 'accepted', 'rejected')),
+    note    text   NOT NULL DEFAULT ''
+);
+DROP TRIGGER IF EXISTS trade_document_events_append_only ON trade_document_events;
+DROP TRIGGER IF EXISTS trade_document_events_no_truncate ON trade_document_events;
+CREATE TRIGGER trade_document_events_append_only BEFORE UPDATE OR DELETE ON trade_document_events
+    FOR EACH ROW EXECUTE FUNCTION farmexc_append_only();
+CREATE TRIGGER trade_document_events_no_truncate BEFORE TRUNCATE ON trade_document_events
+    FOR EACH STATEMENT EXECUTE FUNCTION farmexc_append_only();
+
+-- Sanctions screening (ARCHITECTURE.md §8a, package sanctions). sanctions_lists keeps the latest
+-- parsed copy of each official list (UN, EU, OFAC) as gzip JSON, with the download's SHA-256.
+-- sanctions_screenings is one row per screening of an account whose result changed; only the
+-- review fields change, once (pending → false_positive | confirmed).
+CREATE TABLE IF NOT EXISTS sanctions_lists (
+    list       text   PRIMARY KEY CHECK (list IN ('un', 'eu', 'ofac')),
+    source     text   NOT NULL,
+    fetched_ms bigint NOT NULL,
+    sha256     text   NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    entries    int    NOT NULL CHECK (entries >= 0),
+    data       bytea  NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sanctions_screenings (
+    id          bigserial PRIMARY KEY,
+    account     text   NOT NULL,
+    ts_ms       bigint NOT NULL,
+    names       text   NOT NULL,
+    country     text   NOT NULL,
+    lists       text   NOT NULL,
+    hits        text   NOT NULL,
+    result      text   NOT NULL CHECK (result IN ('clear', 'possible_match', 'not_screened')),
+    review      text   NOT NULL CHECK (review IN ('none', 'pending', 'false_positive', 'confirmed')),
+    reviewed_by text   NOT NULL DEFAULT '',
+    reviewed_ms bigint,
+    note        text   NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sanctions_screenings_account ON sanctions_screenings (account, id);
+CREATE INDEX IF NOT EXISTS sanctions_screenings_review ON sanctions_screenings (review, id);
+CREATE OR REPLACE FUNCTION farmexc_screening_review_once() RETURNS trigger AS $$
+BEGIN
+    IF OLD.review <> 'pending' OR NEW.account <> OLD.account OR NEW.ts_ms <> OLD.ts_ms OR NEW.names <> OLD.names
+        OR NEW.country <> OLD.country OR NEW.lists <> OLD.lists OR NEW.hits <> OLD.hits OR NEW.result <> OLD.result THEN
+        RAISE EXCEPTION 'sanctions screenings are append-only; only a pending review can be decided, once';
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS sanctions_screenings_review_once ON sanctions_screenings;
+CREATE TRIGGER sanctions_screenings_review_once BEFORE UPDATE ON sanctions_screenings
+    FOR EACH ROW EXECUTE FUNCTION farmexc_screening_review_once();
+DROP TRIGGER IF EXISTS sanctions_screenings_no_delete ON sanctions_screenings;
+CREATE TRIGGER sanctions_screenings_no_delete BEFORE DELETE ON sanctions_screenings
+    FOR EACH ROW EXECUTE FUNCTION farmexc_append_only();
