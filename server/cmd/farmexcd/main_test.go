@@ -94,7 +94,7 @@ func TestBinaryStartStopRestart(t *testing.T) {
 	url := "http://" + addr
 	start := func() *exec.Cmd {
 		cmd := exec.Command(bin)
-		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_MARKET_MAKER=off")
+		cmd.Env = append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_MARKET_MAKER=off", "FARMEXC_TRADING_HOURS=off")
 		cmd.Stderr = os.Stderr
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -247,13 +247,13 @@ func TestBinaryStartStopRestart(t *testing.T) {
 		t.Fatalf("risk figures after restart: %v", acct)
 	}
 	// An order the account cannot afford is refused before it reaches the engine.
-	big := post("/api/v1/orders", tok, `{"symbol":"FX-KCA-H27","side":"buy","type":"limit","priceCents":850000,"qty":20000}`)
+	big := post("/api/v1/orders", tok, `{"symbol":"FX-KCA-H27","side":"buy","type":"limit","priceCents":850000,"qty":900}`)
 	if !strings.Contains(fmt.Sprint(big["data"]), "insufficient collateral") {
 		t.Fatalf("unaffordable order: %v", big)
 	}
 	second := func(extra ...string) string {
 		c := exec.Command(bin)
-		c.Env = append(append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+freePort(t), "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn), extra...)
+		c.Env = append(append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+freePort(t), "FARMEXC_DATA="+filepath.Join(tmp, "data"), "FARMEXC_DATABASE_URL="+dsn, "FARMEXC_TRADING_HOURS=off"), extra...)
 		out, err := c.CombinedOutput()
 		if err == nil {
 			t.Fatalf("second instance started: %v", extra)

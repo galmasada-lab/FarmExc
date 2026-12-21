@@ -13,12 +13,20 @@ import (
 type RouterExchange struct {
 	Router  *shard.Router
 	Horizon int
+	// TradingHours, if true, leaves out contracts that are closed at now (contracts.TradingStatus),
+	// so the market maker neither quotes nor sends customer orders outside trading hours.
+	TradingHours bool
 }
 
-// Contracts lists the contracts the engine has a book for.
+// Contracts lists the contracts the engine has a book for (and, with TradingHours, that are open).
 func (x RouterExchange) Contracts(now time.Time) []contracts.Contract {
 	var out []contracts.Contract
 	for _, c := range contracts.All(now, x.Horizon) {
+		if x.TradingHours {
+			if ok, _ := c.TradingStatus(now); !ok {
+				continue
+			}
+		}
 		if _, err := x.Router.For(c.Symbol); err == nil {
 			out = append(out, c)
 		}

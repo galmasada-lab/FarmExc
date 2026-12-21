@@ -370,3 +370,41 @@ func TestRestingOrdersInPriorityOrder(t *testing.T) {
 		t.Fatalf("iceberg refill: %+v (priority before %d)", after, before)
 	}
 }
+
+func TestSessionVolumeAndLimitsFollowSettlement(t *testing.T) {
+	e := New(nil)
+	sp := Spec{Symbol: "X", PriceLimit: 10, DynamicBand: 5, MarketProtection: 2, Settlement: 100}
+	e.Apply(Command{Kind: CmdAddInstrument, Symbol: "X", Spec: &sp})
+	e.Apply(Command{Kind: CmdNewOrder, Symbol: "X", Account: "a", Side: Sell, Type: Limit, TIF: GTC, Price: 102, Qty: 3})
+	e.Apply(Command{Kind: CmdNewOrder, Symbol: "X", Account: "b", Side: Buy, Type: Limit, TIF: GTC, Price: 102, Qty: 1})
+	e.Apply(Command{Kind: CmdNewOrder, Symbol: "X", Account: "a", Side: Sell, Type: Limit, TIF: GTC, Price: 104, Qty: 1})
+	e.Apply(Command{Kind: CmdNewOrder, Symbol: "X", Account: "b", Side: Buy, Type: Limit, TIF: GTC, Price: 104, Qty: 3})
+	b := e.Book("X")
+	if q, ticks := b.SessionVolume(); q != 4 || ticks != 102*3+104 {
+		t.Fatalf("session volume %d %d", q, ticks)
+	}
+	snap := e.Snapshot()
+	r, err := Restore(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := r.Book("X").SessionVolume(); q != 4 {
+		t.Fatal("session volume not in snapshot")
+	}
+	next := Spec{PriceLimit: 20, DynamicBand: 6, MarketProtection: 3}
+	ev, _ := e.Apply(Command{Kind: CmdEndSession, Symbol: "X", Settlement: 103, Reason: "vwap", Spec: &next})
+	if ev[len(ev)-1].Type != EvSessionEnded || ev[len(ev)-1].Reason != "vwap" || ev[len(ev)-1].Price != 103 {
+		t.Fatalf("event %+v", ev)
+	}
+	if q, _ := b.SessionVolume(); q != 0 {
+		t.Fatal("session volume not reset")
+	}
+	if s := b.Spec(); s.PriceLimit != 20 || s.DynamicBand != 6 || s.MarketProtection != 3 {
+		t.Fatalf("limits %+v", s)
+	}
+	// A sell at 82 is outside 103 − 20.
+	ev, _ = e.Apply(Command{Kind: CmdNewOrder, Symbol: "X", Account: "a", Side: Sell, Type: Limit, TIF: GTC, Price: 82, Qty: 1})
+	if ev[0].Type != EvRejected {
+		t.Fatalf("outside the new limit: %+v", ev)
+	}
+}

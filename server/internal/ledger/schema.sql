@@ -75,6 +75,8 @@ CREATE TABLE IF NOT EXISTS settlements (
     settlement_cents bigint NOT NULL CHECK (settlement_cents > 0),
     PRIMARY KEY (shard, engine_seq, symbol)
 );
+-- How the settlement price was found (session.Decide): vwap, mid, thin_vwap, spread, prior.
+ALTER TABLE settlements ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS cost_resets (
     shard      int    NOT NULL,
     engine_seq bigint NOT NULL,
@@ -238,7 +240,7 @@ CREATE TRIGGER kyc_events_no_truncate BEFORE TRUNCATE ON kyc_events
 CREATE TABLE IF NOT EXISTS surveillance_alerts (
     id        bigserial PRIMARY KEY,
     ref       text   NOT NULL UNIQUE,
-    kind      text   NOT NULL CHECK (kind IN ('wash_trade', 'spoofing', 'layering', 'order_to_trade')),
+    kind      text   NOT NULL CHECK (kind IN ('wash_trade', 'spoofing', 'layering', 'order_to_trade', 'large_trader')),
     symbol    text   NOT NULL DEFAULT '',
     accounts  text[] NOT NULL,
     ts_ms     bigint NOT NULL,
@@ -249,6 +251,15 @@ CREATE TABLE IF NOT EXISTS surveillance_alerts (
     closed_ms bigint,
     note      text   NOT NULL DEFAULT ''
 );
+-- 21 Dec 2026: large-trader reports (risk.Engine.OnLargeTrader) join the alert kinds.
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'surveillance_alerts_kind_check'
+                   AND pg_get_constraintdef(oid) LIKE '%large_trader%') THEN
+        ALTER TABLE surveillance_alerts DROP CONSTRAINT IF EXISTS surveillance_alerts_kind_check;
+        ALTER TABLE surveillance_alerts ADD CONSTRAINT surveillance_alerts_kind_check
+            CHECK (kind IN ('wash_trade', 'spoofing', 'layering', 'order_to_trade', 'large_trader'));
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS surveillance_alerts_open ON surveillance_alerts (ts_ms) WHERE status = 'open';
 
 CREATE OR REPLACE FUNCTION farmexc_alert_review_once() RETURNS trigger LANGUAGE plpgsql AS $$

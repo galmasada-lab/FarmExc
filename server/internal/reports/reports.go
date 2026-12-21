@@ -12,14 +12,12 @@ import (
 	"time"
 
 	"github.com/galmasada-lab/farmexc/engine/contracts"
+	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/lib/pq"
 )
 
 // Methodology explains how the daily settlement price is set (shown with the table).
-const Methodology = "At the daily close FarmExc settles every contract at its last traded price of the session. " +
-	"A contract that did not trade keeps its previous settlement price. Futures positions are marked to this price " +
-	"(daily variation settlement) and margin is computed from it. Prices are in US cents per contract unit and come " +
-	"from the simulated paper market, so they are not market quotes and must not be used as a reference for real trades."
+const Methodology = session.Methodology
 
 // ErrInvalid is a bad request.
 var ErrInvalid = errors.New("invalid request")
@@ -45,7 +43,8 @@ type Settlement struct {
 	Unit            string `json:"unit"`
 	Month           string `json:"month,omitempty"` // YYYY-MM; empty for spot
 	SettlementCents int64  `json:"settlementCents"`
-	TS              string `json:"ts"` // when the close posted it, RFC 3339
+	Method          string `json:"method,omitempty"` // vwap | mid | thin_vwap | spread | prior (session.Decide)
+	TS              string `json:"ts"`               // when the close posted it, RFC 3339
 }
 
 // SettlementDay is the table for one UTC date.
@@ -89,7 +88,7 @@ func (s *Service) Settlements(ctx context.Context, date string) (SettlementDay, 
 		return out, fmt.Errorf("%w: date must be YYYY-MM-DD", ErrInvalid)
 	}
 	out.Date = date
-	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT ON (symbol) symbol, ts, settlement_cents FROM settlements
+	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT ON (symbol) symbol, ts, settlement_cents, method FROM settlements
 		WHERE ts >= $1 AND ts < $2 ORDER BY symbol, ts DESC, engine_seq DESC`, day, day.AddDate(0, 0, 1))
 	if err != nil {
 		return out, err
@@ -98,7 +97,7 @@ func (s *Service) Settlements(ctx context.Context, date string) (SettlementDay, 
 	for rows.Next() {
 		var r Settlement
 		var ts time.Time
-		if err := rows.Scan(&r.Symbol, &ts, &r.SettlementCents); err != nil {
+		if err := rows.Scan(&r.Symbol, &ts, &r.SettlementCents, &r.Method); err != nil {
 			return out, err
 		}
 		r.TS = ts.UTC().Format(time.RFC3339)

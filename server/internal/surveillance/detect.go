@@ -6,7 +6,8 @@
 //   - spoofing: an account's order(s) placed shortly before one of its own fills on the opposite
 //     side, then cancelled shortly after that fill, for much more than the fill itself;
 //   - layering: the same pattern spread over three or more price levels;
-//   - order_to_trade: an account that cancels far more orders than it trades in one UTC day.
+//   - order_to_trade: an account that cancels far more orders than it trades in one UTC day;
+//   - large_trader: a position at or above the product's reportable level (raised by package risk).
 //
 // The detector runs on each shard's goroutine (shard.Options.OnCommit) after the batch is
 // durable; it only reads events and hands alerts to Emit, which must not block. All quantities
@@ -31,6 +32,9 @@ const (
 	Spoofing     = "spoofing"
 	Layering     = "layering"
 	OrderToTrade = "order_to_trade"
+	// LargeTrader: an account's position reached the product's reportable level
+	// (contracts.PositionLimits.Report). Raised by the risk engine, which knows positions.
+	LargeTrader = "large_trader"
 )
 
 // Config holds the thresholds. Zero fields take the defaults.

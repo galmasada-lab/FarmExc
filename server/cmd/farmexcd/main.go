@@ -17,6 +17,9 @@
 //	FARMEXC_MARKET_MAKER "on" (default) or "off": the simulated market maker (mm-sim-* accounts)
 //	                    that quotes every product and sends small simulated customer orders
 //	FARMEXC_MM_INTERVAL market maker tick (default 5s)
+//	FARMEXC_TRADING_HOURS "on" (default) or "off": refuse orders outside each product's trading
+//	                    hours, on weekends and exchange holidays (engine/contracts/rules.go); "off"
+//	                    for tests and rehearsals that trade at any time
 //	FARMEXC_RATE_LIMITS "on" (default) or "off": per-address and per-account API rate limits
 //	                    (api.DefaultLimits); "off" only for load tests
 //	FARMEXC_PHONE_DEMO  "1": farmer sign-in codes are shown on screen while no SMS provider is
@@ -92,6 +95,8 @@ type Config struct {
 	NoRateLimits bool
 	// NoMarketMaker turns the simulated market maker off (FARMEXC_MARKET_MAKER=off).
 	NoMarketMaker bool
+	// NoTradingHours turns off the trading-hours gate (FARMEXC_TRADING_HOURS=off).
+	NoTradingHours bool
 	// MMInterval is the market maker's tick (default 5 s).
 	MMInterval time.Duration
 	// Escrow is the escrow provider layer (FARMEXC_ESCROW_*; default sandbox, ARCHITECTURE.md §6a).
@@ -143,6 +148,13 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		c.NoMarketMaker = true
 	default:
 		return c, fmt.Errorf("FARMEXC_MARKET_MAKER=%q: must be on or off", v)
+	}
+	switch v := getenv("FARMEXC_TRADING_HOURS"); v {
+	case "", "on":
+	case "off":
+		c.NoTradingHours = true
+	default:
+		return c, fmt.Errorf("FARMEXC_TRADING_HOURS=%q: must be on or off", v)
 	}
 	c.MMInterval = 5 * time.Second
 	if v := getenv("FARMEXC_MM_INTERVAL"); v != "" {
@@ -334,6 +346,8 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	alerts := &surveillance.Store{DB: l.DB, Now: now, Log: log}
 	alerts.Start()
 	detector := surveillance.New(surveillance.Config{}, alerts.Raise)
+	rk.Now = now
+	rk.OnLargeTrader = func(lt risk.LargeTrader) { alerts.Raise(surveillance.LargeTraderAlert(lt)) }
 	profiles := &kyc.Service{DB: l.DB, Now: now, OnOwners: detector.SetOwners}
 	rescueSvc := rescue.NewService(l.DB, now)
 	rescueSvc.Fees = &c.Escrow.Fees                   // one fee engine for escrowed deals and rescue sales
@@ -430,7 +444,16 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		hub.OnCommit(id, e, applied)
 		detector.OnCommit(id, e, applied)
 	}
-	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.Opening, shard.Options{Now: now, OnCommit: onCommit})
+	// New listings open at the latest official world benchmark where one matches the product
+	// (World Bank Pink Sheet, collected by marketintel); otherwise at the simulated reference.
+	official, err := refdata.Official(ctx, l.DB)
+	if err != nil {
+		log.Warn("official opening references unavailable; using simulated values", "err", err)
+	}
+	for _, ref := range official {
+		log.Info("opening reference", "product", ref.Product, "cents", ref.Cents, "item", ref.Item, "period", ref.Period, "outOfRange", ref.OutOfRange)
+	}
+	r, err := shard.Open(c.Data, c.Shards, contracts.All(now(), c.Horizon), refdata.OpeningWith(official), shard.Options{Now: now, OnCommit: onCommit})
 	if err != nil {
 		alerts.Close()
 		l.Close()
@@ -480,6 +503,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	dv := &delivery.Service{L: l, Now: now, OnMoney: func(m delivery.Movement) {
 		rk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
+		rk.Deposit(m.Buyer, m.FeeRefundCents) // exchange fee paid back to the side not at fault
 	}}
 	var mm *marketmaker.Bot
 	if !c.NoMarketMaker {
@@ -490,7 +514,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 				rk.Deposit(acct, marketmaker.FundingCents)
 			}
 		}
-		mm = marketmaker.New(marketmaker.RouterExchange{Router: r, Horizon: c.Horizon}, marketmaker.RiskLedger{Risk: rk}, uint64(now().UnixNano()))
+		mm = marketmaker.New(marketmaker.RouterExchange{Router: r, Horizon: c.Horizon, TradingHours: !c.NoTradingHours}, marketmaker.RiskLedger{Risk: rk}, uint64(now().UnixNano()))
 		mm.Now, mm.Log, mm.File = now, log, filepath.Join(c.Data, "marketmaker.json")
 		if c.MMInterval <= 0 {
 			c.MMInterval = 5 * time.Second
@@ -542,7 +566,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
-		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now,
+		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now, TradingHours: !c.NoTradingHours,
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
 		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg}
 	if mm != nil {

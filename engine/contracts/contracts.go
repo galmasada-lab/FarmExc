@@ -121,11 +121,11 @@ type Contract struct {
 // IsSpot reports whether the contract is the spot market.
 func (c Contract) IsSpot() bool { return c.Month.IsZero() }
 
-// LastTradingDay is the business day (Monday–Friday) before the 15th of the contract month.
-// FarmExc design rule; exchange holidays are added when a holiday calendar exists.
+// LastTradingDay is the trading day (Monday–Friday, not an exchange holiday, see Holidays)
+// before the 15th of the contract month. FarmExc design rule.
 func LastTradingDay(year int, month time.Month) time.Time {
 	d := time.Date(year, month, 15, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
-	for d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+	for !IsTradingDay(d) {
 		d = d.AddDate(0, 0, -1)
 	}
 	return d

@@ -11,6 +11,8 @@ export interface Settlement {
   unit: string;
   month?: string;
   settlementCents: number;
+  /** How the price was found (server/internal/session/settle.go). Empty for closes before 21 Dec 2026. */
+  method?: string;
   ts: string;
 }
 
@@ -77,10 +79,23 @@ export function centsDecimal(c: number): string {
 }
 
 /** Table columns, shared by the page and the CSV so the two cannot drift. */
-export const SETTLEMENT_COLUMNS = ["Contract", "Product", "Delivery month", "Unit", "Settlement (USD)"] as const;
+export const SETTLEMENT_COLUMNS = ["Contract", "Product", "Delivery month", "Unit", "Method", "Settlement (USD)"] as const;
+
+/** Plain names of the settlement hierarchy's rules. */
+export const SETTLEMENT_METHODS: Record<string, string> = {
+  vwap: "1. Session VWAP",
+  mid: "2. Close bid/offer midpoint",
+  thin_vwap: "3. VWAP, thin volume",
+  spread: "4. Calendar spread",
+  prior: "5. Prior settlement",
+};
+
+export function settlementMethod(m: string | undefined): string {
+  return (m && SETTLEMENT_METHODS[m]) || "Last trade";
+}
 
 export function settlementCells(r: Settlement): string[] {
-  return [r.symbol, r.productName || r.product, r.month || "Spot", r.unit, centsDecimal(r.settlementCents)];
+  return [r.symbol, r.productName || r.product, r.month || "Spot", r.unit, settlementMethod(r.method), centsDecimal(r.settlementCents)];
 }
 
 function csvCell(v: string): string {

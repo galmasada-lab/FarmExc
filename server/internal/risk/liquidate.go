@@ -166,8 +166,7 @@ func (q *Liquidator) close(acct, sym string, pos int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	c, err := contracts.ParseSymbol(sym)
-	if err != nil {
+	if _, err := contracts.ParseSymbol(sym); err != nil {
 		return 0, err
 	}
 	var ref, settle int64
@@ -182,7 +181,7 @@ func (q *Liquidator) close(acct, sym string, pos int64) (int64, error) {
 		if ref == 0 && hasSettle {
 			ref = settle
 		}
-		spec, _ = c.Spec(0)
+		spec = b.Spec() // price limits follow the settlement (contracts.SessionLimits)
 	}); err != nil {
 		return 0, err
 	}
