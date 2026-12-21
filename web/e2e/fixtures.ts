@@ -3,6 +3,7 @@ import type { Instrument } from "../lib/api";
 import { PRODUCTS } from "../lib/products";
 import { handleAgdata } from "./agdata-mock";
 import { BoardMock } from "./board-mock";
+import { LandMock } from "./land-mock";
 import { handleOfficial } from "./official-mock";
 import { MockExchange, routeStream } from "./exchange";
 import { LiquidityMock } from "./liquidity-mock";
@@ -150,6 +151,7 @@ export const reportsOf = new WeakMap<MockExchange, ReportsMock>();
 export const rescueOf = new WeakMap<MockExchange, RescueMock>();
 /** The offer board mock behind a page's MockExchange. */
 export const boardOf = new WeakMap<MockExchange, BoardMock>();
+export const landOf = new WeakMap<MockExchange, LandMock>();
 
 /**
  * Answers /api/v1/* in the browser with fixed data (the static test server has no farmexcd), and
@@ -164,6 +166,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
   rescueOf.set(exchange, rescue);
   const board = new BoardMock();
   boardOf.set(exchange, board);
+  const land = new LandMock();
+  landOf.set(exchange, land);
   const liquidity = new LiquidityMock();
   liquidityOf.set(exchange, liquidity);
   const reports = new ReportsMock(exchange.profiles);
@@ -229,6 +233,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<MockE
     const bearer = route.request().headers()["authorization"]?.replace("Bearer ", "") ?? "";
     const who = bearer.replace(/^tok-/, "");
     if (await board.handle(route, url, method, accounts.has(who) ? who : null)) return;
+    if (await land.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (await rescue.handle(route, url, method, accounts.has(who) ? who : null)) return;
     if (await liquidity.handle(route, url, method, exchange.operators.has(bearer), bearer)) return;
     if (await reports.handle(route, url, method, accounts.has(who) ? who : null)) return;

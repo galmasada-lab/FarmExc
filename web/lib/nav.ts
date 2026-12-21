@@ -13,6 +13,8 @@ export const NAV: { href: string; label: string; more?: true; exchange?: true }[
   { href: "/landed-cost/", label: "Landed cost", more: true },
   { href: "/farmers/", label: "For farmers" },
   { href: "/rescue/", label: "No Harvest Wasted" },
+  { href: "/land/", label: "Land & investors", more: true },
+  { href: "/inputs/", label: "Inputs & finance", more: true },
   { href: "/products/", label: "Products" },
   { href: "/markets/official/", label: "Official prices" },
   { href: "/food-index/", label: "Food index" },
@@ -27,4 +29,6 @@ export const POLICIES: { href: string; label: string }[] = [
   { href: "/data/", label: "Your data" },
   { href: "/fees/", label: "Fees" },
   { href: "/join/", label: "Join the launch list" },
+  { href: "/contracts/standard/", label: "Standard contract (draft)" },
+  { href: "/developers/", label: "API for buyers" },
 ];

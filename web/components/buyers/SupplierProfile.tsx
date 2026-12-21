@@ -13,6 +13,9 @@ const TYPE: Record<string, string> = {
   trader: "Trader",
   institution: "Institution",
   broker: "Broker",
+  landowner: "Landowner",
+  investor: "Investor",
+  input_supplier: "Input supplier",
 };
 
 const CERT: Record<string, string> = {
