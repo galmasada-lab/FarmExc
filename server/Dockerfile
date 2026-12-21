@@ -7,7 +7,7 @@
 # Empty unless a build supplies an extra CA bundle (only the local rehearsal behind a TLS proxy does).
 FROM scratch AS proxyca
 
-FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
 WORKDIR /src

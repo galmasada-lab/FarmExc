@@ -31,6 +31,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/galmasada-lab/farmexc/server/internal/agdata"
+	"github.com/galmasada-lab/farmexc/server/internal/assistant"
 	"github.com/galmasada-lab/farmexc/server/internal/marketintel"
 )
 
@@ -57,6 +58,11 @@ type Weather interface {
 	Weather(ctx context.Context, c agdata.Coord) (agdata.Report, error)
 }
 
+// Assistant answers a farmer's free question (package assistant).
+type Assistant interface {
+	Answer(ctx context.Context, q assistant.Question) (string, error)
+}
+
 // Service stores farmers in the ledger database.
 type Service struct {
 	DB  *sql.DB
@@ -72,7 +78,10 @@ type Service struct {
 	Identity func(ctx context.Context, account string) (bool, error)
 	Prices   Prices  // optional
 	Weather  Weather // optional
-	Log      *slog.Logger
+	// Assistant answers free questions with a language model (package assistant); nil or
+	// switched off: the rule-based replies only.
+	Assistant Assistant
+	Log       *slog.Logger
 }
 
 // Init creates the tables.
