@@ -520,6 +520,28 @@ func TestSyncStoresAndServes(t *testing.T) {
 			t.Fatalf("tomato filter %+v", x)
 		}
 	}
+	// Each series says its trade level and its unit in kilos, for like-with-like comparison.
+	weighed := 0
+	for _, x := range tom {
+		if x.KgPerUnit > 0 {
+			weighed++
+			if k, _ := kgOf(x.Unit); k != x.KgPerUnit {
+				t.Fatalf("kgPerUnit %v for unit %q", x.KgPerUnit, x.Unit)
+			}
+		}
+		if x.Level != stageClass(x.Stage) {
+			t.Fatalf("level %q for stage %q", x.Level, x.Stage)
+		}
+	}
+	if weighed == 0 {
+		t.Fatalf("no tomato series with a weight unit: %+v", tom)
+	}
+	t.Logf("tomato levels/units: %v", func() (o []string) {
+		for _, x := range tom {
+			o = append(o, x.Country+":"+x.Level+":"+x.Unit)
+		}
+		return
+	}())
 	for _, c := range []string{"MY", "HK", "TR", "GB"} {
 		if !tc[c] {
 			t.Errorf("tomato from %s missing: %v", c, tc)

@@ -30,6 +30,12 @@ type Series struct {
 	Attribution string `json:"attribution"`
 	FAO         int    `json:"fao,omitempty"`
 	Name        string `json:"name,omitempty"` // English product name when FAO is set; Item stays the publisher's own
+	// Level is the trade level the price belongs to (producer | wholesale | retail; "" when the
+	// publisher's stage says nothing), so research compares like with like.
+	Level string `json:"level,omitempty"`
+	// KgPerUnit is how many kilograms the publisher's unit holds (0 when it is not a weight,
+	// such as "head" or "dozen"), so prices can be brought to one kilo for comparison.
+	KgPerUnit float64 `json:"kgPerUnit,omitempty"`
 }
 
 // Commodity is one commodity with official data, for the picker.
@@ -174,6 +180,10 @@ func (s *Service) Latest(ctx context.Context, f Filter, limit int) ([]Series, er
 		}
 		x.Attribution = s.attribution(x.Source)
 		x.Name = faoNames[x.FAO]
+		x.Level = stageClass(x.Stage)
+		if kg, ok := kgOf(x.Unit); ok {
+			x.KgPerUnit = kg
+		}
 		out = append(out, x)
 	}
 	if err := rows.Err(); err != nil {

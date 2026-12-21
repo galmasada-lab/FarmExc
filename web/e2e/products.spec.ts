@@ -82,6 +82,14 @@ test("product page shows daily national market prices named in any language", as
   await expect(off.locator("tbody tr").first()).toContainText("Tomatoes");
   await expect(off).toContainText("TOMATO");
   await expect(off).not.toContainText("甘藍");
+  // Research comparison: one kilo, one currency, the same trade level only.
+  const cmp = page.getByTestId("p-compare");
+  await expect(cmp.getByTestId("p-compare-wholesale").locator("tbody tr")).toHaveCount(2);
+  await expect(cmp.getByTestId("p-compare-wholesale").locator("tbody tr").first()).toContainText("$0.68"); // TWD 21.80 at 32 per US$
+  await expect(cmp.getByTestId("p-compare-retail")).toContainText("$1.74"); // MYR 7.75 at 4.45
+  await expect(cmp.getByTestId("p-compare-retail")).toContainText("MYR 7.75");
+  await cmp.getByLabel("Show in").selectOption("EUR");
+  await expect(cmp.getByTestId("p-compare-retail")).toContainText("€1.66");
   await open(page, "/products/tomatoes/?c=TW", 1280);
   await expect(page.getByTestId("p-official")).toContainText("番茄-黑柿");
   await expect(page.getByTestId("p-official")).not.toContainText("TOMATO");
