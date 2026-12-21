@@ -70,6 +70,14 @@ test("a farmer joins with a phone and a code and gets prices and weather at once
   await expect(page.getByTestId("farmer-prices")).toContainText("Potatoes (Irish), KE Nairobi: 45.50 KES/kg");
   await expect(page.getByTestId("farmer-alerts")).toContainText("maximum 35.4 °C");
   await expect(page.getByTestId("chat-log")).toContainText("What is your name?");
+  // A signed-in farmer gets the simple view: selling first, the exchange links hidden.
+  await expect(page.getByRole("link", { name: "Sell my harvest" })).toHaveAttribute("href", "/board/?fao=116&sell=1");
+  await expect(page.getByTestId("farm-gate")).toContainText("Potatoes");
+  await expect(page.locator("html")).toHaveAttribute("data-simple", "");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Trade", exact: true })).toBeHidden();
+  await page.getByLabel("Simple view (hide the exchange)").uncheck();
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Trade", exact: true })).toBeVisible();
+  await page.getByLabel("Simple view (hide the exchange)").check();
   expect(await layoutProblems(page)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
 });
@@ -99,4 +107,15 @@ test("the join guide is in every language, right to left for Arabic and Hebrew",
   await expect(page.getByTestId("join-guide")).toContainText("كيف تنضم");
   expect(await layoutProblems(page)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
+});
+
+test("the site installs as an app: manifest, icons and offline worker are served", async ({ request }) => {
+  const m = await request.get("/manifest.webmanifest");
+  expect(m.ok()).toBe(true);
+  const manifest = await m.json();
+  expect(manifest.display).toBe("standalone");
+  for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  const sw = await request.get("/sw.js");
+  expect(sw.ok()).toBe(true);
+  expect(await sw.text()).toContain('url.pathname.startsWith("/api/")');
 });

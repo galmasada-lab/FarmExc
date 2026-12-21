@@ -22,7 +22,7 @@ export function NavLinks() {
     <nav aria-label="Main" className="hidden xl:block">
       <ul className="flex items-center gap-0.5">
         {NAV.filter((n) => !n.more).map((n) => (
-          <li key={n.href}>
+          <li key={n.href} className={n.exchange ? "exchange-only" : undefined}>
             <Link href={n.href} aria-current={isActive(n.href) ? "page" : undefined} className={item(isActive(n.href))}>
               {n.label}
             </Link>
@@ -34,7 +34,7 @@ export function NavLinks() {
               <summary className={`cursor-pointer list-none [&::-webkit-details-marker]:hidden ${item(extra.some((n) => isActive(n.href)))}`}>More ▾</summary>
               <ul className="absolute right-0 top-11 z-10 w-60 rounded-lg border border-line bg-surface p-2 shadow-lg">
                 {extra.map((n) => (
-                  <li key={n.href}>
+                  <li key={n.href} className={n.exchange ? "exchange-only" : undefined}>
                     <Link href={n.href} aria-current={isActive(n.href) ? "page" : undefined} className={`block ${item(isActive(n.href))}`}>
                       {n.label}
                     </Link>
