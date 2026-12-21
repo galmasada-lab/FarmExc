@@ -14,6 +14,7 @@ import {
   PACKAGING,
   paymentSentence,
   qualityText,
+  documentName,
   placeBid,
   rejectionSentence,
   threadsByParty,
@@ -52,6 +53,7 @@ import {
 } from "@/lib/units";
 import { explain } from "@/components/farmer/FarmerJoin";
 import { FarmGateCard } from "./FarmGateCard";
+import { COUNTRIES } from "@/lib/countries";
 
 export interface ProductRef {
   code: number;
@@ -113,6 +115,9 @@ function Converted({
 }
 
 /** The deal card: delivery, packaging, quality, payment timing and what happens on rejection. */
+const countryLabel = (c?: string) =>
+  c ? (COUNTRIES.find(([k]) => k === c)?.[1] ?? c) : undefined;
+
 export function DealCard({ terms, group }: { terms: Terms; group?: string }) {
   const q = Object.entries(terms.quality ?? {});
   return (
@@ -124,6 +129,15 @@ export function DealCard({ terms, group }: { terms: Terms; group?: string }) {
       <dd>
         {terms.incoterm} {terms.place}, {terms.deliverFrom} to {terms.deliverTo}
       </dd>
+      {(terms.origin || terms.destination) && (
+        <>
+          <dt className="text-muted">Route</dt>
+          <dd>
+            {countryLabel(terms.origin) ?? "the listing's country"} to{" "}
+            {countryLabel(terms.destination) ?? "the listing's country"}
+          </dd>
+        </>
+      )}
       <dt className="text-muted">Packaging</dt>
       <dd>{PACKAGING[terms.packaging] ?? terms.packaging}</dd>
       {(terms.grade || q.length > 0) && (
@@ -728,6 +742,11 @@ function BidForm({
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const qid = useId();
+  // The other end of the route: where a buyer takes the goods, or where a seller ships from.
+  const laneKey = l.side === "sell" ? "destination" : "origin";
+  const [lane, setLane] = useState(
+    (start?.terms ?? l.terms)[laneKey] || l.country,
+  );
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const minor = parseMoney(price, l.currency);
@@ -746,7 +765,14 @@ function BidForm({
         qtyKg: kg,
         priceMinorPerT: unitToPerTonne(minor, unit),
         note,
-        terms: pd !== base.payDays ? { ...base, payDays: pd } : undefined,
+        terms:
+          pd !== base.payDays || lane !== (base[laneKey] || l.country)
+            ? {
+                ...base,
+                payDays: pd,
+                [laneKey]: lane === l.country ? "" : lane,
+              }
+            : undefined,
       });
       setNote("");
       onDone();
@@ -759,7 +785,7 @@ function BidForm({
   return (
     <form
       onSubmit={submit}
-      className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-4"
+      className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-5"
       aria-label={start ? "Counter-offer" : "Your bid"}
     >
       <label className="text-sm" htmlFor={`${qid}-q`}>
@@ -792,6 +818,21 @@ function BidForm({
           onChange={(e) => setPayDays(e.target.value)}
         />
       </label>
+      <label className="text-sm" htmlFor={`${qid}-c`}>
+        {l.side === "sell" ? "Goods go to" : "Goods come from"}
+        <select
+          id={`${qid}-c`}
+          className={field}
+          value={lane}
+          onChange={(e) => setLane(e.target.value)}
+        >
+          {COUNTRIES.map(([c, n]) => (
+            <option key={c} value={c}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="text-sm" htmlFor={`${qid}-n`}>
         Note
         <input
@@ -802,7 +843,7 @@ function BidForm({
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
-      <div className="sm:col-span-4">
+      <div className="sm:col-span-5">
         <button type="submit" className={btn} disabled={busy}>
           {start ? "Send counter-offer" : "Send bid"}
         </button>
@@ -1388,9 +1429,25 @@ function MyDesk({ mine, prefs }: { mine: Mine; prefs: Prefs }) {
                 {d.forward ? " (pre-harvest)" : ""}
               </p>
               <p className="text-muted">
-                Seller {d.seller}, buyer {d.buyer}.{" "}
+                Seller{" "}
+                <Link
+                  href={`/suppliers/?account=${encodeURIComponent(d.seller)}`}
+                  className="underline underline-offset-2"
+                >
+                  {d.seller}
+                </Link>
+                , buyer {d.buyer}.{" "}
                 {d.escrowId ? `Escrow ${d.escrowId}.` : d.escrowNote}
               </p>
+              {d.documents && d.documents.length > 0 && (
+                <p className="mt-1" data-testid="deal-documents">
+                  The payment is released after these documents are accepted:{" "}
+                  {d.documents.map(documentName).join(", ")}.{" "}
+                  <Link href="/deals/" className="underline underline-offset-2">
+                    Upload and check documents
+                  </Link>
+                </p>
+              )}
               <div className="mt-2">
                 <DealCard terms={d.terms} />
               </div>

@@ -24,6 +24,9 @@ export interface Terms {
   grade?: string;
   quality?: Record<string, number>;
   certifications?: string[];
+  /** Countries the goods leave and reach (ISO alpha-2); empty = the listing's own country. */
+  origin?: string;
+  destination?: string;
 }
 
 export interface Listing {
@@ -84,6 +87,8 @@ export interface Deal {
   forward: boolean;
   escrowId?: string;
   escrowNote?: string;
+  /** Trade documents (tradedocs codes) the escrow waits for before release. */
+  documents?: string[];
   createdAt: string;
 }
 
@@ -297,4 +302,10 @@ export function qualityText(code: string, hundredths: number): string {
   if (!q) return `${code.replace(/_/g, " ")} ${v}`;
   const word = q[2] === "max" ? "at most" : q[2] === "min" ? "at least" : "about";
   return `${q[0]} ${word} ${v}${q[1] ? ` ${q[1]}` : ""}`;
+}
+
+/** "certificate_of_origin" → "Certificate of origin". */
+export function documentName(code: string): string {
+  const t = code.replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }

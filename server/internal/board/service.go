@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
+	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 )
 
 //go:embed schema.sql
@@ -606,14 +607,14 @@ func (s *Service) Answer(ctx context.Context, actor, bidID, action string) (Bid,
 		return b, nil, err
 	}
 	if deal != nil {
-		s.openEscrow(ctx, deal, l.Group)
+		s.openEscrow(ctx, deal, l)
 	}
 	return b, deal, nil
 }
 
 // openEscrow opens the deal's payment hold. A failure leaves the deal agreed with a note; the
 // operator can open the escrow by hand from the deal escrows desk.
-func (s *Service) openEscrow(ctx context.Context, d *Deal, group string) {
+func (s *Service) openEscrow(ctx context.Context, d *Deal, l Listing) {
 	note := ""
 	switch {
 	case s.Escrow == nil:
@@ -622,18 +623,27 @@ func (s *Service) openEscrow(ctx context.Context, d *Deal, group string) {
 		note = "escrow does not hold " + d.Currency + " yet: settle in a supported currency"
 	default:
 		t := d.Terms
-		e, err := s.Escrow.CreateEscrow(ctx, escrow.CreateRequest{
+		req := escrow.CreateRequest{
 			Reference: escrow.Reference{Kind: "direct", DealID: "board:" + d.ID, OrderID: "board:" + d.BidID},
 			Buyer:     d.Buyer, Seller: d.Seller, AmountMinor: d.AmountMinor, Currency: d.Currency,
 			Terms: escrow.Terms{RequireInspection: t.PaymentMethod == PayOnInspection, InspectionHours: t.InspectionHours,
-				QualitySpec: t.QualitySpec(group), Incoterm: t.Incoterm},
+				QualitySpec: t.QualitySpec(l.Group), Incoterm: t.Incoterm, Corridor: CorridorOf(l, t)},
 			Actor: "board",
-		})
+		}
+		// The lane's trade documents become release conditions: the money waits for each one.
+		docs, err := tradedocs.ApplyCorridor(&req)
+		if err == nil {
+			for _, r := range docs {
+				d.Documents = append(d.Documents, r.Code)
+			}
+			var e escrow.Deal
+			e, err = s.Escrow.CreateEscrow(ctx, req)
+			d.EscrowID = e.ID
+		}
 		if err != nil {
 			s.log().Warn("board escrow", "deal", d.ID, "err", err)
 			note = "escrow could not be opened: " + err.Error()
-		} else {
-			d.EscrowID = e.ID
+			d.EscrowID, d.Documents = "", nil
 		}
 	}
 	d.EscrowNote = note
@@ -644,6 +654,24 @@ func (s *Service) openEscrow(ctx context.Context, d *Deal, group string) {
 	if err != nil {
 		s.log().Warn("board escrow record", "deal", d.ID, "err", err)
 	}
+}
+
+// CorridorOf is the deal's trade lane: from the terms, or the listing's own country for a side
+// the terms leave open. Organic if any organic certification is claimed.
+func CorridorOf(l Listing, t Terms) *escrow.Corridor {
+	c := &escrow.Corridor{Origin: t.Origin, Destination: t.Destination, Product: l.Product}
+	if c.Origin == "" {
+		c.Origin = l.Country
+	}
+	if c.Destination == "" {
+		c.Destination = l.Country
+	}
+	for _, x := range t.Certifications {
+		if strings.HasPrefix(x, "organic_") {
+			c.Organic = true
+		}
+	}
+	return c
 }
 
 func escrowHolds(cur string) bool {
