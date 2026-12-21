@@ -101,6 +101,12 @@ type Terms struct {
 	Grade          string           `json:"grade,omitempty"`
 	Quality        map[string]int64 `json:"quality,omitempty"` // parameter code → hundredths
 	Certifications []string         `json:"certifications,omitempty"`
+
+	// Origin and Destination are the countries the goods leave and reach (ISO alpha-2). Empty
+	// means the listing's own country, so a deal is domestic unless a side names another. They
+	// decide the trade documents the escrow waits for (package tradedocs).
+	Origin      string `json:"origin,omitempty"`
+	Destination string `json:"destination,omitempty"`
 }
 
 // Listing is one offer to sell or request to buy.
@@ -155,22 +161,24 @@ type Bid struct {
 
 // Deal is an accepted bid.
 type Deal struct {
-	ID             string    `json:"id"`
-	ListingID      string    `json:"listingId"`
-	BidID          string    `json:"bidId"`
-	Seller         string    `json:"seller"`
-	Buyer          string    `json:"buyer"`
-	FAO            int       `json:"fao"`
-	Product        string    `json:"product"`
-	QtyKg          int64     `json:"qtyKg"`
-	PriceMinorPerT int64     `json:"priceMinorPerT"`
-	Currency       string    `json:"currency"`
-	AmountMinor    int64     `json:"amountMinor"`
-	Terms          Terms     `json:"terms"`
-	Forward        bool      `json:"forward"`
-	EscrowID       string    `json:"escrowId,omitempty"`
-	EscrowNote     string    `json:"escrowNote,omitempty"`
-	CreatedAt      time.Time `json:"createdAt"`
+	ID             string `json:"id"`
+	ListingID      string `json:"listingId"`
+	BidID          string `json:"bidId"`
+	Seller         string `json:"seller"`
+	Buyer          string `json:"buyer"`
+	FAO            int    `json:"fao"`
+	Product        string `json:"product"`
+	QtyKg          int64  `json:"qtyKg"`
+	PriceMinorPerT int64  `json:"priceMinorPerT"`
+	Currency       string `json:"currency"`
+	AmountMinor    int64  `json:"amountMinor"`
+	Terms          Terms  `json:"terms"`
+	Forward        bool   `json:"forward"`
+	EscrowID       string `json:"escrowId,omitempty"`
+	EscrowNote     string `json:"escrowNote,omitempty"`
+	// Documents are the trade documents (tradedocs codes) the escrow waits for before release.
+	Documents []string  `json:"documents,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 const (
@@ -217,6 +225,12 @@ func CheckTerms(t *Terms, group string, today time.Time) error {
 	t.Incoterm = strings.ToUpper(strings.TrimSpace(t.Incoterm))
 	if !contains(Incoterms, t.Incoterm) {
 		return invalid("terms.incoterm must be an Incoterms 2020 code (%s)", strings.Join(Incoterms, ", "))
+	}
+	for _, c := range []*string{&t.Origin, &t.Destination} {
+		*c = strings.ToUpper(strings.TrimSpace(*c))
+		if *c != "" && !countryRe.MatchString(*c) {
+			return invalid("terms.origin and terms.destination must be ISO 3166 two-letter country codes")
+		}
 	}
 	var err error
 	if t.Place, err = text("terms.place", t.Place, 120, true); err != nil {

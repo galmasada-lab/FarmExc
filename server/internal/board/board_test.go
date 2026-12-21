@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -159,6 +160,14 @@ func TestNegotiationToDeal(t *testing.T) {
 	e, err := mem.Get(ctx, d.EscrowID)
 	if err != nil || e.AmountMinor != 73_800_000 || !e.Terms.RequireInspection || e.Terms.Incoterm != "FCA" || e.Reference.Kind != "direct" {
 		t.Fatalf("escrow %+v %v", e, err)
+	}
+	if c := e.Terms.Corridor; c == nil || c.Origin != "KE" || c.Destination != "KE" || c.Product != "Maize (corn)" {
+		t.Fatalf("corridor %+v", e.Terms.Corridor)
+	}
+	for _, doc := range d.Documents {
+		if !slices.Contains(e.Terms.RequiredMilestones, doc) {
+			t.Fatalf("document %s not a release condition: %v", doc, e.Terms.RequiredMilestones)
+		}
 	}
 	got, _ := s.Get(ctx, l.ID, "", false)
 	if got.LeftKg != 27_000 || got.Status != ListingOpen {
@@ -346,5 +355,47 @@ func TestCatalogueInSync(t *testing.T) {
 		if _, ok := specs[it.Group]; !ok {
 			t.Errorf("group %s has no quality spec", it.Group)
 		}
+	}
+}
+
+// An export deal: the buyer names another destination, and the lane's documents (phytosanitary
+// certificate, certificate of origin...) become release conditions of the escrow.
+func TestExportDealWaitsForDocuments(t *testing.T) {
+	s, mem := newSvc(t)
+	ctx := context.Background()
+	l, err := s.Create(ctx, "farmer-wanjiru", maize())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bt := terms()
+	bt.Destination = "ae"
+	b, err := s.Bid(ctx, "buyer-dubai", l.ID, BidRequest{QtyKg: 18_000, PriceMinorPerT: 4_100_000, Terms: &bt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, d, err := s.Answer(ctx, "farmer-wanjiru", b.ID, Accept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.EscrowID == "" || len(d.Documents) == 0 {
+		t.Fatalf("export deal without documents: %+v", d)
+	}
+	e, err := mem.Get(ctx, d.EscrowID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := e.Terms.Corridor; c == nil || c.Origin != "KE" || c.Destination != "AE" {
+		t.Fatalf("corridor %+v", e.Terms.Corridor)
+	}
+	for _, doc := range d.Documents {
+		if !slices.Contains(e.Terms.RequiredMilestones, doc) {
+			t.Fatalf("document %s not a release condition: %v", doc, e.Terms.RequiredMilestones)
+		}
+	}
+	t.Logf("KE→AE maize documents: %v", d.Documents)
+	bad := terms()
+	bad.Origin = "Kenya"
+	if _, err := s.Bid(ctx, "buyer-other", l.ID, BidRequest{QtyKg: 9_000, PriceMinorPerT: 4_100_000, Terms: &bad}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad origin accepted: %v", err)
 	}
 }

@@ -71,17 +71,22 @@ test("a farmer lists maize with its quality form; a buyer bids, the farmer count
   const neg = page.getByRole("region", { name: "Negotiation with mill-co" });
   await expect(neg).toContainText("mill-co:");
   await neg.getByLabel(/Price per/).fill("41000");
+  await neg.getByLabel("Goods go to").selectOption("AE");
   await neg.getByRole("button", { name: "Send counter-offer" }).click();
   await expect(neg).toContainText("(countered)");
   await expect(neg).toContainText("You:");
   const counter = board.bids.find((b) => b.by === "owner")!;
   expect(counter.priceMinorPerT).toBe(4_100_000);
+  expect(counter.terms.destination).toBe("AE");
   // The buyer accepts (mock), the farmer sees the deal.
   counter.status = "accepted";
-  board.deals.push({ id: "bd_1", listingId: id, bidId: counter.id, seller: "farmer-amina", buyer: "mill-co", fao: 56, product: "Maize (corn)", qtyKg: 9000, priceMinorPerT: 4_100_000, currency: "KES", amountMinor: 36_900_000, terms: counter.terms, forward: false, escrowId: "esc_1", createdAt: "2026-12-04T12:00:00Z" });
+  board.deals.push({ id: "bd_1", listingId: id, bidId: counter.id, seller: "farmer-amina", buyer: "mill-co", fao: 56, product: "Maize (corn)", qtyKg: 9000, priceMinorPerT: 4_100_000, currency: "KES", amountMinor: 36_900_000, terms: counter.terms, forward: false, escrowId: "esc_1", documents: ["certificate_of_origin", "phytosanitary_certificate"], createdAt: "2026-12-04T12:00:00Z" });
   await page.reload();
   await expect(page.getByTestId("board-mine")).toContainText("KES 369,000.00");
   await expect(page.getByTestId("board-mine")).toContainText("Escrow esc_1");
+  await expect(page.getByTestId("deal-documents")).toContainText("Certificate of origin, Phytosanitary certificate");
+  await expect(page.getByTestId("board-mine").getByRole("link", { name: "mill-co" })).toHaveCount(0);
+  await expect(page.getByTestId("board-mine").getByRole("link", { name: "farmer-amina" })).toHaveAttribute("href", "/suppliers/?account=farmer-amina");
   expect(await axeViolations(page)).toEqual([]);
 });
 
