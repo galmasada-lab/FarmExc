@@ -46,15 +46,21 @@ export function SupplierProfile() {
       .catch((e) => setError(e instanceof ApiError && e.status === 404 ? "No supplier with this account, or the account is not public." : e instanceof Error ? e.message : "The profile could not be loaded."));
   }, [account]);
 
-  if (account === null) return null;
-  if (!account) return <p className="text-sm text-muted">Open a supplier from a deal or an offer to see their profile.</p>;
+  const shell = (body: React.ReactNode) => (
+    <div className="space-y-3">
+      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Supplier profile</h1>
+      {body}
+    </div>
+  );
+  if (account === null) return shell(null);
+  if (!account) return shell(<p className="text-sm text-muted">Open a supplier from a deal or an offer to see their profile.</p>);
   if (error)
-    return (
+    return shell(
       <p role="alert" className="text-sm text-down">
         {error}
-      </p>
+      </p>,
     );
-  if (!p) return <p className="text-sm text-muted">Loading the supplier…</p>;
+  if (!p) return shell(<p className="text-sm text-muted">Loading the supplier…</p>);
   const title = p.name || `${p.verified ? "Verified " : ""}${(TYPE[p.accountType] ?? p.accountType).toLowerCase()} in ${countryName(p.country)}`;
   return (
     <div className="space-y-6" data-testid="supplier-profile">
