@@ -18,7 +18,9 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/basis"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
+	"github.com/galmasada-lab/farmexc/server/internal/efp"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
@@ -98,6 +100,10 @@ type Server struct {
 	// hours, on weekends and exchange holidays, and after a contract's last trading day
 	// (contracts.TradingStatus). Production turns it on (FARMEXC_TRADING_HOURS); tests leave it off.
 	TradingHours bool
+	// EFP, if set, serves exchange-for-physical requests (package efp).
+	EFP *efp.Store
+	// Basis, if set, serves regional basis from official prices (package basis).
+	Basis *basis.Service
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -194,6 +200,7 @@ func (s *Server) Handler() http.Handler {
 	s.agdataRoutes(m)
 	s.marketIntelRoutes(m)
 	s.farmerRoutes(m)
+	s.rulesRoutes(m)
 	s.fxRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }

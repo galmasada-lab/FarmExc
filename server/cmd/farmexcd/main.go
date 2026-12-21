@@ -55,9 +55,11 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/anchor"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/basis"
 	"github.com/galmasada-lab/farmexc/server/internal/consent"
 	"github.com/galmasada-lab/farmexc/server/internal/credentials"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
+	"github.com/galmasada-lab/farmexc/server/internal/efp"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/fx"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
@@ -504,7 +506,8 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	dv := &delivery.Service{L: l, Now: now, OnMoney: func(m delivery.Movement) {
 		rk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
-		rk.Deposit(m.Buyer, m.FeeRefundCents) // exchange fee paid back to the side not at fault
+		rk.Deposit(m.Buyer, m.FeeRefundCents-m.AdjustmentCents) // fee back to the side not at fault; grade/location adjustment
+		rk.Deposit(m.Seller, m.AdjustmentCents)
 	}}
 	var mm *marketmaker.Bot
 	if !c.NoMarketMaker {
@@ -574,11 +577,15 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		bg.Add(1)
 		go func() { defer bg.Done(); rates.Run(stopSched) }()
 	}
+	efps := &efp.Store{DB: l.DB, Now: now}
+	if err := efps.Init(ctx); err != nil {
+		return fail(fmt.Errorf("efp: %w", err))
+	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
-		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now, TradingHours: !c.NoTradingHours,
+		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now, TradingHours: !c.NoTradingHours, EFP: efps, Basis: &basis.Service{DB: l.DB, FX: rates, Now: now},
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
 		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates}
 	if mm != nil {

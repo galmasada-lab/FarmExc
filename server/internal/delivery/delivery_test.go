@@ -324,3 +324,35 @@ func TestIssueReceiptValidation(t *testing.T) {
 		}
 	}
 }
+
+// Grade and location adjustments (contracts.Terms): No. 3 milling (−$8/t) delivered at
+// Constanta (−$3/t) on 50 t: the seller receives $550 less and the buyer gets it back.
+func TestGradeAndLocationAdjustment(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	id := e.spot(t, 1, "alice", "bob", 23000, 1)
+	r, err := e.s.IssueReceipt(ctx, Receipt{Product: "WHT", Grade: "No. 2 milling", Units: 50, Location: "Constanta port", Warehouse: "Sim Black Sea", Owner: "bob"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Ship(ctx, "bob", id, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Inspect(ctx, "inspector-1", id, Inspection{Passed: true, Grade: "no. 3  milling", ReportSHA256: sha}); err != nil {
+		t.Fatal(err)
+	}
+	alice, bob := e.bal(t, "alice", ledger.Cash), e.bal(t, "bob", ledger.Cash)
+	if err := e.s.Accept(ctx, "alice", id); err != nil {
+		t.Fatal(err)
+	}
+	const adj = -(800 + 300) * 50
+	if got := e.bal(t, "bob", ledger.Cash) - bob; got != 23000*50+adj {
+		t.Fatalf("seller received %d", got)
+	}
+	if got := e.bal(t, "alice", ledger.Cash) - alice; got != -adj {
+		t.Fatalf("buyer got back %d", got)
+	}
+	if m := e.moves[len(e.moves)-1]; m.AdjustmentCents != adj || !m.Released {
+		t.Fatalf("movement %+v", m)
+	}
+}

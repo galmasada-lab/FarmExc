@@ -16,6 +16,8 @@ const (
 	CmdHalt
 	CmdResume
 	CmdEndSession
+	CmdSpread     // spread order across Symbol and Symbol2 (spread.go)
+	CmdBlockTrade // EFP futures leg between Account and Account2 (spread.go)
 )
 
 // Command is the only way to change engine state. Commands are journalled before they are applied.
@@ -36,6 +38,8 @@ type Command struct {
 	OrderID    uint64    `json:"id,omitempty"`
 	Settlement int64     `json:"st,omitempty"`
 	Reason     string    `json:"r,omitempty"`
+	Symbol2    string    `json:"s2,omitempty"` // spread: the second leg
+	Account2   string    `json:"a2,omitempty"` // block trade: the seller
 }
 
 // Journal receives every command, already sequenced, before it is applied (write-ahead).
@@ -111,6 +115,12 @@ func (e *Engine) apply(c Command) []Event {
 			e.books[c.Symbol] = newBook(*c.Spec, &e.ids)
 		}
 		return []Event{ev}
+	}
+	switch c.Kind {
+	case CmdSpread:
+		return e.spread(c)
+	case CmdBlockTrade:
+		return e.blockTrade(c)
 	}
 	b := e.books[c.Symbol]
 	if b == nil {
