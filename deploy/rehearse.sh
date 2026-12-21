@@ -37,6 +37,8 @@ POSTGRES_DB=farmexc
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
 FARMEXC_JWT_SECRET=$(openssl rand -hex 32)
 FARMEXC_ENV_FILE=$work/env
+# The rehearsal trades at whatever time CI runs; production keeps trading hours on.
+FARMEXC_TRADING_HOURS=off
 EOF
 
 files=(-f "$here/docker-compose.yml")

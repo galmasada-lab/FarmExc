@@ -425,7 +425,8 @@ type Settle struct {
 	TSNanos    int64
 	Symbol     string
 	PriceCents int64
-	Size       int64 // units per contract
+	Size       int64  // units per contract
+	Method     string // how the price was found (session.Decide)
 }
 
 // PostTrades records fills from one shard and advances that shard's cursor to upToSeq, in one
@@ -544,8 +545,8 @@ func openEscrows(ctx context.Context, tx *sql.Tx, fills []Fill) error {
 func settle(ctx context.Context, tx *sql.Tx, st Settle) error {
 	ts := time.Unix(0, st.TSNanos).UTC()
 	var one int
-	err := tx.QueryRowContext(ctx, `INSERT INTO settlements (shard, engine_seq, symbol, ts, settlement_cents)
-		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`, st.Shard, int64(st.Seq), st.Symbol, ts, st.PriceCents).Scan(&one)
+	err := tx.QueryRowContext(ctx, `INSERT INTO settlements (shard, engine_seq, symbol, ts, settlement_cents, method)
+		VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`, st.Shard, int64(st.Seq), st.Symbol, ts, st.PriceCents, st.Method).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil // already settled
 	}

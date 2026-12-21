@@ -27,7 +27,7 @@ func TestSettlementsEqualDailyClose(t *testing.T) {
 	l, s := open(t)
 	ctx := context.Background()
 	day, err := s.Settlements(ctx, "")
-	if err != nil || day.Date != "" || len(day.Rows) != 0 || len(day.Dates) != 0 || !strings.Contains(day.Methodology, "last traded price") || !day.Simulated {
+	if err != nil || day.Date != "" || len(day.Rows) != 0 || len(day.Dates) != 0 || !strings.Contains(day.Methodology, "volume-weighted average price") || !day.Simulated {
 		t.Fatalf("empty %+v %v", day, err)
 	}
 	d1 := time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)
@@ -36,7 +36,7 @@ func TestSettlementsEqualDailyClose(t *testing.T) {
 		{Shard: 0, Seq: 1, TSNanos: d1.UnixNano(), Symbol: "FX-WHT-H27", PriceCents: 21_450, Size: 50},
 		{Shard: 0, Seq: 2, TSNanos: d1.UnixNano(), Symbol: "FX-WHT-SPOT", PriceCents: 21_000, Size: 50},
 		{Shard: 1, Seq: 3, TSNanos: d2.UnixNano(), Symbol: "FX-WHT-H27", PriceCents: 21_600, Size: 50},
-		{Shard: 1, Seq: 4, TSNanos: d2.Add(time.Hour).UnixNano(), Symbol: "FX-WHT-H27", PriceCents: 21_700, Size: 50},
+		{Shard: 1, Seq: 4, TSNanos: d2.Add(time.Hour).UnixNano(), Symbol: "FX-WHT-H27", PriceCents: 21_700, Size: 50, Method: "vwap"},
 	}
 	if err := l.PostBatch(ctx, 0, 2, nil, posted[:2]); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestSettlementsEqualDailyClose(t *testing.T) {
 	if err != nil || day.Date != "2026-12-08" || strings.Join(day.Dates, ",") != "2026-12-08,2026-12-07" || len(day.Rows) != 1 {
 		t.Fatalf("latest %+v %v", day, err)
 	}
-	if r := day.Rows[0]; r.Symbol != "FX-WHT-H27" || r.SettlementCents != 21_700 || r.Product != "WHT" || r.Month != "2027-03" || r.Unit == "" || r.ProductName == "" {
+	if r := day.Rows[0]; r.Symbol != "FX-WHT-H27" || r.SettlementCents != 21_700 || r.Method != "vwap" || r.Product != "WHT" || r.Month != "2027-03" || r.Unit == "" || r.ProductName == "" {
 		t.Fatalf("row %+v", r)
 	}
 	day, _ = s.Settlements(ctx, "2026-12-07")

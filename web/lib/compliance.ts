@@ -30,7 +30,7 @@ export interface ProfileInput {
   beneficialOwner: string;
 }
 
-export type AlertKind = "wash_trade" | "spoofing" | "layering" | "order_to_trade";
+export type AlertKind = "wash_trade" | "spoofing" | "layering" | "order_to_trade" | "large_trader";
 
 export interface Alert {
   id: number;
@@ -79,6 +79,10 @@ export const ALERT_KINDS: Record<AlertKind, { label: string; explain: string }> 
     label: "Order-to-trade ratio",
     explain: "The account cancelled far more orders than it traded in one day.",
   },
+  large_trader: {
+    label: "Large trader",
+    explain: "The account's position reached the product's reportable level. Check who the trader is and why they hold it; position limits stop it growing past the limit.",
+  },
 };
 
 /** Labels for the integer figures in an alert's detail (lots, cents, milliseconds, counts). */
@@ -93,6 +97,9 @@ export const DETAIL_LABELS: Record<string, string> = {
   msPlacedBeforeFill: "Placed before the fill",
   msCancelledAfterFill: "Cancelled after the fill",
   cancels: "Cancels today",
+  position: "Position (contracts)",
+  productPosition: "All months (contracts)",
+  reportLevel: "Reportable level",
   fills: "Fills today",
   ratioLimit: "Ratio limit",
 };

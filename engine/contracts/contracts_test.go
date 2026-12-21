@@ -3,6 +3,7 @@ package contracts
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -176,4 +177,78 @@ func TestSpecsTradeInEngine(t *testing.T) {
 		t.Fatalf("only %d contracts listed", n)
 	}
 	t.Logf("%d contracts listed and traded", n)
+}
+
+func TestHolidays(t *testing.T) {
+	want := map[int]string{
+		2026: "2026-01-01 2026-04-03 2026-12-25 2026-12-28",
+		2027: "2027-01-01 2027-03-26 2027-12-24 2027-12-27 2027-12-31",
+		2028: "2028-04-14 2028-12-25 2028-12-26",
+		2021: "2021-01-01 2021-04-02 2021-12-24 2021-12-27 2021-12-31",
+	}
+	for y, w := range want {
+		var got []string
+		for _, h := range Holidays(y) {
+			got = append(got, h.Date.Format("2006-01-02"))
+		}
+		sort.Strings(got)
+		if g := strings.Join(got, " "); g != w {
+			t.Errorf("%d: %s, want %s", y, g, w)
+		}
+	}
+	if IsTradingDay(time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)) || !IsTradingDay(time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)) {
+		t.Fatal("trading day")
+	}
+}
+
+func TestTradingStatus(t *testing.T) {
+	c, _ := ParseSymbol("FX-WHT-H27")
+	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
+	for ts, want := range map[string]bool{
+		"2026-12-21T10:00:00Z": true,
+		"2026-12-21T00:30:00Z": false, // before the open
+		"2026-12-21T19:30:00Z": false, // after the close
+		"2026-12-19T10:00:00Z": false, // Saturday
+		"2026-12-25T10:00:00Z": false, // Christmas
+		"2027-03-12T11:59:00Z": true,  // last trading day morning
+		"2027-03-12T12:00:00Z": false, // expired
+	} {
+		if ok, why := c.TradingStatus(at(ts)); ok != want {
+			t.Errorf("%s: open=%v (%s), want %v", ts, ok, why, want)
+		}
+	}
+	lct, _ := ParseSymbol("FX-LCT-SPOT")
+	if ok, _ := lct.TradingStatus(at("2026-12-21T10:00:00Z")); ok {
+		t.Error("livestock opens 13:30")
+	}
+}
+
+func TestDailyLimits(t *testing.T) {
+	w, _ := Lookup("WHT")
+	if got := w.DailyLimitTicks(0, false); got != w.LimitTicks() {
+		t.Fatalf("no settlement: %d", got)
+	}
+	// $230/t = 920 ticks; 11% = 101 ticks ($25.25); expanded ×1.5 = 151.
+	if got := w.DailyLimitTicks(920, false); got != 101 {
+		t.Fatalf("limit %d", got)
+	}
+	if got := w.DailyLimitTicks(920, true); got != 151 {
+		t.Fatalf("expanded %d", got)
+	}
+	sp := w.SessionLimits(920, false)
+	if sp.DynamicBand != 25 || sp.MarketProtection != 10 {
+		t.Fatalf("%+v", sp)
+	}
+	for _, p := range Products {
+		if p.LimitBps() <= 0 || p.Limits().Report <= 0 || p.Hours().Close <= p.Hours().Open {
+			t.Errorf("%s: missing rules", p.Code)
+		}
+	}
+}
+
+func TestPositionLimitMonths(t *testing.T) {
+	c, _ := ParseSymbol("FX-WHT-H27")
+	if c.LimitFor(time.Date(2027, 2, 27, 0, 0, 0, 0, time.UTC)) != 2_000 || c.LimitFor(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) != 600 {
+		t.Fatal("spot month")
+	}
 }

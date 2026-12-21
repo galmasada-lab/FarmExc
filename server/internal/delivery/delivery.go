@@ -53,6 +53,9 @@ type Movement struct {
 	PriceCents    int64
 	NotionalCents int64
 	Released      bool // true: paid to the seller; false: refunded to the buyer
+	// FeeRefundCents is the buyer's exchange trading fee paid back on a refund: the buyer is the
+	// side not at fault (the seller did not deliver, or the goods failed inspection or the dispute).
+	FeeRefundCents int64
 }
 
 // Service implements receipts and escrows on the ledger database.
@@ -106,8 +109,9 @@ type Escrow struct {
 	PriceCents    int64  `json:"priceCents"`
 	NotionalCents int64  `json:"notionalCents"` // gross: what the buyer's cash moved into escrow
 	// BuyerFeeCents and SellerFeeCents are the exchange trading fees (taker/maker, per contract)
-	// each side was charged when the trade executed. They are not part of the escrow and stay
-	// charged whatever happens to the delivery.
+	// each side was charged when the trade executed. They are not part of the escrow. On a refund
+	// the buyer, who is not at fault, gets their fee back (Movement.FeeRefundCents); the seller's
+	// fee stays charged.
 	BuyerFeeCents  int64        `json:"buyerFeeCents"`
 	SellerFeeCents int64        `json:"sellerFeeCents"`
 	State          string       `json:"state"`
@@ -324,14 +328,19 @@ func (s *Service) transition(ctx context.Context, id, actor string, fn func(tx *
 // finish moves the money and the receipt, and closes both spot positions.
 func (s *Service) finish(ctx context.Context, tx *sql.Tx, e Escrow, release bool, now time.Time) (Movement, error) {
 	m := Movement{EscrowID: e.ID, Buyer: e.Buyer, Seller: e.Seller, Symbol: e.Symbol, Qty: e.Qty, PriceCents: e.PriceCents, NotionalCents: e.NotionalCents, Released: release}
-	to, kind := e.Seller, "escrow_release"
-	if !release {
-		to, kind = e.Buyer, "escrow_refund"
+	legs := []ledger.Leg{{Owner: e.Buyer, Kind: ledger.Settlement, Cents: -e.NotionalCents}}
+	kind := "escrow_release"
+	if release {
+		legs = append(legs, ledger.Leg{Owner: e.Seller, Kind: ledger.Cash, Cents: e.NotionalCents})
+	} else {
+		kind = "escrow_refund"
+		m.FeeRefundCents = max(e.BuyerFeeCents, 0)
+		legs = append(legs, ledger.Leg{Owner: e.Buyer, Kind: ledger.Cash, Cents: e.NotionalCents + m.FeeRefundCents})
+		if m.FeeRefundCents > 0 {
+			legs = append(legs, ledger.Leg{Owner: ledger.System, Kind: ledger.Fees, Cents: -m.FeeRefundCents})
+		}
 	}
-	if _, err := ledger.PostEntry(ctx, tx, kind, e.ID, now, []ledger.Leg{
-		{Owner: e.Buyer, Kind: ledger.Settlement, Cents: -e.NotionalCents},
-		{Owner: to, Kind: ledger.Cash, Cents: e.NotionalCents},
-	}); err != nil {
+	if _, err := ledger.PostEntry(ctx, tx, kind, e.ID, now, legs); err != nil {
 		return m, err
 	}
 	if e.ReceiptID != 0 {

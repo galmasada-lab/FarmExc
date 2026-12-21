@@ -24,6 +24,8 @@ type BookState struct {
 	Last      int64        `json:"last"`
 	HasLast   bool         `json:"hasLast"`
 	Prio      uint64       `json:"prio"`
+	SessQty   int64        `json:"sessQty,omitempty"`
+	SessTicks int64        `json:"sessTicks,omitempty"`
 	Bids      []OrderState `json:"bids"`  // best price first, queue order within a price
 	Asks      []OrderState `json:"asks"`  // best price first, queue order within a price
 	Stops     []OrderState `json:"stops"` // arrival order
@@ -61,7 +63,7 @@ func (e *Engine) Snapshot() *Snapshot {
 	for _, sym := range e.Symbols() {
 		b := e.books[sym]
 		bs := BookState{Spec: b.spec, Status: b.status, Settle: b.settle, HasSettle: b.hasSettle,
-			Last: b.last, HasLast: b.hasLast, Prio: b.prio}
+			Last: b.last, HasLast: b.hasLast, Prio: b.prio, SessQty: b.sessQty, SessTicks: b.sessTicks}
 		walk := func(d *ladder) []OrderState {
 			var out []OrderState
 			for i := len(d.levels) - 1; i >= 0; i-- {
@@ -94,6 +96,7 @@ func Restore(s *Snapshot) (*Engine, error) {
 		}
 		b := newBook(bs.Spec, &e.ids)
 		b.status, b.settle, b.hasSettle, b.last, b.hasLast, b.prio = bs.Status, bs.Settle, bs.HasSettle, bs.Last, bs.HasLast, bs.Prio
+		b.sessQty, b.sessTicks = bs.SessQty, bs.SessTicks
 		check := func(st OrderState) (*Order, error) {
 			if st.ID == 0 || st.ID > s.OrderID || seen[st.ID] {
 				return nil, fmt.Errorf("snapshot: bad or duplicate order id %d", st.ID)

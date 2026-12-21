@@ -22,6 +22,10 @@ type Book struct {
 	last      int64
 	hasLast   bool
 
+	// Session volume for the settlement price (volume-weighted average of the session's trades).
+	sessQty   int64
+	sessTicks int64 // Σ price ticks × qty
+
 	prio uint64 // time priority counter
 	ids  *ids
 	cmd  uint64 // current command sequence
@@ -300,6 +304,8 @@ func (b *Book) fill(t, m *Order, lv *level, q int64) {
 	lv.remaining -= q
 	b.ids.trade++
 	b.last, b.hasLast = lv.price, true
+	b.sessQty += q
+	b.sessTicks += lv.price * q
 	b.emit(Event{Type: EvTrade, TradeID: b.ids.trade, OrderID: t.ID, Account: t.Account, TakerSide: t.Side,
 		MakerID: m.ID, MakerAccount: m.Account, Price: lv.price, Qty: q})
 }
@@ -474,8 +480,10 @@ func (b *Book) replace(id uint64, account string, price, qty int64) {
 	b.triggerStops()
 }
 
-// endSession cancels DAY orders and sets the new settlement price.
-func (b *Book) endSession(settlement int64) {
+// endSession cancels DAY orders, sets the new settlement price, resets the session volume and,
+// when limits is non-nil, adopts the next session's price limits (they follow the settlement).
+// method names how the settlement was found (see package session) and is echoed on the event.
+func (b *Book) endSession(settlement int64, method string, limits *Spec) {
 	var day []*Order
 	for _, o := range b.orders {
 		if o.TIF == DAY {
@@ -496,7 +504,19 @@ func (b *Book) endSession(settlement int64) {
 	if settlement > 0 {
 		b.settle, b.hasSettle = settlement, true
 	}
-	b.emit(Event{Type: EvSessionEnded, Price: settlement})
+	if limits != nil {
+		if limits.PriceLimit >= 0 {
+			b.spec.PriceLimit = limits.PriceLimit
+		}
+		if limits.DynamicBand >= 0 {
+			b.spec.DynamicBand = limits.DynamicBand
+		}
+		if limits.MarketProtection >= 0 {
+			b.spec.MarketProtection = limits.MarketProtection
+		}
+	}
+	b.sessQty, b.sessTicks = 0, 0
+	b.emit(Event{Type: EvSessionEnded, Price: settlement, Reason: method})
 }
 
 // Depth returns up to n visible levels per side, best first.
@@ -517,6 +537,28 @@ func (b *Book) Status() Status { return b.status }
 
 // Last trade price, if any.
 func (b *Book) Last() (int64, bool) { return b.last, b.hasLast }
+
+// SessionVolume is the quantity traded since the last session end and Σ price ticks × qty.
+func (b *Book) SessionVolume() (qty, ticks int64) { return b.sessQty, b.sessTicks }
+
+// Spec is the instrument's current configuration (price limits follow the settlement).
+func (b *Book) Spec() Spec { return b.spec }
+
+// BestBid and BestAsk are the top of book prices, if any.
+func (b *Book) BestBid() (int64, bool) {
+	if l := b.bids.best(); l != nil {
+		return l.price, true
+	}
+	return 0, false
+}
+
+// BestAsk is the lowest offer, if any.
+func (b *Book) BestAsk() (int64, bool) {
+	if l := b.asks.best(); l != nil {
+		return l.price, true
+	}
+	return 0, false
+}
 
 // Settlement price, if any.
 func (b *Book) Settlement() (int64, bool) { return b.settle, b.hasSettle }

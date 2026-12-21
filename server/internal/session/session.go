@@ -1,6 +1,7 @@
 // Package session ends the trading day: at the daily close it sends every instrument an
-// EndSession command with its settlement price (the last traded price, or the previous
-// settlement when it never traded). The engine then cancels DAY orders and adopts the new
+// EndSession command with its settlement price, found by the published hierarchy in settle.go
+// (session VWAP, close midpoint, thin VWAP, calendar spread, prior settlement), and the next
+// session's price limits, which follow the settlement. The engine then cancels DAY orders and adopts the new
 // settlement, and the ledger and risk engine run daily variation settlement for futures.
 //
 // The last completed close is recorded in <data>/session.json, so a close missed while the
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/galmasada-lab/farmexc/engine/book"
+	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
 )
 
@@ -96,30 +98,48 @@ func (s *Scheduler) save(st state) error {
 }
 
 // EndAll ends the session of every instrument and returns how many were settled at a price.
+// Settlement prices follow the published hierarchy (Decide, Methodology); each EndSession
+// command carries the method used and the next session's price limits.
 func (s *Scheduler) EndAll() (int, error) {
 	syms := s.Router.Symbols()
 	sort.Strings(syms)
-	settled := 0
+	ins := make([]Input, 0, len(syms))
 	for _, sym := range syms {
+		c, err := contracts.ParseSymbol(sym)
+		if err != nil {
+			return 0, err
+		}
+		sh, err := s.Router.For(sym)
+		if err != nil {
+			return 0, err
+		}
+		in := Input{Contract: c}
+		if err := sh.Read(func(e *book.Engine) {
+			b := e.Book(sym)
+			in.Prior, _ = b.Settlement()
+			in.Qty, in.Ticks = b.SessionVolume()
+			in.Bid, _ = b.BestBid()
+			in.Ask, _ = b.BestAsk()
+			sp := b.Spec()
+			in.Limit, in.Band = sp.PriceLimit, sp.DynamicBand
+		}); err != nil {
+			return 0, err
+		}
+		ins = append(ins, in)
+	}
+	res := Decide(ins)
+	settled := 0
+	for _, sym := range sortedSymbols(res) {
+		r := res[sym]
 		sh, err := s.Router.For(sym)
 		if err != nil {
 			return settled, err
 		}
-		var px int64
-		if err := sh.Read(func(e *book.Engine) {
-			b := e.Book(sym)
-			if v, ok := b.Last(); ok {
-				px = v
-			} else if v, ok := b.Settlement(); ok {
-				px = v
-			}
-		}); err != nil {
+		next := r.Next
+		if _, err := sh.Submit(book.Command{Kind: book.CmdEndSession, Symbol: sym, Settlement: r.Price, Reason: r.Method, Spec: &next}); err != nil {
 			return settled, err
 		}
-		if _, err := sh.Submit(book.Command{Kind: book.CmdEndSession, Symbol: sym, Settlement: px}); err != nil {
-			return settled, err
-		}
-		if px > 0 {
+		if r.HasPrice {
 			settled++
 		}
 	}

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
@@ -16,6 +18,26 @@ import (
 
 // ErrInsufficient is wrapped by pre-trade rejections.
 var ErrInsufficient = errors.New("insufficient collateral")
+
+// ErrPositionLimit is wrapped when an order could take an account past a position limit
+// (contracts.PositionLimits).
+var ErrPositionLimit = errors.New("position limit")
+
+// LargeTrader is a position that reached the product's reportable level.
+type LargeTrader struct {
+	Account, Symbol string
+	TradeID         uint64
+	TS              int64 // engine command time, Unix nanoseconds
+	Position        int64 // net contracts in Symbol after the trade
+	ProductPosition int64 // net contracts across all futures months of the product (0 for spot)
+	Level           int64
+}
+
+// LimitExempt reports whether an account is exempt from position limits and large-trader
+// reports: FarmExc's own simulated market maker (labelled liquidity provider) and system account.
+func LimitExempt(account string) bool {
+	return strings.HasPrefix(account, "mm-sim-") || account == ledger.System
+}
 
 type orderKey struct {
 	sym string
@@ -48,11 +70,18 @@ type account struct {
 // account lock (never the other way round), and never held while taking an account lock.
 type Engine struct {
 	Fees ledger.FeeSchedule
+	// Now is the clock for position limits (a futures month's tighter spot-month limit starts on
+	// the first day of its delivery month); nil = time.Now.
+	Now func() time.Time
+	// OnLargeTrader, if set, is called from the shard goroutine (it must not block) when a trade
+	// takes an account's position in a contract, or across a product's futures months, to the
+	// reportable level or beyond.
+	OnLargeTrader func(LargeTrader)
 
 	mu      sync.RWMutex
 	accts   map[string]*account
 	marksMu sync.RWMutex
-	marks   map[string]int64 // cents per unit: last trade, else settlement
+	marks   map[string]int64 // cents per unit: last trade since the session end, else settlement
 }
 
 // New creates an empty risk engine.
@@ -141,9 +170,12 @@ func (e *Engine) Load(ctx context.Context, l *ledger.Ledger, r *shard.Router) er
 					continue
 				}
 				bi := bookInfo{sym: b.Spec.Symbol}
-				if b.HasLast {
+				// The mark is the last trade if there was one since the last session end, else the
+				// settlement (which need not equal the last trade: see session.Decide).
+				switch {
+				case b.HasLast && (b.SessQty > 0 || !b.HasSettle):
 					bi.mark = c.Product.ToCents(b.Last)
-				} else if b.HasSettle {
+				case b.HasSettle:
 					bi.mark = c.Product.ToCents(b.Settle)
 				}
 				bi.orders = append(append(append(bi.orders, b.Bids...), b.Asks...), b.Stops...)
@@ -243,13 +275,23 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 		if ev.TakerSide == book.Sell {
 			buyer, seller, bid, sid = seller, buyer, sid, bid
 		}
+		var reports []LargeTrader
 		for _, leg := range []struct {
 			name string
 			id   uint64
 			sign int64
 		}{{buyer, bid, 1}, {seller, sid, -1}} {
 			e.with(leg.name, func(a *account) {
+				before, beforeAll := a.pos[ev.Symbol], a.productPos(c)
 				a.pos[ev.Symbol] += leg.sign * ev.Qty
+				if e.OnLargeTrader != nil && !LimitExempt(leg.name) {
+					lvl := p.Limits().Report
+					after, afterAll := a.pos[ev.Symbol], a.productPos(c)
+					if absI(before) < lvl && absI(after) >= lvl || !c.IsSpot() && absI(beforeAll) < lvl && absI(afterAll) >= lvl {
+						reports = append(reports, LargeTrader{Account: leg.name, Symbol: ev.Symbol, TradeID: ev.TradeID, TS: cmd.TS,
+							Position: after, ProductPosition: afterAll, Level: lvl})
+					}
+				}
 				a.cost[ev.Symbol] += leg.sign * ev.Qty * px
 				k := orderKey{ev.Symbol, leg.id}
 				if o := a.orders[k]; o != nil {
@@ -269,6 +311,9 @@ func (e *Engine) apply(cmd book.Command, ev book.Event) {
 					a.settle += n
 				}
 			})
+		}
+		for _, r := range reports {
+			e.OnLargeTrader(r)
 		}
 	case book.EvSessionEnded:
 		c, ok := product(ev.Symbol)
@@ -554,11 +599,92 @@ func (e *Engine) feeDelta(a *account, change map[orderKey]*order) int64 {
 	return d
 }
 
+// productPos is the net position across all futures months of c's product (0 for spot).
+// Caller holds a.mu.
+func (a *account) productPos(c contracts.Contract) int64 {
+	if c.IsSpot() {
+		return 0
+	}
+	var n int64
+	for sym, q := range a.pos {
+		if k, ok := product(sym); ok && !k.IsSpot() && k.Product.Code == c.Product.Code {
+			n += q
+		}
+	}
+	return n
+}
+
+func absI(v int64) int64 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func (e *Engine) now() time.Time {
+	if e.Now != nil {
+		return e.Now()
+	}
+	return time.Now()
+}
+
+// checkLimits refuses an order that, if it and every open order on the same side filled, would
+// take the account past the contract's limit (spot month or single month) or the product's
+// all-months limit. Orders that only reduce a position always pass.
+func (e *Engine) checkLimits(account, sym string, side book.Side, addQty int64, skip orderKey) error {
+	if LimitExempt(account) || addQty <= 0 {
+		return nil
+	}
+	c, ok := product(sym)
+	if !ok {
+		return nil
+	}
+	lim := c.Product.Limits()
+	a := e.acct(account)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	sign := int64(side)
+	open := func(match func(contracts.Contract) bool) int64 {
+		var n int64
+		for k, o := range a.orders {
+			if k == skip || o.side != side {
+				continue
+			}
+			if kc, ok := product(k.sym); ok && match(kc) {
+				n += o.qty - o.filled
+			}
+		}
+		return n
+	}
+	one := sign*a.pos[sym] + open(func(k contracts.Contract) bool { return k.Symbol == sym }) + addQty
+	if l := c.LimitFor(e.now()); one > l && addQty > 0 && sign*a.pos[sym]+addQty > 0 {
+		kind := "single-month"
+		if c.InSpotMonth(e.now()) {
+			kind = "spot-month"
+		}
+		return fmt.Errorf("%w: %s %s limit is %d contracts; this order with your position and open %s orders could reach %d",
+			ErrPositionLimit, sym, kind, l, side, one)
+	}
+	if c.IsSpot() {
+		return nil
+	}
+	same := func(k contracts.Contract) bool { return !k.IsSpot() && k.Product.Code == c.Product.Code }
+	all := sign*a.productPos(c) + open(same) + addQty
+	if all > lim.AllMonths && sign*a.productPos(c)+addQty > 0 {
+		return fmt.Errorf("%w: %s all-months limit is %d contracts net; this order with your positions and open %s orders could reach %d",
+			ErrPositionLimit, c.Product.Code, lim.AllMonths, side, all)
+	}
+	return nil
+}
+
 // CheckNew decides whether a new order may be submitted. Hold Lock(account) across CheckNew
 // and the submission.
 func (e *Engine) CheckNew(account string, cmd book.Command) error {
 	if cmd.Qty <= 0 {
 		return nil // the engine rejects it
+	}
+	if err := e.checkLimits(account, cmd.Symbol, cmd.Side, cmd.Qty, orderKey{}); err != nil {
+		return err
 	}
 	// A key that cannot clash with a real order id.
 	k := orderKey{cmd.Symbol, 0}
@@ -582,6 +708,11 @@ func (e *Engine) CheckAmend(account, symbol string, id uint64, price, qty int64)
 	a.mu.Unlock()
 	if o == nil || qty <= n.filled {
 		return nil
+	}
+	if qty > n.qty {
+		if err := e.checkLimits(account, symbol, n.side, qty-n.filled, orderKey{symbol, id}); err != nil {
+			return err
+		}
 	}
 	n.price, n.qty = price, qty
 	return e.check(account, map[orderKey]*order{{symbol, id}: &n})

@@ -101,8 +101,12 @@ type Server struct {
 	Sanctions *sanctions.Service
 	// Suppliers, if set, serves public supplier profiles (package suppliers).
 	Suppliers *suppliers.Service
-	// Now is the clock for the contract wizard (nil = time.Now).
+	// Now is the clock for the contract wizard and trading hours (nil = time.Now).
 	Now func() time.Time
+	// TradingHours, if true, refuses new orders and amendments outside each product's trading
+	// hours, on weekends and exchange holidays, and after a contract's last trading day
+	// (contracts.TradingStatus). Production turns it on (FARMEXC_TRADING_HOURS); tests leave it off.
+	TradingHours bool
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -394,6 +398,12 @@ type Instrument struct {
 	SettleCents    int64  `json:"settlementCents,omitempty"`
 	BidCents       int64  `json:"bidCents,omitempty"`
 	AskCents       int64  `json:"askCents,omitempty"`
+	// Exchange rules (engine/contracts/rules.go): the current daily limit above follows the
+	// settlement price by LimitBps; trading hours; position limits.
+	LimitBps       int64                    `json:"limitBps"`
+	Hours          string                   `json:"hours"`
+	PositionLimits contracts.PositionLimits `json:"positionLimits"`
+	VolumeToday    int64                    `json:"volumeToday,omitempty"` // contracts since the last close
 }
 
 func statusName(st book.Status) string {
@@ -416,7 +426,12 @@ func (s *Server) instruments(w http.ResponseWriter, _ *http.Request) {
 				p := c.Product
 				b := e.Book(sym)
 				in := Instrument{Symbol: sym, Product: p.Code, Name: p.Name, Group: string(p.Group), Size: p.Size, Unit: p.Unit,
-					TickCents: p.TickCents, LimitCents: p.LimitCents, Match: "fifo", Settlement: p.SettleLabel, Status: statusName(b.Status())}
+					TickCents: p.TickCents, LimitCents: p.LimitCents, Match: "fifo", Settlement: p.SettleLabel, Status: statusName(b.Status()),
+					LimitBps: p.LimitBps(), Hours: p.Hours().String(), PositionLimits: p.Limits()}
+				if l := b.Spec().PriceLimit; l > 0 {
+					in.LimitCents = p.ToCents(l)
+				}
+				in.VolumeToday, _ = b.SessionVolume()
 				if p.Algo == book.ProRata {
 					in.Match = "pro-rata"
 				}
@@ -508,6 +523,18 @@ func (s *Server) depth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, d, "")
+}
+
+// marketClosed answers 422 and reports true when c cannot take orders now.
+func (s *Server) marketClosed(w http.ResponseWriter, c contracts.Contract) bool {
+	if !s.TradingHours {
+		return false
+	}
+	if ok, why := c.TradingStatus(s.now()); !ok {
+		riskReject(w, c.Symbol, errors.New(why))
+		return true
+	}
+	return false
 }
 
 func (s *Server) lookup(w http.ResponseWriter, sym string) (*shard.Shard, contracts.Contract, bool) {

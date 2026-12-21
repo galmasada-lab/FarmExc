@@ -99,7 +99,7 @@ func (s *Server) newOrder(w http.ResponseWriter, r *http.Request, cl auth.Claims
 		return
 	}
 	req, sh, c, cmd, ok := s.command(w, r, cl)
-	if !ok {
+	if !ok || s.marketClosed(w, c) {
 		return
 	}
 	if s.Risk != nil {
@@ -136,6 +136,9 @@ func (s *Server) amend(w http.ResponseWriter, r *http.Request, cl auth.Claims) {
 	}
 	sh, c, id, ok := orderRef(w, r, s)
 	if !ok {
+		return
+	}
+	if s.marketClosed(w, c) {
 		return
 	}
 	var req AmendReq

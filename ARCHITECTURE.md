@@ -49,9 +49,22 @@ FarmExc design values, modelled on exchange conventions; to be reviewed by a com
 
 Contract months: grains Mar/May/Jul/Sep/Dec; softs Mar/May/Jul/Sep/Dec; livestock even months; inputs and freight monthly. Spot (`-SPOT`) instruments exist for every product with T+2 physical settlement via escrow.
 
-Implementation (`engine/contracts/`): symbols `FX-<code>-<month letter><yy>` (e.g. `FX-WHT-Z26`) and `FX-<code>-SPOT`; months listed 12 months ahead; last trading day = the business day before the 15th of the contract month (holiday calendar to come); engine prices are ticks, money is integer cents; per contract the dynamic circuit-breaker band is a quarter of the daily limit and market-order protection a tenth. A test reads this table and fails if code and document disagree.
+Implementation (`engine/contracts/`): symbols `FX-<code>-<month letter><yy>` (e.g. `FX-WHT-Z26`) and `FX-<code>-SPOT`; months listed 12 months ahead; last trading day = the trading day before the 15th of the contract month (holidays and hours: §1a); engine prices are ticks, money is integer cents; per contract the dynamic circuit-breaker band is a quarter of the daily limit and market-order protection a tenth. A test reads this table and fails if code and document disagree.
 
 Options (phase 3): European options on futures, Black-76 valuation, premium-style, strikes every 2% of price.
+
+## 1a. Exchange rules (`engine/contracts/rules.go`, `server/internal/session/settle.go`, 21 Dec 2026)
+
+FarmExc design values modelled on exchange practice, simulation only (D1); to be reviewed by a commodity specialist before any real-money launch.
+
+- **Settlement price hierarchy** (published with the settlement table; each row shows the rule used): (1) VWAP of the session's trades when ≥ 5 contracts traded; (2) midpoint of best bid and offer at the close when both exist and are no wider than the dynamic band; (3) VWAP of a thinner session; (4) futures months with no price: prior settlement moved by the product's most active month settled by (1) or (2); (5) prior settlement. Rounded to the tick and kept inside the daily limit. Replaces "last trade", which one small order could set.
+- **Daily limits follow the settlement**: the table's fixed limit applies on the listing day; from the first settlement the limit is a per-product percentage of the settlement (`limitBps`, the table limit divided by the opening reference, e.g. wheat 11%), expanded to 150% the day after a contract settles at its limit. Dynamic band = ¼ of the limit, market-order protection = 1/10. The `EndSession` command carries the next limits, so they are journalled and replayed.
+- **Calendar**: exchange holidays are New Year's Day, Good Friday, Christmas Day and Boxing Day (weekend dates observed on the nearest weekday). Last trading day = the trading day before the 15th of the contract month; futures stop at 12:00 UTC that day and orders on expired contracts are refused.
+- **Trading hours** (UTC, Monday–Friday on trading days): grains 01:00–19:20, softs 07:00–18:30, livestock 13:30–18:05, inputs and freight 06:00–19:00; the daily close (21:00) comes after every session. Orders and amendments outside hours are refused and the market maker stops quoting; cancels always work. `FARMEXC_TRADING_HOURS=off` only for tests and rehearsals.
+- **Position limits** (contracts, net, per account): grains 600 spot month / 2,000 single month / 3,000 all months; softs and livestock 300 / 1,000 / 1,500; inputs 200 / 600 / 1,000. The spot market and a futures month inside its delivery month use the spot-month limit. The pre-trade check counts the position plus every open order on the same side; reducing orders always pass. FarmExc's own market maker (`mm-sim-*`) is exempt.
+- **Large-trader reports**: a position of ≥ 50 contracts (grains) or ≥ 25 (others), in one contract or across a product's months, raises a `large_trader` surveillance alert for the operator.
+- **Opening reference**: a new listing opens at the latest official world benchmark where one prices the same product (World Bank Pink Sheet via `marketintel`: wheat, maize, soybeans, barley, arabica, cocoa, sugar, cotton, urea, potash), else at the simulated value in `refdata`. A benchmark more than 3× away from the simulated value is ignored as a data error.
+- **Spot refund**: when a spot delivery is refunded, the buyer (not at fault) gets their exchange trading fee back with the goods money; the seller's fee stays charged.
 
 ## 2. Topology
 
