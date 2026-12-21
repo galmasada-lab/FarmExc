@@ -29,7 +29,7 @@ export const UNITS: Unit[] = [
   { code: "bu48", label: "bushel (barley: 48 lb)", mg: Math.round(48 * LB_MG) },
 ];
 
-export const unitOf = (code: string): Unit => UNITS.find((u) => u.code === code) ?? UNITS[0];
+export const unitOf = (code: string): Unit => UNITS.find((u) => u.code === code) ?? UNITS[0]!;
 
 const TONNE_MG = 1_000_000_000n;
 
