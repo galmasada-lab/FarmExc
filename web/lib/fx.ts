@@ -87,7 +87,7 @@ export function parseMoney(input: string, currency: string): number | null {
   const s = input.replace(/[\s,_]/g, "").trim();
   if (!/^\d+(\.\d+)?$/.test(s)) return null;
   const d = minorDigits(currency);
-  const [w, f = ""] = s.split(".");
+  const [w = "0", f = ""] = s.split(".");
   if (f.length > d) return null;
   return Number(BigInt(w) * 10n ** BigInt(d) + BigInt((f + "0".repeat(d)).slice(0, d) || "0"));
 }
