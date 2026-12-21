@@ -81,6 +81,8 @@ type Server struct {
 	Farmers *onboard.Service
 	// FarmerChannels holds the SMS and WhatsApp webhook settings (all off by default).
 	FarmerChannels onboard.Config
+	// FX, if set, serves daily exchange rates (package fx).
+	FX FX
 	// Liquidity is the G6 dashboard and order-book opening rule (package liquidity); nil disables it.
 	Liquidity Liquidity
 	// Log receives operator actions (nil = slog.Default()).
@@ -196,6 +198,7 @@ func (s *Server) Handler() http.Handler {
 	s.agdataRoutes(m)
 	s.marketIntelRoutes(m)
 	s.farmerRoutes(m)
+	s.fxRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 

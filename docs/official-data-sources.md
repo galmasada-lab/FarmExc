@@ -84,6 +84,8 @@ Package `server/internal/marketintel`, page `/markets/official/` (main navigatio
 - Not yet: charts on the page, wiring into the price forecast, supply board, rescue price floor
   and price alerts (next steps below).
 
+- **Exchange rates** (`server/internal/fx`, `GET /api/v1/fx`, 21 Dec 2026): ECB euro reference rates (official, daily, about 30 currencies) plus open.er-api.com (free, no key, daily, about 160 currencies, attribution "Rates By Exchange Rate API"); ECB wins where both have a currency. Stored per day in `fx_rates` as units per US$ × 1,000,000; conversion is integer with ISO 4217 minor digits. Country → currency table for 249 countries. Fetched only with `FARMEXC_OPEN_DATA=live`. The web side (`web/lib/fx.ts`, `web/lib/units.ts`) shows prices in the reader's currency and local unit (kg, tonne, quintal, 50/60/90 kg bags, arroba, crates, lb, cwt, bushels per crop).
+
 ## Where each plugs into FarmExc
 
 New package `server/internal/marketintel` (sibling of `agdata`, same rules: env flag
