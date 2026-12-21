@@ -40,16 +40,16 @@ const ROLES = [
   },
   {
     title: "Investors",
-    body: "Official prices from FAO, WFP, World Bank and USDA, with weather and crop risk.",
-    cta: "See the data",
-    href: "/markets/official/",
+    body: "Farms looking for a partner, input credit requests and official prices with weather and crop risk.",
+    cta: "See farms seeking capital",
+    href: "/land/?kind=partnership",
     tint: "bg-[#EDE6F7] dark:bg-[#2f2545]",
   },
   {
     title: "Landowners",
-    body: "Farmland listings for lease or sale are coming. Join the list to hear first.",
-    cta: "Get notified",
-    href: "/join/",
+    body: "List farmland for sale or lease; buyers, tenants and investors reach you through FarmExc.",
+    cta: "List or find land",
+    href: "/land/",
     tint: "bg-[#F6E4DC] dark:bg-[#422a20]",
   },
 ] as const;
