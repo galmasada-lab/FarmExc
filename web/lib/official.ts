@@ -27,6 +27,10 @@ export interface OfficialSeries {
   attribution: string;
   fao?: number; // FAOSTAT item code of the product page
   name?: string; // English product name when fao is set; item stays the publisher's own name
+  /** Trade level (producer | wholesale | retail) when the publisher's stage says it. */
+  level?: "producer" | "wholesale" | "retail";
+  /** Kilograms in the publisher's unit; absent when the unit is not a weight. */
+  kgPerUnit?: number;
 }
 
 export interface OfficialCommodity {

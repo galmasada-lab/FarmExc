@@ -5,6 +5,7 @@ import { compact, getFAOProduct, getFAOProductCountry, grouped, ITEM_COMMODITY, 
 import type { ItemRef } from "@/lib/catalogue";
 import { frontContract, todayUTC } from "@/lib/market";
 import { formatCents } from "@/lib/money";
+import { PriceCompare } from "./PriceCompare";
 import { commodityLabel, getOfficialLatest, hundredths, mergeSeries, type OfficialSeries } from "@/lib/official";
 import { PRODUCTS } from "@/lib/products";
 import { PWORDS, type PWords } from "@/lib/productsI18n";
@@ -340,6 +341,7 @@ function Markets({ item, cc, lang, w, p }: { item: ItemRef; cc?: string; lang: s
             <>
               <SeriesTable rows={prices.slice(0, 40)} w={w} lang={lang} testid="p-official-table" label={p.pMarket} market names={{ [item.code]: itemName }} />
               <p className="text-xs text-muted">{Array.from(new Set(prices.map((s) => s.attribution))).join(" · ")}</p>
+              {!cc && <PriceCompare series={prices} lang={lang} p={p} />}
             </>
           )}
           {supply.length > 0 && (

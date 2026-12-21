@@ -28,6 +28,8 @@ export const FX = {
     KES: { currency: "KES", day: "2026-12-03", perUsd: 129_250_000, source: "erapi", digits: 2 },
     ILS: { currency: "ILS", day: "2026-12-03", perUsd: 3_600_000, source: "ecb", digits: 2 },
     EUR: { currency: "EUR", day: "2026-12-03", perUsd: 952_381, source: "ecb", digits: 2 },
+    TWD: { currency: "TWD", day: "2026-12-03", perUsd: 32_000_000, source: "erapi", digits: 2 },
+    MYR: { currency: "MYR", day: "2026-12-03", perUsd: 4_450_000, source: "ecb", digits: 2 },
   },
   countries: { KE: "KES", IL: "ILS", US: "USD", FR: "EUR" },
   attributions: ["Euro foreign exchange reference rates, European Central Bank", "Rates By Exchange Rate API (https://www.exchangerate-api.com)"],

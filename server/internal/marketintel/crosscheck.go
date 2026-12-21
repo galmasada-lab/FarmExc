@@ -46,7 +46,7 @@ type CheckReport struct {
 }
 
 // kgRe finds a weight in a unit: "kg", "t", "100 kg", "$/caja 18 kg", "cwt", "lb", "quintal".
-var kgRe = regexp.MustCompile(`(?i)(?:^|[^a-z])(\d+(?:[.,]\d+)?)?\s*(kgs?|kilos?|kilogramm?e?s?|t|tonnes?|tons?|mt|cwt|lbs?|quintal|qq|g)\b`)
+var kgRe = regexp.MustCompile(`(?i)(?:^|[^a-z])(\d+(?:[.,]\d+)?)?\s*(kgs?|kilos?|kilogramm?e?s?|t|tonnes?|tons?|mt|cwt|lbs?|quintal|qq|catty|catties|g)\b`)
 
 // kgOf returns how many kilos one unit holds, or false when the unit is not a weight.
 func kgOf(unit string) (float64, bool) {
@@ -77,6 +77,9 @@ func kgOf(unit string) (float64, bool) {
 		return n * 0.45359237, true
 	case w == "quintal", w == "qq":
 		return n * 100, true
+	case strings.HasPrefix(w, "catt"):
+		// Hong Kong's catty (AFCD prices): 604.78982 g by the Weights and Measures Ordinance.
+		return n * 0.60478982, true
 	case w == "g":
 		return n / 1000, true
 	}

@@ -7,7 +7,7 @@ import (
 
 func TestKgOf(t *testing.T) {
 	for unit, want := range map[string]float64{"kg": 1, "t": 1000, "100kg": 100, "$/caja 18 kg": 18, "cwt": 45.359237, "lb": 0.45359237,
-		"quintal": 100, "1kg": 1, "Tonnes": 1000, "$/kilo": 1, "500 g": 0.5} {
+		"quintal": 100, "1kg": 1, "Tonnes": 1000, "$/kilo": 1, "500 g": 0.5, "catty": 0.60478982} {
 		got, ok := kgOf(unit)
 		if !ok || math.Abs(got-want) > 1e-9 {
 			t.Errorf("%q: %v %v, want %v", unit, got, ok, want)
