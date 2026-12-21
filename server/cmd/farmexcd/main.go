@@ -56,6 +56,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/credentials"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
+	"github.com/galmasada-lab/farmexc/server/internal/fx"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/liquidity"
@@ -538,13 +539,24 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		bg.Add(1)
 		go func() { defer bg.Done(); mi.Run(stopSched) }()
 	}
+	// Daily exchange rates (ECB + open.er-api.com) so prices show in each reader's currency.
+	rates := fx.New(fx.FromEnv(os.Getenv), l.DB, nil, now, log)
+	if err := rates.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("fx: %w", err)
+	}
+	if rates.Cfg.Live {
+		bg.Add(1)
+		go func() { defer bg.Done(); rates.Run(stopSched) }()
+	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now,
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg}
+		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}
