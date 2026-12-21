@@ -18,6 +18,7 @@ import (
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
 	"github.com/galmasada-lab/farmexc/server/internal/apikeys"
+	"github.com/galmasada-lab/farmexc/server/internal/assistant"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/basis"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
@@ -85,6 +86,9 @@ type Server struct {
 	// seller, the assistant, the supply board and co-op enrollment (package onboard). A farmer
 	// account must be a verified seller before it reports a lot for sale.
 	Farmers *onboard.Service
+	// Assistant, if set, is the farmer chat's language-model assistant; the operator reads its
+	// usage and spend (package assistant).
+	Assistant *assistant.Service
 	// FarmerChannels holds the SMS and WhatsApp webhook settings (all off by default).
 	FarmerChannels onboard.Config
 	// Board, if set, serves the offer and request board (package board).
@@ -222,6 +226,7 @@ func (s *Server) Handler() http.Handler {
 	s.agdataRoutes(m)
 	s.marketIntelRoutes(m)
 	s.farmerRoutes(m)
+	s.assistantRoutes(m)
 	s.rulesRoutes(m)
 	s.fxRoutes(m)
 	s.boardRoutes(m)

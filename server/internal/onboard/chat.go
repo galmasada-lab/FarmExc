@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/galmasada-lab/farmexc/server/internal/agdata"
+	"github.com/galmasada-lab/farmexc/server/internal/assistant"
 	"github.com/galmasada-lab/farmexc/server/internal/marketintel"
 )
 
@@ -473,6 +474,15 @@ func (s *Service) Chat(ctx context.Context, account string, in Inbound) (Reply, 
 	if before.Ladder.Rung < 3 && after.Ladder.Rung == 3 {
 		say("verified", after.Ladder.Score)
 	}
+	// A free question: the language-model assistant answers it from our own prices and weather,
+	// when it is switched on. The open question stays open.
+	// A question that names a crop ("will maize prices rise?") is asked too: the crop is saved above.
+	if s.Assistant != nil && ((!understood && looksLikeQuestion(text)) || (strings.ContainsAny(text, "?¿؟") && !hasQty && lat == "")) {
+		if ans, ok := s.askAssistant(ctx, f, lang, in.Channel, text); ok {
+			out = append(out, ans)
+			return finish(a)
+		}
+	}
 	if !understood && len(out) == 0 && a.step != "" && f.asked != "" {
 		say("not_understood")
 	}
@@ -635,4 +645,32 @@ func (s *Service) weatherLine(ctx context.Context, f Farmer, lang string) string
 		return T(lang, "weather_none")
 	}
 	return T(lang, "weather_ok", strings.Join(days, ", "))
+}
+
+// looksLikeQuestion is a free question rather than a stray word: a question mark, or three words.
+func looksLikeQuestion(text string) bool {
+	if strings.ContainsAny(text, "?¿؟") {
+		return true
+	}
+	return len(strings.Fields(text)) >= 3
+}
+
+// askAssistant asks the language model; ok is false when it is off, over a cap or failed, and the
+// rule-based reply stands.
+func (s *Service) askAssistant(ctx context.Context, f Farmer, lang, channel, text string) (string, bool) {
+	q := assistant.Question{Account: f.Account, Channel: channel, Lang: lang, Text: text, Name: f.Name, Country: f.Country, Crops: f.Crops}
+	if channel == "" {
+		q.Channel = "web"
+	}
+	if c, ok := f.Coord(); ok {
+		q.Location = &c
+	}
+	ans, err := s.Assistant.Answer(ctx, q)
+	if err != nil {
+		if !errors.Is(err, assistant.ErrOff) {
+			s.log().Info("onboard: assistant did not answer", "account", f.Account, "err", err)
+		}
+		return "", false
+	}
+	return ans, true
 }
