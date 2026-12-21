@@ -26,6 +26,7 @@ export const PAGES = [
   { name: "simulation", path: "/simulation/" },
   { name: "admin", path: "/admin/" },
   { name: "rescue", path: "/rescue/" },
+  { name: "board", path: "/board/" },
   { name: "weather", path: "/weather/" },
   { name: "farmers", path: "/farmers/" },
   { name: "farmers-org", path: "/farmers/org/" },

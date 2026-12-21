@@ -125,3 +125,8 @@ h2 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Simple farmer view: the exchange links are hidden (lib/simple.ts). */
+html[data-simple] .exchange-only {
+  display: none !important;
+}

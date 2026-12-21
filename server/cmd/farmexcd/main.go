@@ -57,6 +57,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/anchor"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
+	"github.com/galmasada-lab/farmexc/server/internal/board"
 	"github.com/galmasada-lab/farmexc/server/internal/consent"
 	"github.com/galmasada-lab/farmexc/server/internal/credentials"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
@@ -585,6 +586,13 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		l.Close()
 		return nil, nil, fmt.Errorf("fx: %w", err)
 	}
+	// Offer and request board: any product, now or before harvest, deal card and negotiation.
+	offers := &board.Service{DB: l.DB, Escrow: escrowLayer.Provider, Now: now, Log: log}
+	if err := offers.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("board: %w", err)
+	}
 	if rates.Cfg.Live {
 		bg.Add(1)
 		go func() { defer bg.Done(); rates.Run(stopSched) }()
@@ -595,7 +603,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now, TradingHours: !c.NoTradingHours,
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates,
+		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates, Board: offers,
 		// Trade documents gate deal-escrow release (package tradedocs).
 		TradeDocs: &tradedocs.Service{DB: l.DB, Deals: escrowLayer.Provider, Now: now}, Sanctions: screener,
 		Suppliers: &suppliers.Service{DB: l.DB, Screenings: screener, Farmers: farmers}}
