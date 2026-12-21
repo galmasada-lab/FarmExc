@@ -95,6 +95,20 @@ type Terms struct {
 	// RequiredMilestones are custom milestones (e.g. phytosanitary_certificate) that must be
 	// confirmed before release.
 	RequiredMilestones []string `json:"requiredMilestones,omitempty"`
+	// Corridor, if set, is where the goods come from and go to. It decides the trade documents
+	// the seller must deliver: package tradedocs adds them to RequiredMilestones before the
+	// escrow is created, so release waits for every accepted document.
+	Corridor *Corridor `json:"corridor,omitempty"`
+}
+
+// Corridor is a deal's trade lane: countries as ISO 3166 two-letter codes, the product as
+// traded and, optionally, its trade-document category (tradedocs.Categories; "" = from the name).
+type Corridor struct {
+	Origin      string `json:"origin"`
+	Destination string `json:"destination"`
+	Product     string `json:"product"`
+	Category    string `json:"category,omitempty"`
+	Organic     bool   `json:"organic,omitempty"`
 }
 
 // CreateRequest opens an escrow.
@@ -236,6 +250,18 @@ func (r *CreateRequest) normalize() error {
 	t.Incoterm = strings.ToUpper(strings.TrimSpace(t.Incoterm))
 	if t.Incoterm != "" && !contains(Incoterms, t.Incoterm) {
 		return invalid("terms.incoterm must be an Incoterms 2020 code")
+	}
+	if c := t.Corridor; c != nil {
+		c.Origin, c.Destination = strings.ToUpper(strings.TrimSpace(c.Origin)), strings.ToUpper(strings.TrimSpace(c.Destination))
+		if !countryRe.MatchString(c.Origin) || !countryRe.MatchString(c.Destination) {
+			return invalid("terms.corridor origin and destination must be ISO 3166 two-letter country codes")
+		}
+		if c.Product, err = cleanText("terms.corridor.product", c.Product, 80); err != nil {
+			return err
+		}
+		if c.Category != "" && !tokenRe.MatchString(c.Category) {
+			return invalid("terms.corridor.category must be lowercase letters, digits or '_'")
+		}
 	}
 	if len(t.RequiredMilestones) > 10 {
 		return invalid("at most 10 required milestones")

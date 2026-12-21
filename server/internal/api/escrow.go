@@ -11,6 +11,7 @@ import (
 
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
+	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 )
 
 // Escrow provider layer (ARCHITECTURE.md §6a). The sandbox provider holds no money; operator
@@ -192,6 +193,11 @@ func (s *Server) createDealEscrow(w http.ResponseWriter, r *http.Request, c auth
 		return
 	}
 	req.Actor = "operator:" + c.Sub
+	// A corridor adds the trade documents it needs to the release conditions (package tradedocs).
+	if _, err := tradedocs.ApplyCorridor(&req); err != nil {
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
 	d, err := s.Escrow.Provider.CreateEscrow(r.Context(), req)
 	if err != nil {
 		s.escrowFail(w, err)
@@ -275,6 +281,22 @@ func (s *Server) dealEscrowAction(w http.ResponseWriter, r *http.Request, c auth
 	if err != nil {
 		s.escrowFail(w, err)
 		return
+	}
+	if r.PathValue("action") == "fund" && s.TradeDocs != nil {
+		// Documents the buyer accepted before funding become escrow milestones now.
+		if err := s.TradeDocs.Sync(ctx, id); err != nil {
+			s.logger().Error("trade documents sync", "escrow", id, "err", err)
+		} else if d2, err := p.Status(ctx, id); err == nil {
+			d = d2
+		}
+	}
+	if r.PathValue("action") == "fund" && s.TradeDocs != nil {
+		// Documents the buyer accepted before funding become escrow milestones now.
+		if err := s.TradeDocs.Sync(ctx, id); err != nil {
+			s.logger().Error("trade documents sync", "escrow", id, "err", err)
+		} else if d2, err := p.Status(ctx, id); err == nil {
+			d = d2
+		}
 	}
 	writeJSON(w, http.StatusOK, d, "")
 }

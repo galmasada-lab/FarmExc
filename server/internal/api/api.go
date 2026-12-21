@@ -23,7 +23,9 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/onboard"
+	"github.com/galmasada-lab/farmexc/server/internal/sanctions"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
+	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 )
 
 // Mode is the only mode this build runs in.
@@ -90,6 +92,10 @@ type Server struct {
 	Limits *Limits
 	// MarketMaker, if set, is controlled from the operator desk.
 	MarketMaker MarketMaker
+	// TradeDocs, if set, is the trade-document register for deal escrows (package tradedocs).
+	TradeDocs *tradedocs.Service
+	// Sanctions, if set, is sanctions screening against the UN, EU and OFAC lists (package sanctions).
+	Sanctions *sanctions.Service
 	// Now is the clock for the contract wizard (nil = time.Now).
 	Now func() time.Time
 }
@@ -184,6 +190,8 @@ func (s *Server) Handler() http.Handler {
 	s.liquidityRoutes(m)
 	s.reportsRoutes(m)
 	s.escrowRoutes(m)
+	s.tradeDocRoutes(m)
+	s.sanctionsRoutes(m)
 	s.proofRoutes(m)
 	s.agdataRoutes(m)
 	s.marketIntelRoutes(m)

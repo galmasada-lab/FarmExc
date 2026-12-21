@@ -71,7 +71,21 @@ type Service struct {
 	// OnOwners, if set, is called after a decision with every approved account → owner key, so
 	// surveillance always groups accounts by the current approved owners.
 	OnOwners func(map[string]string)
+	// Screener, if set, screens every submission against the sanctions lists (package sanctions)
+	// and stops approval while a possible match is open or confirmed.
+	Screener Screener
 }
+
+// Screener is sanctions screening as the identity review needs it.
+type Screener interface {
+	// ScreenAccount screens the profile's names and country and records the result.
+	ScreenAccount(ctx context.Context, account string, names []string, country string) error
+	// Blocked reports whether the account's latest screening stops approval, and why.
+	Blocked(ctx context.Context, account string) (bool, string, error)
+}
+
+// ErrScreening: the sanctions screening holds the approval.
+var ErrScreening = errors.New("approval held by sanctions screening")
 
 var (
 	nameRe    = regexp.MustCompile(`^[\p{L}\p{M}\p{N} .,'&()/-]{2,80}$`)
@@ -176,7 +190,8 @@ func (s *Service) Submit(ctx context.Context, account string, in Input) (Profile
 		return Profile{}, err
 	case cur.AccountType == in.AccountType && cur.LegalName == in.LegalName && cur.Country == in.Country &&
 		cur.Organisation == in.Organisation && cur.BeneficialOwner == in.BeneficialOwner && cur.Status != Rejected:
-		return cur, nil
+		tx.Rollback()
+		return cur, s.screen(ctx, cur)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO kyc_profiles
 		(account, account_type, legal_name, country, organisation, beneficial_owner, owner_key, status, submitted_ms)
@@ -201,7 +216,19 @@ func (s *Service) Submit(ctx context.Context, account string, in Input) (Profile
 	if cur.Status == Approved { // the account left the approved set until it is reviewed again
 		s.publish(ctx)
 	}
-	return p, nil
+	return p, s.screen(ctx, p)
+}
+
+// screen runs the sanctions screening of p (idempotent: an unchanged result is not recorded
+// again). An error leaves the profile saved; resubmitting it screens it again.
+func (s *Service) screen(ctx context.Context, p Profile) error {
+	if s.Screener == nil {
+		return nil
+	}
+	if err := s.Screener.ScreenAccount(ctx, p.Account, []string{p.LegalName, p.Organisation, p.BeneficialOwner}, p.Country); err != nil {
+		return fmt.Errorf("sanctions screening: %w", err)
+	}
+	return nil
 }
 
 // Queue lists profiles by status ("" = all), oldest submission first, at most 500.
@@ -241,6 +268,15 @@ func (s *Service) Decide(ctx context.Context, operator, account string, approve 
 	status := Rejected
 	if approve {
 		status = Approved
+		if s.Screener != nil {
+			blocked, why, err := s.Screener.Blocked(ctx, account)
+			if err != nil {
+				return Profile{}, err
+			}
+			if blocked {
+				return Profile{}, fmt.Errorf("%w: %s", ErrScreening, why)
+			}
+		}
 	}
 	now := s.now().UnixMilli()
 	tx, err := s.DB.BeginTx(ctx, nil)
