@@ -188,3 +188,20 @@ export function tariffLinks(destination: string): { label: string; href: string 
   out.push({ label: "WTO Tariff & Trade Data", href: "https://ttd.wto.org/" });
   return out;
 }
+
+/** Percent typed as "0.3" or "12.5" → basis points; null if not a number with at most 2 decimals. */
+export function pctToBps(s: string): number | null {
+  const t = s.trim();
+  if (t === "") return 0;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  return Number(w) * 100 + Number((f + "00").slice(0, 2));
+}
+
+/** Tonnes typed as "25" or "2.5" → kg. */
+export function tonnesToKg(s: string): number | null {
+  const t = s.trim().replace(/,/g, "");
+  if (!/^\d{1,9}(\.\d{1,3})?$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  return Number(w) * 1000 + Number((f + "000").slice(0, 3));
+}

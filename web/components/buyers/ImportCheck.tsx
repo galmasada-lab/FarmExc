@@ -5,28 +5,11 @@ import { getRequirements, CATEGORY_LABELS, type Requirements } from "@/lib/buyer
 import { COUNTRIES } from "@/lib/countries";
 import { getFees } from "@/lib/data";
 import { currencyOf, formatMoney, getFx, parseMoney, type FxRates } from "@/lib/fx";
-import { INCOTERMS, INCOTERM_NAMES, landedCost, LandedCostError, tariffLinks, type Incoterm, type LandedResult } from "@/lib/landedCost";
+import { INCOTERMS, INCOTERM_NAMES, landedCost, LandedCostError, pctToBps, tariffLinks, tonnesToKg, type Incoterm, type LandedResult } from "@/lib/landedCost";
 
 const field = "w-full rounded-md border border-line bg-bg px-2 py-1.5 text-sm text-fg aria-[invalid=true]:border-down";
 const card = "rounded-xl border border-line bg-surface";
 const label = "block text-xs font-medium text-muted";
-
-/** Percent typed as "0.3" or "12.5" → basis points; null if not a number with at most 2 decimals. */
-export function pctToBps(s: string): number | null {
-  const t = s.trim();
-  if (t === "") return 0;
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
-  const [w, f = ""] = t.split(".");
-  return Number(w) * 100 + Number((f + "00").slice(0, 2));
-}
-
-/** Tonnes typed as "25" or "2.5" → kg. */
-export function tonnesToKg(s: string): number | null {
-  const t = s.trim().replace(/,/g, "");
-  if (!/^\d{1,9}(\.\d{1,3})?$/.test(t)) return null;
-  const [w, f = ""] = t.split(".");
-  return Number(w) * 1000 + Number((f + "000").slice(0, 3));
-}
 
 type Form = {
   origin: string;
@@ -101,7 +84,7 @@ export function ImportCheck() {
           setReqs(r);
           setReqError(null);
         })
-        .catch((e) => setReqError(e instanceof Error ? e.message : "The document rules could not be loaded."));
+        .catch((e) => setReqError(`The document rules could not be loaded${e instanceof Error ? ` (${e.message})` : ""}.`));
     }, 250);
     return () => clearTimeout(t);
   }, [f.origin, f.destination, f.product, f.category, f.organic]);
@@ -285,17 +268,18 @@ export function ImportCheck() {
           {money("destCharges", "Port, clearance and inspection", f.costCurrency)}
           {money("inland", "Delivery to your door", f.costCurrency)}
         </fieldset>
-        <p className="text-xs text-muted">
-          Import duty for your product:{" "}
-          {tariffLinks(f.destination).map((l, i) => (
-            <span key={l.href}>
-              {i > 0 && " · "}
-              <a href={l.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:no-underline">
-                {l.label}
-              </a>
-            </span>
-          ))}
-        </p>
+        <div className="text-xs text-muted">
+          <p>Import duty for your product:</p>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {tariffLinks(f.destination).map((l) => (
+              <li key={l.href}>
+                <a href={l.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:no-underline">
+                  {l.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </form>
 
       <div className="space-y-6">

@@ -11,6 +11,7 @@ import { Liquidity } from "./Liquidity";
 import { MarketControls } from "./MarketControls";
 import { MarketMaker } from "./MarketMaker";
 import { RescueDisputes } from "./RescueDisputes";
+import { Sanctions } from "./Sanctions";
 import { ContractWizard } from "./ContractWizard";
 import { Surveillance } from "./Surveillance";
 import { Waitlist } from "./Waitlist";
@@ -132,6 +133,7 @@ export function Admin() {
             </div>
             <div className="min-w-0 space-y-4">
               <KycReview token={op.token} />
+              <Sanctions token={op.token} />
               <MarketControls token={op.token} />
               <MarketMaker token={op.token} />
               <Liquidity token={op.token} />

@@ -113,3 +113,18 @@ describe("tariffLinks", () => {
     expect(tariffLinks("KE").map((l) => l.href)).toEqual(["https://www.macmap.org/", "https://ttd.wto.org/"]);
   });
 });
+
+describe("input parsing", () => {
+  it("reads percentages and tonnes without floating point", async () => {
+    const { pctToBps, tonnesToKg } = await import("./landedCost");
+    expect(pctToBps("0.3")).toBe(30);
+    expect(pctToBps("12.5")).toBe(1250);
+    expect(pctToBps("")).toBe(0);
+    expect(pctToBps("1.234")).toBeNull();
+    expect(pctToBps("-1")).toBeNull();
+    expect(tonnesToKg("25")).toBe(25_000);
+    expect(tonnesToKg("2.5")).toBe(2_500);
+    expect(tonnesToKg("1,000.125")).toBe(1_000_125);
+    expect(tonnesToKg("x")).toBeNull();
+  });
+});

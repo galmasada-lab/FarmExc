@@ -38,8 +38,8 @@ func TestTradeDocRequirementsPublic(t *testing.T) {
 		t.Fatalf("domestic: %d %s", r.Status, r.Data)
 	}
 	for path, want := range map[string]int{
-		"/api/v1/trade-docs/requirements?origin=B&destination=MY":                 422,
-		"/api/v1/trade-docs/requirements?origin=BD&destination=MY&category=gold":  422,
+		"/api/v1/trade-docs/requirements?origin=B&destination=MY":                                     422,
+		"/api/v1/trade-docs/requirements?origin=BD&destination=MY&category=gold":                      422,
 		"/api/v1/trade-docs/requirements?origin=BD&destination=MY&product=" + strings.Repeat("x", 81): 422,
 		"/api/v1/trade-docs/catalog": 200,
 		"/api/v1/deals":              401,
