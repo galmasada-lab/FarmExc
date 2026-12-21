@@ -1,0 +1,3452 @@
+[
+ {
+  "cc": "AF",
+  "tax": "BRT (business receipts tax, no VAT)",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "No VAT. Business Receipts Tax is a gross-receipts tax on registered businesses (historically 4%, 10% for hotels/telecom etc.), not invoiced as a separate layer; farmers and agricultural income outside it in practice.",
+  "wholesaleNote": "No VAT on wholesale. BRT, where it applies, is embedded in the trader's price and cannot be separated.",
+  "retailIncl": true,
+  "informal": "Food trade almost entirely informal bazaars; prices carry no separable consumption tax.",
+  "exceptions": "Rates set to 0 because no VAT/sales tax is added to food sales; BRT rate changes after 2021 (reported cut for some taxpayers in 2024) not confirmed from an official source.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Taxation_in_Afghanistan",
+   "https://tradeportal.accio.gencat.cat/ca/mercats-potencials/afganistan/impostos"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "AM",
+  "tax": "AAH (VAT)",
+  "std": 20,
+  "rates": {
+   "produce": 20,
+   "cereals": 20,
+   "meat": 20,
+   "dairy": 20,
+   "eggs": 20,
+   "live": 20,
+   "otherFood": 20,
+   "nonFood": 20
+  },
+  "exempt": null,
+  "farmer": "exempt",
+  "farmerNote": "Sale of own agricultural produce by producers (natural persons/farms) is VAT-exempt; turnover-tax regime for small businesses.",
+  "wholesaleNote": "Wholesale at 20% when the seller is VAT payer.",
+  "retailIncl": true,
+  "informal": "Markets dominated by turnover-tax/exempt sellers.",
+  "exceptions": "No reduced food rates.",
+  "sources": [
+   "https://taxsummaries.pwc.com/armenia/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "AO",
+  "tax": "IVA",
+  "std": 14,
+  "rates": {
+   "produce": 5,
+   "cereals": 5,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 5,
+   "live": 14,
+   "otherFood": 5,
+   "nonFood": 14
+  },
+  "exempt": "mixed",
+  "farmer": "threshold",
+  "farmerNote": "Small taxpayers below the simplified-regime threshold are not IVA-registered; most smallholder/family farm sales (lavras, quintas) carry no IVA. Registered agro-companies charge IVA at the item's rate.",
+  "wholesaleNote": "B2B at the item rate (5% cesta básica foods / 14% others), input IVA deductible for general-regime taxpayers; wholesale quotes normally net of IVA.",
+  "retailIncl": true,
+  "informal": "Most rural/peri-urban market (praça, zungueiras) trade is informal and outside IVA; INE/WFP market prices effectively carry no IVA.",
+  "exceptions": "Reduced 5% rate applies to a listed 'cesta básica' of ~20 food items (rice, sugar, beans, maize & cassava flour, cooking oil, milk, chicken, fish, salt etc.) and agricultural inputs; 2025-2026 State Budget laws (OGE) adjusted IVA again (reported 'VAT cuts' in 2026) – exact list for fresh fruit/veg and red meat not confirmed. Live animals and non-food assumed 14%.",
+  "sources": [
+   "https://kpmg.com/ao/en/insights/tax-news/state-budget-2026.html",
+   "https://www.vatupdate.com/2026/01/18/angola-enacts-2026-tax-reforms-vat-cuts-mobile-payment-exemptions-and-tax-debt-amnesty/",
+   "https://www.verangola.net/va/pt/112023/Politica/37811/Governo-propõe-IVA-de-cinco-por-cento-em-cerca-de-20-produtos-alimentares.htm"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "AT",
+  "tax": "USt",
+  "std": 20,
+  "rates": {
+   "produce": 4.9,
+   "cereals": 4.9,
+   "meat": 10,
+   "dairy": 4.9,
+   "eggs": 4.9,
+   "live": 13,
+   "otherFood": 10,
+   "nonFood": 13
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Pauschalierung §22 UStG: flat-rate farmers (turnover <= EUR 600k) charge 13% on sales to businesses and 10% on sales to consumers and keep it as input-VAT compensation; unchanged by the July 2026 4.9% rate (topagrar).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT. AMA/Statistik Austria prices net.",
+  "retailIncl": true,
+  "informal": "Farm-shop and market sales by Pauschalierer carry 10% (not 4.9%) even for the basic items.",
+  "exceptions": "NEW from 1 Jul 2026: 4.9% (UStG Anlage 3) only for a closed list: milk and butter, eggs, certain fresh/chilled/frozen vegetables, apples, pears, quinces and stone fruit, rice, wheat flour/semolina, pasta, bread (low-fat), salt. Other fruit (citrus, bananas, berries), all meat, cheese, oils, sugar stay 10%. Restaurants 10%. Live animals, cut flowers 13%. So 'produce' is mixed 4.9/10.",
+  "sources": [
+   "https://www.usp.gv.at/aktuelles/newsliste/neuer_ustsatz.html",
+   "https://www.topagrar.com/oesterreich/49-umsatzsteuer-neue-regeln-viele-fragen-20026822.html",
+   "https://www.pwc.at/de/insights/austrian-tax-news/planned-implementation-of-a-new-reduced-vat-rate-for-certain-staple-foods.html",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "AZ",
+  "tax": "ƏDV",
+  "std": 18,
+  "rates": {
+   "produce": 18,
+   "cereals": 0,
+   "meat": 18,
+   "dairy": 18,
+   "eggs": 18,
+   "live": 18,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Agricultural producers are exempt from all taxes except land tax on own production (extended to 2029, verify).",
+  "wholesaleNote": "Wheat, flour, bread sales exempt; other food 18%. Retail food VAT payers may compute on trade margin (verify).",
+  "retailIncl": true,
+  "informal": "Bazaar trade largely untaxed.",
+  "exceptions": "Import/sale of wheat, flour, bread exempt. Rules on margin-based VAT for food retail uncertain.",
+  "sources": [
+   "https://taxsummaries.pwc.com/azerbaijan/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "BD",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 15,
+   "nonFood": 0
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural, livestock and fishery products (rice, paddy, wheat, pulses, vegetables, fruit, fish, meat, eggs, raw milk, live animals) are in the First Schedule of the VAT & SD Act 2012 (exempt). Registration threshold BDT 5m; BDT 3-5m pay 4% turnover tax.",
+  "wholesaleNote": "Exempt staples carry no VAT at any stage. Taxed items: standard 15% or reduced Second-Schedule rates; trading-stage VAT on traders (5%/7.5% on sales of taxed goods).",
+  "retailIncl": true,
+  "informal": "Kacha bazars and small traders below threshold; staple prices carry no VAT.",
+  "exceptions": "Branded/packaged foods (packaged flour, biscuits, juice, butter, cheese) generally VAT at 15% or reduced rates; sugar and edible oil taxed but frequently subject to temporary VAT cuts during price spikes (Ramadan etc.); tobacco 15% + SD. Raw jute/cotton exempt as unprocessed agricultural products. Several exemptions narrowed by Jan-2025 ordinance and FY2025-26/26-27 budgets.",
+  "sources": [
+   "https://taxsummaries.pwc.com/bangladesh/corporate/other-taxes",
+   "https://nbr.gov.bd/uploads/budget_at_a_glance/VAT-Imposed-FY-2026-2027._.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "BE",
+  "tax": "BTW/TVA",
+  "std": 21,
+  "rates": {
+   "produce": 6,
+   "cereals": 6,
+   "meat": 6,
+   "dairy": 6,
+   "eggs": 6,
+   "live": 6,
+   "otherFood": 6,
+   "nonFood": 6
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Flat-rate scheme for farmers (forfaitaire regeling landbouwers, Art. 57 VAT Code): farmer files no returns; VAT-registered buyers pay a flat compensation (commonly 2%, higher for some livestock) which they deduct. Many farmers now opt for normal regime.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Most food 6%; soft drinks 6% moved to 21 (2025-26 Arizona coalition measures affect hospitality/other items, not basic food). Cut flowers and ornamental plants 6%. Alcohol 21.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/belgium/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "BF",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CGI art. 307-10: sales and imports of unprocessed fresh/chilled/frozen food incl. fish and meat are exempt (imported frozen meat excluded since LF 2025). Farmers also under micro-enterprise contribution (< FCFA 15m) outside TVA.",
+  "wholesaleNote": "Unprocessed food exempt at all stages; TVA only charged by réel normal taxpayers (turnover >= FCFA 50m). Processed foods 18%.",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "Art. 308 also exempts milk, cereals, infant formula, everyday bread, salt. LF 2025: imported frozen meat removed from exemption (18%). 10% reduced rate only for approved hotels/restaurants and domestic air transport. Eggs and live animals assumed exempt as unprocessed products (not explicitly confirmed).",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/burkina-faso-vat-guidelines-indirect-tax",
+   "https://www.grantthornton.global/en/insights/indirect-tax-guide/indirect-tax---Burkina_Faso/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "BG",
+  "tax": "DDS (VAT)",
+  "std": 20,
+  "rates": {
+   "produce": 20,
+   "cereals": 20,
+   "meat": 20,
+   "dairy": 20,
+   "eggs": 20,
+   "live": 20,
+   "otherFood": 20,
+   "nonFood": 20
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "No reduced food rate; farmers below the registration threshold (BGN 166,000 / ~EUR 85k from 2025) are not VAT registered. Bulgaria's special farmers' regime (compensation scheme, VAT Act ch. 18a) has very low uptake - not verified for 2026.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT; reverse charge applies on cereals/industrial crops (domestic).",
+  "retailIncl": true,
+  "informal": "Small producers at open markets often unregistered (no VAT).",
+  "exceptions": "Temporary 9%/0% on bread and flour ended 31 Dec 2024; all food 20% since 2025. Euro adopted 1 Jan 2026.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/bulgaria/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "BI",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Sales of unprocessed agricultural, livestock and fishery products are exempt from TVA (Loi TVA 2020, exemptions list); virtually all farmers are also below the registration threshold.",
+  "wholesaleNote": "Unprocessed produce traded exempt; processed foods taxed at 18% (10% reduced rate on certain items), input TVA deductible for registered traders.",
+  "retailIncl": true,
+  "informal": "Nearly all food trade is informal market trade outside the TVA net.",
+  "exceptions": "Processed foods (sugar, beer, oils, packaged goods) 18% or 10% reduced; basic milk and flour treated as exempt – item lists not verified against a 2025-2026 source.",
+  "sources": [
+   "https://www.obr.bi",
+   "https://taxsummaries.pwc.com/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "BJ",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CGI Bénin: sales of unprocessed agricultural, livestock and fishery products by producers are exempt from TVA; most farmers also far below the FCFA 50m turnover needed to charge TVA.",
+  "wholesaleNote": "Exempt staples traded without TVA at every stage (no input credit). Processed/other food invoiced at 18% by TVA-registered wholesalers (turnover >= FCFA 50m, real regime).",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "WAEMU Directive 02/98 basis: basic unprocessed foodstuffs exempt; processed foods (oils, sugar, canned goods, dairy beyond fresh milk) generally 18%. Exact Benin list of staple products (rice, flour, bread) not confirmed from a 2025-26 source.",
+  "sources": [
+   "https://www.grantthornton.global/en/insights/indirect-tax-guide/indirect-tax---Benin/",
+   "https://www.scribd.com/document/618906142/pwc-vat-in-africa-2022"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "BO",
+  "tax": "IVA",
+  "std": 13,
+  "rates": {
+   "produce": 13,
+   "cereals": 13,
+   "meat": 13,
+   "dairy": 13,
+   "eggs": 13,
+   "live": 13,
+   "otherFood": 13,
+   "nonFood": 13
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Small/medium agricultural producers within the hectare limits of DS 24463 fall under the Régimen Agropecuario Unificado (RAU): an annual per-hectare flat tax replaces IVA, IT and IUE, so their farm-gate sales carry no IVA invoice. Larger farms are in the general regime and charge 13% IVA.",
+  "wholesaleNote": "B2B at 13%, with input credit. The 13% is levied 'por dentro' (it is included in the price), so the effective rate on the net price is about 14.94% (13/87). Ley 1733 moves IVA to 'por fuera' (tax added on top), but its implementing decree was still pending in December 2026.",
+  "retailIncl": true,
+  "informal": "Most market vendors are in the Régimen Tributario Simplificado or are informal, so traditional-market prices carry no invoiced IVA. In practice, IVA falls on supermarket and formal channels.",
+  "exceptions": "No food exemption or reduced rate in Ley 843. A separate 3% transaction tax (IT) applies to gross sales on top of IVA.",
+  "sources": [
+   "https://lookuptax.com/docs/country/bolivia-vat-guidelines-indirect-tax",
+   "https://www.lexivox.org/norms/BO-DS-24463.xhtml",
+   "https://www.impuestos.gob.bo/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "BT",
+  "tax": "GST",
+  "std": 5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 5
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "GST launched 1 Jan 2026 at a single 5% rate, replacing Sales Tax. Unprocessed agricultural/livestock produce exempt (Schedule IV GST Act 2020 as amended); mandatory registration only above Nu 5m turnover (voluntary from Nu 2.5m), so farmers are outside.",
+  "wholesaleNote": "B2B at 5% with input credit for taxable goods; exempt staples carry no GST.",
+  "retailIncl": true,
+  "informal": "Most vegetable markets/small shops below Nu 5m threshold.",
+  "exceptions": "June 2026 amendment (effective 25 Jun 2026) added fresh butter, additional rice categories and additional cooking oils to the exempt list; other processed foods 5%. Exact scope of exemption for meat/dairy/eggs not confirmed from the Act text.",
+  "sources": [
+   "https://mof.gov.bt/wp-content/uploads/2026/06/GST_Public_Notification_2026.pdf",
+   "https://www.fonoa.com/resources/blog/bhutan-gst-rollout-2026",
+   "https://kpmg.com/us/en/taxnewsflash/news/2025/10/tnf-bhutan-new-gst-regime-to-replace-existing-sales-tax-framework.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "CA",
+  "tax": "GST/HST",
+  "std": 5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 5
+  },
+  "exempt": "zero",
+  "farmer": "zero",
+  "farmerNote": "Excise Tax Act Schedule VI Part IV zero-rates farm products: grain, raw wool, unprocessed tobacco leaf, hops, barley, livestock ordinarily raised for food, poultry, eggs and unprocessed fruit and vegetables. Basic groceries (Part III) are also zero-rated, so input tax credits are recoverable.",
+  "wholesaleNote": "Zero-rated at every level. Farm and wholesale prices carry no GST/HST.",
+  "retailIncl": false,
+  "informal": null,
+  "exceptions": "Federal GST is 5%. HST is 13% in Ontario, 14% in Nova Scotia (cut from 15% on 1 April 2025) and 15% in NB, NL and PE. Québec QST is 9.975%, and provincial PST applies in BC, SK and MB; provinces also zero-rate or exempt basic groceries. Taxable: snack foods, candy, soft drinks, restaurant and prepared food, flowers and ornamental plants (nonFood=5 refers to flowers; raw wool and tobacco leaf are zero-rated). A temporary GST/HST 'holiday' ran from 14 Dec 2024 to 15 Feb 2025 on prepared food and snacks. Shelf prices exclude tax.",
+  "sources": [
+   "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/rc4022/general-information-gst-hst-registrants.html",
+   "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/gst-hst-memoranda-series/4-4-agriculture-fishing.html",
+   "https://taxsummaries.pwc.com/canada/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "CD",
+  "tax": "TVA",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 16,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 16
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "VAT applies only above CDF 80m turnover; smallholders are outside VAT. Local sales of live animals and agricultural inputs exempt (art. 15).",
+  "wholesaleNote": "Basic-goods band (8% renamed 5% by DGI communiqué 25 Feb 2026) covers meat, frozen/dried fish, rice, sugar, infant/condensed milk, salt; wheat, maize and flours and local bread exempt; others 16%.",
+  "retailIncl": true,
+  "informal": "Most food sold in informal markets by traders below CDF 80m: no VAT at retail level.",
+  "exceptions": "Finance Law 2026 (n° 25/060) created 5% and 1% bands; exact allocation of goods and start date not published. Fresh fruit/vegetables and fresh fish treatment unclear (assumed exempt/outside VAT as unprocessed producer sales). 2026 citizen budget says VAT removed on some foods (milk, sugar) — unconfirmed.",
+  "sources": [
+   "https://lookuptax.com/docs/country/dr-congo-vat-guidelines-indirect-tax"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "CF",
+  "tax": "TVA",
+  "std": 19,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 19
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CEMAC VAT directive: sales of unprocessed agricultural, livestock and fishery products by producers are exempt; virtually all CAR farmers are informal.",
+  "wholesaleNote": "Formal VAT is collected mostly at import (customs). Basic necessities at reduced 5%; other goods 19%.",
+  "retailIncl": true,
+  "informal": "The vast majority of food trade in CAR is informal (markets in Bangui and provinces); market prices carry no VAT apart from tax embedded in imported goods at customs.",
+  "exceptions": "Reduced 5% rate for listed basic necessities (e.g. sugar, oil, flour, soap — list not confirmed). Government announced further 'défiscalisation' of basic goods in May 2024; details not verified.",
+  "sources": [
+   "https://ecomatin.net/rca-le-gouvernement-sapprete-a-defiscaliser-certains-produits-pour-lutter-contre-linflation",
+   "https://www.scribd.com/document/618906142/pwc-vat-in-africa-2022"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "CG",
+  "tax": "TVA",
+  "std": 18.9,
+  "rates": {
+   "produce": 0,
+   "cereals": 5,
+   "meat": 0,
+   "dairy": 5,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 18.9
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CEMAC directive: unprocessed agricultural/livestock/fishery products sold by producers exempt; individuals below FCFA 100m turnover under forfait regime.",
+  "wholesaleNote": "18% + 5% centimes additionnels (18.9% effective). Annexe 5 (replaced by LF 2026) goods at 5% (+centimes): milk & cream, tomatoes, rice, wheat flour, sugar, bread, pastry/biscuits, salt.",
+  "retailIncl": true,
+  "informal": "Market traders (individuals) under FCFA 100m turnover fall under the forfait regime: market prices carry no VAT.",
+  "exceptions": "Rates shown for reduced 5% items exclude centimes (5.25% incl.). LF 2026 moved fertilisers/pesticides to exempt. Fresh meat/fish/eggs exempt status assumed under unprocessed-product rule (exemption annex not read).",
+  "sources": [
+   "https://lookuptax.com/docs/country/congo-brazzaville-vat-guidelines-indirect-tax"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "CI",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CGI art. 355: unprocessed staples exempt; farmers also far below the FCFA 200m TTC threshold for charging TVA (RME/TEE regimes).",
+  "wholesaleNote": "Exempt list items traded VAT-free; 9% reduced rate for processed milk, infant food, luxury meat/rice, animal feed (since Jan 2026); other food 18%.",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "Since LF 2024 exemption limited to a list: cereals incl. rice (not luxury rice), tubers/roots, pulses, vegetables, shell eggs, fresh meat/offal (not luxury), unprocessed fish (not luxury), unprocessed milk, flour, bread, salt; LF 2025 added bananas, oranges and other local fruits; LF 2026 excluded dessert bananas (18%). Luxury meat/rice at 9%; pasteurised milk (excl. yoghurt) 9%. Live animals not explicitly listed (assumed outside/exempt as unprocessed livestock). Oils, sugar 18%.",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/cote-d-ivoire-vat-guidelines-indirect-tax",
+   "https://lookuptax.com/tax-changes/cote-divoire/vat-food-exemption-restricted-2024",
+   "https://www.pwc.com/gh/en/assets/pdf/cote-divoire-tax-facts-figures-2026.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "CL",
+  "tax": "IVA",
+  "std": 19,
+  "rates": {
+   "produce": 19,
+   "cereals": 19,
+   "meat": 19,
+   "dairy": 19,
+   "eggs": 19,
+   "live": 19,
+   "otherFood": 19,
+   "nonFood": 19
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "Farmers charge 19% IVA, and there are no reduced rates. For wheat, rice, pulses, livestock and some other products, the SII 'cambio de sujeto' rules have the buyer withhold all or part of the IVA. Small unregistered farmers are paid with a buyer-issued 'factura de compra'.",
+  "wholesaleNote": "B2B at 19%, with input credit. Wholesale market prices (e.g. Lo Valledor) are commonly quoted without IVA.",
+  "retailIncl": true,
+  "informal": "Many 'ferias libres' vendors are small or informal, but legally they must charge IVA (or pay under the simplified regime).",
+  "exceptions": "No food exemption or reduced rate. Additional taxes (ILA) apply to sugary drinks and alcohol. Exports are at 0%.",
+  "sources": [
+   "https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_3751.htm",
+   "https://taxsummaries.pwc.com/chile/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "CM",
+  "tax": "TVA",
+  "std": 19.25,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 19.25,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 19.25,
+   "nonFood": 19.25
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Annexe I CGI: unprocessed produce sold by farmers, herders and fishers is exempt; VAT also only applies in the réel regime (turnover >= FCFA 50m).",
+  "wholesaleNote": "19.25% = 17.5% + 10% communal surcharge. Exempt basic necessities move VAT-free; processed food taxed at 19.25% by réel-regime wholesalers.",
+  "retailIncl": true,
+  "informal": "Most food sold in open-air markets by small traders under the impôt libératoire/simplified regimes, below the FCFA 50m VAT threshold: market prices carry no VAT.",
+  "exceptions": "Annexe I exempts local beef, agricultural inputs, unprocessed farm/livestock/fishery products and (since 1 Jan 2025) local maize, sweet-potato and cassava flours. Rice, wheat flour, fish and milk exempt status historically via annex (rice/fish imports long exempt) — the draft 2027 finance law (Nov 2026) raises taxes on imported rice, wheat and fish. Dairy and processed foods taxed. 10% rate only for social housing (2026).",
+  "sources": [
+   "https://lookuptax.com/docs/country/cameroon-vat-guidelines-indirect-tax",
+   "https://taxsummaries.pwc.com/republic-of-cameroon/corporate/other-taxes",
+   "https://www.financialafrik.com/2026/12/03/cameroun-maintien-des-avantages-fiscaux-sur-les-vehicules-electriques-relevement-des-taxes-sur-le-riz-et-le-ble/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "CO",
+  "tax": "IVA",
+  "std": 19,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 19
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Fresh fruit and vegetables, potatoes, pulses, maize, rice and green coffee are 'excluidos' (Art. 424 ET: no IVA and no input credit). Meat, fish, milk, fresh cheese and eggs are 'exentos' (Art. 477: 0% with refund of input IVA, and the producer may register to claim it). Natural persons below 3,500 UVT are 'no responsables' of IVA.",
+  "wholesaleNote": "Wholesale trade in excluded and exempt goods carries no IVA. Goods at 5% and 19% are taxed B2B with input credit. Corabastos and SIPSA wholesale prices are effectively tax-free for fresh produce.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "5%: sugar, roasted coffee, table chocolate, pasta and some vegetable oils. 19%: most other processed food (butter, ripened cheese, snacks), flowers, and ultra-processed foods, which also carry the ICUI health tax (20% in 2026). 2026: the Ley de Rescate Económico (Proyecto de Ley 477 de 2026) first proposed moving fruit, vegetables and pulses to 19% and the 5% foods to 19%. The government withdrew this for the 'canasta familiar', and the committees did not approve IVA on food. The bill was still in plenary votes and extraordinary sessions in mid-December 2026, not yet law, so re-check in 2027.",
+  "sources": [
+   "https://www.pwc.com/co/es/pwc-insights/reforma-tributaria-2026-ley-de-financiamiento.html",
+   "https://cambiocolombia.com/economia/articulo/2026/11/sin-iva-para-la-canasta-familiar-prepagadas-ni-aumento-para-la-comida-de-mascotas-los-reversazos-del-gobierno-en-la-reforma-tributaria",
+   "https://www.minuto60.com/politica/reforma-tributaria-2026-que-se-aprobo-impuestos-eliminados-que-sigue/20207"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "CV",
+  "tax": "IVA",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "zero",
+  "farmer": "exempt",
+  "farmerNote": "Small agricultural producers generally outside IVA; essential goods in Annex I of the IVA Code are exempt with credit (zero-rated).",
+  "wholesaleNote": "Annex I staples at 0% with input credit; others 15%; 8% only for electricity/water.",
+  "retailIncl": true,
+  "informal": "Island markets (e.g. Sucupira) partly informal.",
+  "exceptions": "Annex I includes meat, fish, milk and other essential goods (rice, maize, flour likely). Fresh produce treatment and eggs not confirmed.",
+  "sources": [
+   "https://taxsummaries.pwc.com/cabo-verde/corporate/other-taxes",
+   "https://www.pwc.pt/pt/pwcinforfisco/flash/cabo-verde/cabo-verde-orcamento-estado-2026.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "CY",
+  "tax": "FPA (VAT)",
+  "std": 19,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 5,
+   "live": 5,
+   "otherFood": 5,
+   "nonFood": 19
+  },
+  "exempt": "zero",
+  "farmer": "threshold",
+  "farmerNote": "No flat-rate farmer scheme in use; farmers below EUR 15,600 threshold unregistered.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": "Laiki/market stalls of small farmers usually unregistered.",
+  "exceptions": "Temporary 0% (zero-rated): fresh fruit and vegetables through 2026; from 1 Oct 2026 fresh/chilled/frozen meat and fish, from 12 Oct 2026 plain bread, milk, coffee, sugar, baby food - until 31 May 2027. Processed meat/fish, cheese (incl. halloumi), flour, eggs at 5% (eggs not on zero list - verify). Other food 5%.",
+  "sources": [
+   "https://www.fiscal-requirements.com/news/6050-cyprus-expands-zero-vat-to-bread-milk-coffee-meat-and-other-essential-food-products",
+   "https://www.freshplaza.com/europe/article/9802049/cyprus-extends-zero-vat-on-fresh-produce-through-2026/",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "CZ",
+  "tax": "DPH",
+  "std": 21,
+  "rates": {
+   "produce": 12,
+   "cereals": 12,
+   "meat": 12,
+   "dairy": 12,
+   "eggs": 12,
+   "live": 12,
+   "otherFood": 12,
+   "nonFood": 21
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "No flat-rate scheme; registration threshold CZK 2 million (from 2025); larger farms taxed at 12% on food products.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT; domestic reverse charge on cereals/oilseeds.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Since 2024 single reduced rate 12% covers food, non-alcoholic drinks; live animals and cut flowers 12% (verify). Cigarettes/alcohol 21.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/czech-republic/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "DE",
+  "tax": "USt",
+  "std": 19,
+  "rates": {
+   "produce": 7,
+   "cereals": 7,
+   "meat": 7,
+   "dairy": 7,
+   "eggs": 7,
+   "live": 7,
+   "otherFood": 7,
+   "nonFood": 19
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Durchschnittssatzbesteuerung §24 UStG (turnover <= EUR 600k): farmer charges 7.8% (since 2025) and keeps it as flat input-VAT; 2027 rate undecided (BRH says 6.1% justified).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Cut flowers, live plants 7%. Coffee, drinks (except milk), seafood luxuries (lobster, caviar) 19%. Restaurant food 7% from 2026.",
+  "sources": [
+   "https://www.topagrar.com/betriebsleitung/news/pauschalierung-satz-fur-2027-weiter-offen-20031597.html",
+   "https://lxgesetze.de/ustg/24",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "DJ",
+  "tax": "TVA",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Domestic agriculture is negligible; local producer sales are exempt/outside TVA. Almost all food is imported (Ethiopia, Somalia, Asia).",
+  "wholesaleNote": "Imported basic necessities (rice, flour, sugar, oil, milk, fresh produce) are exempt from TVA at import; other goods 10%. Import prices also carry the TIC (taxe intérieure de consommation).",
+  "retailIncl": true,
+  "informal": "Markets are largely informal; retail food prices mostly carry no TVA but include import duties/TIC.",
+  "exceptions": "Exemption list of 'produits de première nécessité' (rice, flour, pasta, sugar, cooking oil, milk) not verified from a 2025-2026 source; sugar/oil may be standard-rated.",
+  "sources": [
+   "https://taxsummaries.pwc.com/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "DK",
+  "tax": "moms",
+  "std": 25,
+  "rates": {
+   "produce": 25,
+   "cereals": 25,
+   "meat": 25,
+   "dairy": 25,
+   "eggs": 25,
+   "live": 25,
+   "otherFood": 25,
+   "nonFood": 25
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "No reduced rates and no flat-rate scheme; farmers registered above DKK 50,000 and charge 25%.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "All food 25%.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/denmark/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "DO",
+  "tax": "ITBIS",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 16,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Basic unprocessed farm goods are exempt under Art. 343 of the Código Tributario. Farmers selling them charge no ITBIS and cannot recover input ITBIS, except through proportionality. Agricultural inputs are also exempt.",
+  "wholesaleNote": "Exempt basics are exempt at every stage. Goods at 16% and 18% are taxed B2B with input credit.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "16% reduced rate: yogurt, butter, roasted coffee, edible animal and vegetable fats and oils, sugars, cocoa and chocolate. 18%: other processed food. Exempt: fresh meat, 'popular' fish, fresh milk, eggs, legumes, vegetables, tubers, unprocessed fruit, cereals, flours, bread, pasta and honey. Live animals are believed to be exempt under Art. 343 but were not confirmed from a 2025-2026 source.",
+  "sources": [
+   "https://dgii.gov.do/legislacion/codigoTributario/Cdigo Tributario/Titulo3.pdf",
+   "https://phlaw.com/es/exenciones-y-reducciones-de-itbis-en-la-republica-dominicana-sectores-productos-y-procedimientos/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "DZ",
+  "tax": "TVA",
+  "std": 19,
+  "rates": {
+   "produce": 9,
+   "cereals": 0,
+   "meat": 9,
+   "dairy": 0,
+   "eggs": 9,
+   "live": 9,
+   "otherFood": 9,
+   "nonFood": 19
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Agricultural production by farmers is outside/exempt from TVA under the Code des taxes sur le chiffre d'affaires; farm-gate prices carry no TVA.",
+  "wholesaleNote": "Wholesale of taxable food at 9% reduced rate (or exempt for bread, flour, semolina, milk); input TVA deductible.",
+  "retailIncl": true,
+  "informal": "Souks and wholesale fruit/veg markets (marchés de gros) largely informal.",
+  "exceptions": "Exempt: bread, wheat flour/semolina, pasteurised packaged milk, durum/common wheat. 9% reduced rate covers many agricultural/food products (fresh fruit & veg, meat, live animals, sugar, oils) – category mapping not confirmed from a 2025-2026 source. Algerian Finance Laws (LF 2025/2026) adjust exemption lists annually.",
+  "sources": [
+   "https://www.mfdgi.gov.dz/",
+   "https://taxsummaries.pwc.com/algeria/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "EC",
+  "tax": "IVA",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 15
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Agricultural, livestock and fish products in their natural state are taxed at 'tarifa 0%' (Art. 55 LRTI). Domestic 0% sales give no input-IVA credit (only exports do), so this works like an exemption.",
+  "wholesaleNote": "Natural-state foods are at 0% throughout the chain. Processed food at 15% is taxed B2B with credit.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "The standard rate rose from 12% to 15% on 1 April 2024 (Ley Orgánica para Enfrentar el Conflicto Armado Interno). The executive may set it between 13% and 15%, and temporary 8% holiday rates apply to tourism only. 0%: milk, cheese, yogurt, bread, sugar, panela, salt, cooking oil, margarine, flour, rice, pasta, sausages, canned tuna and sardines. Other processed and elaborated foods are at 15%. Flowers: treatment uncertain (mostly exported at 0%).",
+  "sources": [
+   "https://www.sri.gob.ec/",
+   "https://taxsummaries.pwc.com/ecuador/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "EE",
+  "tax": "käibemaks",
+  "std": 24,
+  "rates": {
+   "produce": 24,
+   "cereals": 24,
+   "meat": 24,
+   "dairy": 24,
+   "eggs": 24,
+   "live": 24,
+   "otherFood": 24,
+   "nonFood": 24
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "No flat-rate scheme; threshold EUR 40,000.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Standard rate rose 22->24% on 1 Jul 2025; food at standard rate (reduced 9%/13% only for books, medicines, accommodation).",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/estonia/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "EG",
+  "tax": "VAT",
+  "std": 14,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 14
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural produce, live animals, fresh meat/fish, eggs, milk are on the exempt list annexed to VAT Law 67/2016; farmers do not charge VAT.",
+  "wholesaleNote": "Wholesale of exempt staples carries no VAT (input VAT not recoverable); processed/packaged items standard-rated at 14%. Agricultural machinery 5%.",
+  "retailIncl": true,
+  "informal": "Huge informal sector; wholesale market (Obour) prices carry no VAT on fresh produce.",
+  "exceptions": "Exempt list includes bread, flour, rice, pulses, sugar, tea, cooking oil, fresh/chilled/frozen meat, poultry, fish, dairy and eggs; coffee, confectionery, juices, processed/packaged products 14%. Cotton, flowers, tobacco taxable (tobacco also schedule/excise).",
+  "sources": [
+   "https://www.eta.gov.eg/",
+   "https://taxsummaries.pwc.com/egypt/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "ES",
+  "tax": "IVA",
+  "std": 21,
+  "rates": {
+   "produce": 4,
+   "cereals": 4,
+   "meat": 10,
+   "dairy": 4,
+   "eggs": 4,
+   "live": 10,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "REAGP (Régimen especial de agricultura, ganadería y pesca): farmer charges no VAT; buyer pays compensation 12% (agriculture/forestry) or 10.5% (livestock/fisheries).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT (MAPA wholesale prices net).",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "4%: bread, flour, milk, cheese, eggs, fruit, vegetables, legumes, tubers, cereals; olive oil 4% from 2025. 0% period ended 2024. Meat, fish, sugar, other oils 10%. Canary Islands use IGIC (7% std, 0-3% food).",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://sede.agenciatributaria.gob.es/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "ET",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 15,
+   "cereals": 0,
+   "meat": 15,
+   "dairy": 0,
+   "eggs": 15,
+   "live": 15,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "exempt",
+  "farmer": "threshold",
+  "farmerNote": "New VAT Proclamation 1341/2024 (Jul 2024) + MoF Directive 1006/2024. Registration threshold ETB 2m; Turnover Tax abolished 2025, sub-threshold businesses pay presumptive income tax only. Smallholders are outside VAT (regional agricultural income tax only), so farm-gate prices carry no VAT.",
+  "wholesaleNote": "Registered wholesalers charge 15% on non-exempt items; exempt cereals/pulses and flours, injera, bread, milk carry no VAT.",
+  "retailIncl": true,
+  "informal": "Most rural market and ECX-linked primary trade is by unregistered traders; local market prices usually without VAT.",
+  "exceptions": "Exempt (Directive 1006/2024): teff, wheat, barley, maize, sorghum, millets, oats, pulses (peas, beans, lentils, soybeans, chickpeas, lupin, grass pea) and their flours; injera, bread, milk. Removed from exemption 2024 → 15%: edible oil, rice, pasta/macaroni, eggs, chicken, animal feed. Treatment of fresh fruit/veg, red meat and live animals not confirmed (set 15%, may be exempt).",
+  "sources": [
+   "https://www.ey.com/en_gl/technical/tax-alerts/ethiopia-issues-directive-to-review-list-of-goods-exempt-from-va",
+   "https://www.ey.com/en_gl/technical/tax-alerts/ethiopia-introduces-new-vat-proclamation-introducing-raft-of-changes",
+   "https://taxsummaries.pwc.com/ethiopia/corporate/other-taxes",
+   "https://ifs.org.uk/publications/survey-ethiopian-tax-system-2025-26"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "FI",
+  "tax": "ALV/moms",
+  "std": 25.5,
+  "rates": {
+   "produce": 13.5,
+   "cereals": 13.5,
+   "meat": 13.5,
+   "dairy": 13.5,
+   "eggs": 13.5,
+   "live": 25.5,
+   "otherFood": 13.5,
+   "nonFood": 25.5
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "No flat-rate scheme; farmers registered above EUR 20,000 (2025) charge 13.5% on food.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Standard 24->25.5% Sep 2024; food and feed 14->13.5% from 1 Jan 2026. Live animals and flowers at standard rate.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/finland/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "FR",
+  "tax": "TVA",
+  "std": 20,
+  "rates": {
+   "produce": 5.5,
+   "cereals": 5.5,
+   "meat": 5.5,
+   "dairy": 5.5,
+   "eggs": 5.5,
+   "live": 10,
+   "otherFood": 5.5,
+   "nonFood": 10
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "Most farmers taxed under the régime simplifié agricole (mandatory above ~EUR 46,000 average receipts); smaller ones may use the remboursement forfaitaire agricole (flat refund 5.59%/4.43% paid by the State).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT. RNM/FranceAgriMer wholesale prices HT.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Confectionery, chocolate (non-plain), margarine/vegetable fats 20%. Live meat animals 10% (horses 20%), cut flowers and plants 10%, raw wool 10%.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://bofip.impots.gouv.fr/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "GA",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 5,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 5,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CGI art. 210-1: unprocessed local farm, livestock, fishing and hunting produce sold by the producer directly to consumers exempt; threshold FCFA 60m.",
+  "wholesaleNote": "LF 2026 moved many staples to 5%; LFR 2026 (17 Jul 2026) restored exemptions for milk products, rice, pasta, salt, oil, imported meat/poultry, sugar.",
+  "retailIncl": true,
+  "informal": "Most local produce sold in markets by producers/small traders: no VAT.",
+  "exceptions": "5%: bread, flour, yeast, eggs (LF 2026). 10%: tinned fruit, fishing equipment etc. Sea fish exempt. Butter/yoghurt/margarine exempt. Live animals not mentioned.",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/gabon-vat-guidelines-indirect-tax",
+   "https://taxsummaries.pwc.com/gabon/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "GB",
+  "tax": "VAT",
+  "std": 20,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 20
+  },
+  "exempt": "zero",
+  "farmer": "taxed",
+  "farmerNote": "Farmers mostly registered and zero-rate food; optional Agricultural Flat Rate Scheme lets them add 4% to sales to registered buyers instead of registering.",
+  "wholesaleNote": "Zero-rated food B2B; AHDB/DEFRA prices net (no VAT anyway).",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Confectionery, crisps, soft drinks, ice cream, hot takeaway 20%. Live food-producing animals zero; flowers, wool, tobacco 20%.",
+  "sources": [
+   "https://www.gov.uk/guidance/food-products-and-vat-notice-70114",
+   "https://www.gov.uk/guidance/agricultural-flat-rate-scheme-vat-notice-70046"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "GE",
+  "tax": "VAT (DGhG)",
+  "std": 18,
+  "rates": {
+   "produce": 18,
+   "cereals": 18,
+   "meat": 18,
+   "dairy": 18,
+   "eggs": 18,
+   "live": 18,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": null,
+  "farmer": "exempt",
+  "farmerNote": "Supply of primary agricultural produce produced in Georgia is exempt without credit (extended to 2028 per our understanding); threshold GEL 100,000.",
+  "wholesaleNote": "Wholesale by registered traders 18%.",
+  "retailIncl": true,
+  "informal": "Bazroba market sellers mostly small farmers outside VAT.",
+  "exceptions": "No reduced food rates. Farmer-level exemption only.",
+  "sources": [
+   "https://taxsummaries.pwc.com/georgia/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "GM",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural and aquaculture products supplied by the producer are exempt; most farmers below registration threshold.",
+  "wholesaleNote": "Basic foods (rice, flour, sugar, milk) exempt; other goods 15% by registered traders.",
+  "retailIncl": true,
+  "informal": "Lumos/markets: most produce sold informally below the VAT threshold, no VAT.",
+  "exceptions": "Exempt basic foods: rice, flour, sugar, milk. Meat, eggs, bread, live animals not explicitly confirmed (assumed exempt as unprocessed produce). Cooking oil and processed food 15%. Agricultural inputs (fertiliser, seed, nets, machinery) exempt.",
+  "sources": [
+   "https://www.gra.gm/domestic-faqs",
+   "https://businessingambia.com/gambia-vat-exempted-goods-and-services"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "GN",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Sales of unprocessed agricultural, livestock and fishery products by producers exempt; TVA registration only above GNF 1bn turnover.",
+  "wholesaleNote": "Basic foodstuffs exempt; other goods 18% when sold by registered traders (> GNF 1bn).",
+  "retailIncl": true,
+  "informal": "Most food sold in informal markets by traders below GNF 1bn: no VAT.",
+  "exceptions": "Exempt basic foodstuffs reportedly include rice, flour, bread, fresh meat/fish, milk; not confirmed from a 2025-26 source.",
+  "sources": [
+   "https://www.grantthornton.global/en/insights/indirect-tax-guide/indirect-tax---Guinea/",
+   "https://quaderno.io/guides/guinea/vat/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "GR",
+  "tax": "FPA",
+  "std": 24,
+  "rates": {
+   "produce": 13,
+   "cereals": 13,
+   "meat": 13,
+   "dairy": 13,
+   "eggs": 13,
+   "live": 13,
+   "otherFood": 13,
+   "nonFood": 24
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Special regime for farmers (Art. 41 VAT Code): exempt farmers get a flat compensation (6% crops/livestock, 4% some) from buyers or state; larger farms normal regime.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": "Laikes agores: farmers with producer licence, many under special regime.",
+  "exceptions": "Most food 13%; some (e.g. certain processed, coffee/cocoa drinks, sugar products) 24%. 30% lower rates on some Aegean islands.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/greece/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "GT",
+  "tax": "IVA",
+  "std": 12,
+  "rates": {
+   "produce": 12,
+   "cereals": 12,
+   "meat": 12,
+   "dairy": 12,
+   "eggs": 12,
+   "live": 12,
+   "otherFood": 12,
+   "nonFood": 12
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Two flat schemes replace the 12% IVA. Pequeño Contribuyente: 5% of gross sales, for sales up to Q150,000 a year. Régimen Especial de Contribuyente Agropecuario (Decreto 7-2019, AG 125-2022): agricultural taxpayers with sales up to Q3M a year pay 5% of gross sales (livestock breeders) or 5% of margin (traders and fatteners), with no income tax. Larger farms pay 12% IVA.",
+  "wholesaleNote": "B2B at 12%, with input credit. There is no food exemption.",
+  "retailIncl": true,
+  "informal": "Art. 7 exempts retail sales of farm products by pequeños contribuyentes in municipal and cantonal markets up to Q100 per sale. Open-market prices therefore carry no IVA, while supermarket prices include 12%.",
+  "exceptions": "No food exemption. Exports are zero-rated.",
+  "sources": [
+   "https://consortiumlegal.com/2022/06/06/guatemala-regimenes-especiales-del-impuesto-al-valor-agregado/",
+   "https://www.deloitte.com/content/dam/Deloitte/gt/Documents/tax/GUATEMALA/Taxnewsletter/181019%20-Tax%20Newsletter-%20decreto%207-2019.pdf",
+   "https://portal.sat.gob.gt/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "GW",
+  "tax": "IVA",
+  "std": 19,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 19
+  },
+  "exempt": "exempt",
+  "farmer": "threshold",
+  "farmerNote": "IVA replaced IGV on 1 Jan 2025. Businesses below FCFA 10m turnover are outside IVA; 10-40m simplified scheme; nearly all farmers below threshold. WAEMU directive exempts unprocessed farm products.",
+  "wholesaleNote": "Registered traders (> FCFA 40m) charge 19%; 10% for some essential goods/imports.",
+  "retailIncl": true,
+  "informal": "Almost all food trade is informal market trade below the FCFA 10m threshold: no IVA.",
+  "exceptions": "Exemption list for food not confirmed; 10% reduced rate applies to unspecified essential goods. Cashew (main export) zero-rated on export.",
+  "sources": [
+   "https://www.vatupdate.com/2025/03/07/guinea-bissaus-vat-implementation-key-features-business-impact/",
+   "https://forbesafricalusofona.com/guine-bissau-comeca-a-pagar-iva-em-janeiro-de-2025-ministerio-das-financas/",
+   "https://kpmg.com/us/en/taxnewsflash/news/2025/02/guinea-bissau-vat-implementation-2025.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "HK",
+  "tax": "none",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "No VAT/GST/sales tax.",
+  "wholesaleNote": "No consumption tax at any stage.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Excise only on tobacco, liquor >30%, hydrocarbon oil.",
+  "sources": [
+   "https://taxsummaries.pwc.com/hong-kong-sar/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "HN",
+  "tax": "ISV",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 15
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Primary agricultural products and the official canasta básica list (about 273 items) are exempt from the 15% ISV. Agricultural inputs, live animals, seeds and feed are exempt for registered producers (Acuerdo 440-2016).",
+  "wholesaleNote": "Exempt basics carry no ISV at any level. Other processed food is taxed at 15%.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "18% on beer, alcohol and tobacco. The canasta básica covers basic grains, rice, beans, maize, flour, bread, tortillas, fresh meat, chicken, eggs, milk, fresh cheese, sugar, cooking oil, salt and ground coffee (exempted 2022). Items not on the list, such as snacks, soft drinks, imported and 'premium' foods, and some white rice grades, are at 15%.",
+  "sources": [
+   "https://taxsummaries.pwc.com/honduras/corporate/other-taxes",
+   "https://www.laprensa.hn/economia/exoneran-del-15-de-isv-nueva-canasta-basica-de-273-productos-en-MELP458657",
+   "https://www.laprensa.hn/economia/entra-en-vigor-exoneracion-del-15-al-sector-agro-AWLP1007997"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "HR",
+  "tax": "PDV",
+  "std": 25,
+  "rates": {
+   "produce": 5,
+   "cereals": 5,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 5,
+   "live": 13,
+   "otherFood": 13,
+   "nonFood": 25
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "No flat-rate scheme; family farms (OPG) below the EUR 60,000 threshold (2025) are outside VAT. Larger farms taxed normally.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": "Green-market (tržnica) sellers are mostly small OPGs below the threshold.",
+  "exceptions": "Since Apr 2023 5%: bread, milk, fresh meat and fish, eggs, fresh fruit and vegetables, edible oils and fats, baby food. Coffee and many processed foods 25%; some foods (e.g. sugar, certain processed) 13%. Live-animal and flour rates not verified.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/croatia/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "HT",
+  "tax": "TCA",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Under the new Code Fiscal (Décret, Le Moniteur Spécial 48-A, 30 Sept 2026, in force 1 Oct 2026), unprocessed agricultural, livestock and fishery products are exempt (art. 181 g). Businesses with turnover below HTG 10 million are below the franchise and cannot charge TCA (art. 193).",
+  "wholesaleNote": "Unprocessed produce is exempt at every level. Processed or imported food is at 10% unless listed. Almost all wholesale is informal.",
+  "retailIncl": true,
+  "informal": "The great majority of food trade is informal and below the HTG 10M franchise, so market prices carry no TCA.",
+  "exceptions": "Processed staples (flour, bread, cooking oil, sugar, milled rice?) may be taxed at 10%. I could not confirm whether milled rice and flour count as 'unprocessed' or appear on another exemption line, so cereals=0 is uncertain. Whether retail prices must include TCA by law is also unconfirmed.",
+  "sources": [
+   "https://lookuptax.com/tax-changes/haiti/code-fiscal-decree-2026-tca",
+   "https://www.lookuptax.com/docs/country/haiti-vat-guidelines-indirect-tax",
+   "https://dgi.gouv.ht/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "HU",
+  "tax": "ÁFA",
+  "std": 27,
+  "rates": {
+   "produce": 27,
+   "cereals": 18,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 5,
+   "live": 5,
+   "otherFood": 27,
+   "nonFood": 27
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Mezőgazdasági különleges jogállású (special status) farmers: no VAT charged, but the buyer pays a 7% compensation surcharge (kompenzációs felár).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT; domestic reverse charge on cereals/oilseeds.",
+  "retailIncl": true,
+  "informal": "Őstermelők at markets often special-status or below threshold.",
+  "exceptions": "5%: pork, poultry, beef (from 2026), fish, eggs, fresh milk, live swine/cattle (verify). 18%: dairy products (cheese), cereal/flour/bread products. Fresh fruit and vegetables 27% - new government planned cut to 5% (announced 2026, not in force at Dec 2026 per available sources).",
+  "sources": [
+   "https://taxsummaries.pwc.com/hungary/corporate/other-taxes",
+   "https://www.freshplaza.com/europe/article/9865716/hungary-plans-to-cut-fruit-and-vegetable-vat-to-5/",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "ID",
+  "tax": "PPN (VAT)",
+  "std": 12,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 11,
+   "nonFood": 11
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Basic necessities/strategic goods (rice, corn, soybeans, meat, fish, eggs, fresh milk, vegetables, fruit, tubers, spices, livestock) have VAT 'dibebaskan' (PP 49/2022) - no VAT, input not creditable. Small businesses below IDR 4.8bn need not be PKP. Optional PPN Besaran Tertentu for certain agricultural goods (PMK 64/2022, ~1.1% effective).",
+  "wholesaleNote": "Since 1 Jan 2025 nominal rate 12% but tax base = 11/12 of price for non-luxury goods (PMK 131/2024), so effective 11%. Exempt staples carry no VAT at wholesale either.",
+  "retailIncl": true,
+  "informal": "Traditional markets (pasar) mostly non-PKP traders selling exempt staples.",
+  "exceptions": "Wheat flour, industrial sugar and MinyaKita cooking oil: 11% effective with 1 pt government-borne (DTP) so consumer burden unchanged; other processed foods 11% effective; 12% full rate only for luxury goods (PPnBM items, e.g. premium rice/meat imports were floated but not enacted). Tobacco has separate excise + VAT.",
+  "sources": [
+   "https://www.pajak.go.id/en/press-releases/pemerintah-terbitkan-aturan-dpp-nilai-lain-dan-besaran-tertentu-ppn",
+   "https://www2.deloitte.com/content/dam/Deloitte/id/Documents/tax/id-tax-alert-jan2025-en.pdf",
+   "https://www.thejakartapost.com/opinion/2024/12/28/analysis-govt-waives-new-vat-for-15-key-commodities-to-ease-impacts"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "IE",
+  "tax": "VAT",
+  "std": 23,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 4.8,
+   "otherFood": 0,
+   "nonFood": 13.5
+  },
+  "exempt": "zero",
+  "farmer": "flat",
+  "farmerNote": "Unregistered flat-rate farmers charge VAT-registered buyers a flat-rate addition of 4.5% (2026; rises to 4.8% in 2027).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Basic food zero-rated, but confectionery, crisps, soft drinks 23%; cakes/biscuits 13.5%. Livestock (live animals) 4.8%. Cut flowers/plants 13.5%.",
+  "sources": [
+   "https://www.agriland.ie/farming-news/budget-2027-farmer-vat-flat-rate-to-increase-to-4-8/",
+   "https://www.revenue.ie/",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "IN",
+  "tax": "GST",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 5
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Agriculturists supplying own produce are not liable to register (s.23 CGST Act); fresh fruit, vegetables, cereals, pulses, meat, fish, eggs, fresh milk, live animals are nil-rated/exempt (no ITC).",
+  "wholesaleNote": "Loose staples nil at every stage. Packaged items B2B at their slab with ITC. After 'GST 2.0' (56th Council, effective 22 Sep 2025) slabs are 0/5/18/40%.",
+  "retailIncl": true,
+  "informal": "Mandis and street vendors sell loose nil-rated produce; APMC market fees/cess (state) are separate from GST.",
+  "exceptions": "Pre-packaged & labelled cereals, flour, pulses (<=25kg) 5% (since Jul 2022), loose = nil. From 22 Sep 2025: UHT milk 5%->nil, paneer/chena nil, Indian breads (roti/paratha/pizza bread) nil, butter/ghee/cheese 12%->5%, nuts/dry fruit 12%->5%; sugar, edible oils, tea, coffee 5%; processed foods mostly 5%. Raw cotton 5% (reverse charge when bought from farmers); tobacco 40% + levies; fresh flowers nil.",
+  "sources": [
+   "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2164670",
+   "https://gstcouncil.gov.in/sites/default/files/2025-09/faq.pdf",
+   "https://pib.gov.in/PressReleasePage.aspx?PRID=2164586"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "IQ",
+  "tax": "none (selective sales tax)",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "No VAT. Federal sales tax applies only to listed items (alcohol/tobacco 300%, cars 15%, travel tickets 15%, mobile/internet recharge 20%, luxury hotels/restaurants 10%).",
+  "wholesaleNote": "No consumption tax on food at wholesale; 2026 measures raised customs tariffs (≈6-30%) on imports, which are embedded in prices, not separable tax.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "VAT has been discussed with the IMF but not enacted as of Dec 2026. Kurdistan Region applies its own fees.",
+  "sources": [
+   "https://taxsummaries.pwc.com/iraq/corporate/other-taxes",
+   "https://www.thenationalnews.com/news/mena/2026/01/08/iraqs-new-taxes-and-customs-tariffs-cause-unrest-among-merchants"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "IR",
+  "tax": "VAT",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "VAT Law 2021 (1400) Art. 9 exempts unprocessed agricultural, livestock, poultry, fishery products and basic foodstuffs; farmers outside VAT.",
+  "wholesaleNote": "Exempt staples carry no VAT at wholesale; processed foods taxed 10%.",
+  "retailIncl": true,
+  "informal": "Bazaars/small shops below registration stages.",
+  "exceptions": "Exempt basic foods include bread, flour, rice, cereals, pulses, sugar, meat, milk, cheese, butter, eggs, edible oil, infant formula; non-basic processed food and tobacco taxed at 10%. Government proposal to raise VAT to 12% for 1405 (2026/27) was rejected by Parliament (Dec 2025); rate stays 10%.",
+  "sources": [
+   "https://www.vatupdate.com/?p=335675",
+   "https://Www.Wikipedia.org/wiki/Taxation_in_Iran"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "IT",
+  "tax": "IVA",
+  "std": 22,
+  "rates": {
+   "produce": 4,
+   "cereals": 4,
+   "meat": 10,
+   "dairy": 4,
+   "eggs": 10,
+   "live": 10,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Regime speciale agricolo (art. 34 DPR 633/72): farmers deduct flat compensation percentages by product (e.g. 2-8.8%); producers with turnover <= EUR 7,000 exempt.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT (ISMEA/CCIAA prices net).",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "4%: bread, flour, pasta, fresh fruit and vegetables, milk, cheese, butter, olive oil. 10%: meat, fish, eggs, sugar, honey, live animals, cut flowers. Coffee roasted 22%.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/italy/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "JO",
+  "tax": "GST (general sales tax)",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 4,
+   "eggs": 0,
+   "live": 4,
+   "otherFood": 4,
+   "nonFood": 16
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Locally produced unprocessed agricultural products sold by farmers are outside/exempt; GST registration threshold JOD 75,000 for goods.",
+  "wholesaleNote": "Same rate schedule at all stages with input credit for registered dealers.",
+  "retailIncl": true,
+  "informal": "Central wholesale markets (Amman) trade produce at 0%/exempt.",
+  "exceptions": "Schedule of reduced rates (0/4/5/10%) per ISTD tables; exempt: bread, sugar, rice, tea, wheat, flour, powdered milk, olive oil. Per 2017 schedule: basic vegetables & potatoes 0%, other vegetables and fresh fruit 4%; fresh red meat 0%, other meats/fish 4%; table eggs 0%; milk/dairy/cheese 4%; vegetable oils 4%; live animals 4%. Several items moved 4%->10% in 2018 reform and some reverted; current per-item schedule not verified.",
+  "sources": [
+   "https://www.istd.gov.jo/AR/List/%D8%AC%D8%AF%D8%A7%D9%88%D9%84_%D8%A7%D9%84%D8%B6%D8%B1%D9%8A%D8%A8%D8%A9_%D8%A7%D9%84%D8%B9%D8%A7%D9%85%D8%A9_%D8%B9%D9%84%D9%89__%D8%A7%D9%84%D9%85%D8%A8%D9%8A%D8%B9%D8%A7%D8%AA",
+   "https://taxsummaries.pwc.com/jordan/corporate/other-taxes",
+   "https://www.sarayanews.com/article/406680"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "KE",
+  "tax": "VAT",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 16,
+   "nonFood": 16
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Live animals, meat, fish, unprocessed milk, fresh eggs, fresh vegetables, fruits, cereals and rice are exempt (First Schedule); farmers' sales carry no VAT. Threshold KES 5m.",
+  "wholesaleNote": "Exempt items traded without VAT (no input credit); zero-rated maize/wheat flour, ordinary bread and processed milk carry 0% with input credit; sugar, cooking oil etc 16%.",
+  "retailIncl": true,
+  "informal": "Open-air/informal markets (e.g. Wakulima) below threshold; KAMIS/WFP market prices carry no VAT on fresh produce.",
+  "exceptions": "Zero-rated: maize & wheat flour, ordinary bread, milk & cream (not concentrated/sweetened). Exempt: locally consumed tea (since Finance Act 2025), oilseeds, cotton seed, pyrethrum. 16%: sugar, edible oil, cheese/butter, processed foods, cut flowers sold locally (exports zero). Finance Acts 2025/2026 made no change to staple foods (tea/coffee packaging zero-rated 2025).",
+  "sources": [
+   "https://www.kra.go.ke/images/publications/List-of-Goods-and-Services-Listed-in-First-and-Second-Schedule-of-the-VAT-Act-TIMS---July-2026.pdf",
+   "https://taxnews.ey.com/news/2025-1498-kenya-enacts-finance-act-2025",
+   "https://www.ey.com/en_gl/technical/tax-alerts/kenya-enacts-finance-act-2026",
+   "https://taxsummaries.pwc.com/kenya/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "KG",
+  "tax": "NDS (VAT)",
+  "std": 12,
+  "rates": {
+   "produce": 12,
+   "cereals": 12,
+   "meat": 12,
+   "dairy": 12,
+   "eggs": 12,
+   "live": 12,
+   "otherFood": 12,
+   "nonFood": 12
+  },
+  "exempt": null,
+  "farmer": "exempt",
+  "farmerNote": "Supply of agricultural products by their producers exempt; plus sales tax.",
+  "wholesaleNote": "Processors/traders charge 12% when registered.",
+  "retailIncl": true,
+  "informal": "Bazaar trade often outside VAT (patent/single tax).",
+  "exceptions": "Sales tax (1-3%) additional. Details not verified for 2026.",
+  "sources": [
+   "https://taxsummaries.pwc.com/kyrgyzstan/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "KH",
+  "tax": "VAT",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 10,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Supplies of unprocessed agricultural products are exempt / VAT state-borne (agricultural incentive regime extended to end-2027); paddy and milled rice VAT state-borne.",
+  "wholesaleNote": "State-borne VAT means no VAT charged to buyer on covered goods; other foods 10% with input credit.",
+  "retailIncl": true,
+  "informal": "Small/medium taxpayers below thresholds dominate fresh markets.",
+  "exceptions": "Prakas on state-borne VAT on basic locally produced food (livestock meat, eggs, fish, seafood, sugar, salt, fish sauce, soy sauce) extended 1 Jan 2026 - 31 Dec 2028; imported and restaurant food not covered. Dairy, cooking oil and other processed foods 10%.",
+  "sources": [
+   "https://www.vatupdate.com/2025/12/02/cambodia-extends-vat-exemption-on-essential-local-food-items-until-2028-to-ease-living-costs",
+   "https://kpmg.com/kh/en/insights/2026/01/technical-update-in-january-2026.html",
+   "https://www.dfdl.com/insights/legal-and-tax-updates/cambodia-prakas-no-948-on-state-borne-value-added-tax-on-basic-food-items-for-daily-life/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "KR",
+  "tax": "VAT",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 10,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "VAT Act Art. 26: unprocessed foodstuffs (agricultural, livestock, fishery, forestry products incl. simple processing such as milling, drying, salting) exempt; domestic unprocessed non-food agricultural products also exempt.",
+  "wholesaleNote": "Exempt foods carry no VAT at any stage (Garak etc. wholesale markets); processed foods 10% with credit.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Rice, fresh meat, fish, eggs, fruit, vegetables, raw milk exempt; simply processed/packaged kimchi, tofu etc. exempt; wheat flour, bread, sterilised/processed milk, cheese, oils, sugar, coffee 10%. Imported non-food agricultural products 10%.",
+  "sources": [
+   "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=266375",
+   "https://taxsummaries.pwc.com/republic-of-korea/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "KZ",
+  "tax": "NDS (VAT)",
+  "std": 16,
+  "rates": {
+   "produce": 16,
+   "cereals": 16,
+   "meat": 16,
+   "dairy": 16,
+   "eggs": 16,
+   "live": 16,
+   "otherFood": 16,
+   "nonFood": 16
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "New Tax Code 2026: VAT 12->16%; threshold cut to KZT 41.48 m; agricultural producers retain reduced VAT payable under special regime (percentage not verified).",
+  "wholesaleNote": "B2B 16% from 2026; price statistics (BNS) wholesale generally net.",
+  "retailIncl": true,
+  "informal": "Bazaars often under simplified regime.",
+  "exceptions": "Reduced 5% (2026)/10% (2027) for medicines/medical; no general reduced food rate known.",
+  "sources": [
+   "https://www.bakermckenzie.com/en/insights/kazakhstan-new-tax-code",
+   "https://taxsummaries.pwc.com/kazakhstan/corporate/significant-developments"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "LA",
+  "tax": "VAT",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 10,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 10
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural products, seeds, fertiliser and agricultural equipment exempt (VAT Law); micro enterprises outside VAT.",
+  "wholesaleNote": "Exempt staples no VAT; processed goods 10% (rate restored from 7% to 10% in 2024).",
+  "retailIncl": true,
+  "informal": "Fresh markets largely micro traders outside VAT.",
+  "exceptions": "Processed food, dairy, oils, sugar 10%; whether fresh meat/eggs count as unprocessed products assumed but not confirmed.",
+  "sources": [
+   "https://taxsummaries.pwc.com/lao-pdr/corporate/other-taxes",
+   "https://www.tilleke.com/insights/laos-reinstates-10-vat-rate"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "LB",
+  "tax": "VAT",
+  "std": 11,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 11,
+   "nonFood": 11
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural products and live animals exempt; farmers outside VAT. Registration threshold LL 5bn (2024 budget law).",
+  "wholesaleNote": "Exempt basic foods no VAT; other goods 11% with input credit.",
+  "retailIncl": true,
+  "informal": "Prices largely quoted in USD; many small traders unregistered.",
+  "exceptions": "Cabinet approved a VAT rise 11%->12% in Feb 2026 to fund public-sector pay; requires parliamentary approval - enactment not confirmed (PwC page reviewed Jul 2026 still shows 11%). Basic foods exempt (bread, flour, rice, fresh meat/fish, milk, eggs); processed foods, sweets, oils taxed.",
+  "sources": [
+   "https://taxsummaries.pwc.com/lebanon/corporate/other-taxes",
+   "https://vatcalc.com/lebanon/lebanon-vat-rise-to-12-feb-2026",
+   "https://www.vatupdate.com/2026/02/26/lebanon-plans-vat-hike-from-11-to-12-pending-parliamentary-approval/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "LK",
+  "tax": "VAT",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "threshold",
+  "farmerNote": "Locally produced unprocessed agricultural, horticultural and fishing products exempt; registration threshold Rs 60m/yr (Rs 15m/quarter), so farmers outside. SSCL 2.5% turnover levy applies to larger businesses separately.",
+  "wholesaleNote": "Exempt local produce no VAT; imported produce and processed goods 18% with input credit.",
+  "retailIncl": true,
+  "informal": "Pola/economic centres dominated by sub-threshold traders.",
+  "exceptions": "Exempt: local unprocessed produce, local rice, rice flour and bread, wheat and wheat flour, infant milk powder; locally produced liquid milk (>=50% fresh milk) and yoghurt exempt from 11 Apr 2025 (VAT Amendment Act 4/2025). Imported fruit/veg, sugar, oils, tea, processed foods 18%. Eggs/meat/live animals assumed within unprocessed-produce exemption - not confirmed.",
+  "sources": [
+   "https://www.treasury.gov.lk/api/file/e041d337-0a8f-45b7-8e35-faaef11b37c0",
+   "https://assets.kpmg.com/content/dam/kpmg/lk/pdf/kpmg-tax-news/2025/april-2025/Tax-Flash-News-Value-Added-Tax-Amendment-Act-No-04-of-2025.pdf",
+   "https://www.adaderana.lk/news/107501/vat-exempted-on-locally-produced-milk-and-yogurt-digital-services-and-traders-face-new-tax-changes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "LR",
+  "tax": "GST",
+  "std": 13,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 13,
+   "nonFood": 13
+  },
+  "exempt": "exempt",
+  "farmer": "none",
+  "farmerNote": "GST is a single-stage tax on importers/manufacturers and certain services; farmers' sales of unprocessed produce are outside GST.",
+  "wholesaleNote": "GST raised 12% -> 13% on 1 May 2026; charged at import/manufacture, not on each trade level.",
+  "retailIncl": true,
+  "informal": "Food mostly sold informally in markets; no GST at retail level beyond tax embedded in imported/manufactured goods.",
+  "exceptions": "VAT replaces GST from 1 Jan 2027 (rate reported 15% by PwC, 18% by other sources; threshold USD 20,000). Rice and unprocessed local produce assumed GST-free — not confirmed.",
+  "sources": [
+   "https://taxsummaries.pwc.com/republic-of-liberia/corporate/other-taxes",
+   "https://vatcalc.com/liberia/liberia-gst-increase-to-13-may-2026"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "LS",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 15,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 15,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "zero",
+  "farmer": "threshold",
+  "farmerNote": "Most farmers below the VAT registration threshold (≈M850k); registered farmers charge 0% on zero-rated staples. Agricultural inputs zero-rated.",
+  "wholesaleNote": "B2B at item rate; zero-rated staples with input credit.",
+  "retailIncl": true,
+  "informal": "Street/market vendors largely unregistered.",
+  "exceptions": "Zero-rated basic foods include maize, maize meal, sorghum, wheat flour, bread, beans/peas/lentils, fresh fruit & vegetables, fresh milk, eggs (list not verified 2025-2026). Meat and live animals assumed 15%.",
+  "sources": [
+   "https://www.rsl.org.ls/",
+   "https://taxsummaries.pwc.com/lesotho/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "LT",
+  "tax": "PVM",
+  "std": 21,
+  "rates": {
+   "produce": 21,
+   "cereals": 21,
+   "meat": 21,
+   "dairy": 21,
+   "eggs": 21,
+   "live": 21,
+   "otherFood": 21,
+   "nonFood": 21
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Unregistered farmers can claim a flat-rate compensation (6%) on sales of agricultural products to VAT payers.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": "Market sales by small farmers usually without VAT.",
+  "exceptions": "No reduced food rate.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/lithuania/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "LU",
+  "tax": "TVA",
+  "std": 17,
+  "rates": {
+   "produce": 3,
+   "cereals": 3,
+   "meat": 3,
+   "dairy": 3,
+   "eggs": 3,
+   "live": 3,
+   "otherFood": 3,
+   "nonFood": 14
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Flat-rate farmers' scheme (régime forfaitaire): farmers apply a flat rate to sales to taxable buyers and keep it.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Food 3%; flowers/plants 14% or 8%; live animals 3% (verify). Std rate 17%.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "LV",
+  "tax": "PVN",
+  "std": 21,
+  "rates": {
+   "produce": 12,
+   "cereals": 12,
+   "meat": 21,
+   "dairy": 12,
+   "eggs": 12,
+   "live": 21,
+   "otherFood": 21,
+   "nonFood": 21
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Farmers below EUR 50,000 can use the special agricultural regime (compensation charged by buyer, ~14%); larger taxed normally. Reverse charge on grain.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "From 1 Jan 2026 fresh fruit, berries and vegetables typical to Latvia 12% (permanent; bananas/citrus 21). Pilot 1 Jul 2026-30 Jun 2027: all bread, fresh (non-UHT) milk, fresh/chilled poultry, fresh eggs 12%. Other meat, cheese 21%.",
+  "sources": [
+   "https://www.vatupdate.com/2026/03/06/latvia-cuts-vat-on-basic-foods-and-permanently-reduces-tax-for-local-produce-in-2026/",
+   "https://www.ptac.gov.lv/en/article/12-vat-rate-apply-basic-food-products-1-july-consumers-will-be-able-recognise-fair-vat-reducers-special-sticker",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "LY",
+  "tax": "none",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "Libya has no VAT or general sales tax.",
+  "wholesaleNote": "No VAT; import duties/service fees only.",
+  "retailIncl": true,
+  "informal": "",
+  "exceptions": "No consumption tax; food prices partly subsidised.",
+  "sources": [
+   "https://taxsummaries.pwc.com/libya/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "MD",
+  "tax": "TVA",
+  "std": 20,
+  "rates": {
+   "produce": 8,
+   "cereals": 8,
+   "meat": 8,
+   "dairy": 8,
+   "eggs": 8,
+   "live": 8,
+   "otherFood": 20,
+   "nonFood": 20
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "Unprocessed agricultural products (plant and animal) supplied by producers at 8%; 2027 reform discussed (tiered rates) but not in force.",
+  "wholesaleNote": "Producer-to-processor sales 8%; prices quoted in MDL incl/excl VAT vary.",
+  "retailIncl": true,
+  "informal": "Peasant markets mostly informal.",
+  "exceptions": "8% reduced: bread and bakery, milk and dairy, eggs and poultry meat, unprocessed phyto- and zoo-technical products. Other processed food 20%. Verify exact coverage for 2026.",
+  "sources": [
+   "https://taxsummaries.pwc.com/moldova/corporate/other-taxes",
+   "https://logos-pres.md/en/news/eggs-and-chicken-meat-will-be-subject-to-an-8-per-cent-vat-rate/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "MG",
+  "tax": "TVA",
+  "std": 20,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 20,
+   "nonFood": 20
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural, livestock and fishery products sold by producers are exempt (CGI); rice (paddy and milled) exempt. Below the threshold businesses pay the impôt synthétique instead of TVA.",
+  "wholesaleNote": "Exempt staples traded without TVA; processed foods 20%.",
+  "retailIncl": true,
+  "informal": "Food markets (tsena) almost entirely informal.",
+  "exceptions": "Exempt list (rice, bread? milk, salt, unprocessed produce) not confirmed from a 2025-2026 source; vanilla, cloves, lychees mainly export (zero-rated).",
+  "sources": [
+   "https://www.impots.mg/",
+   "https://taxsummaries.pwc.com/madagascar/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "ML",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "WAEMU directive: sales of unprocessed agricultural, livestock and fishery products by producers exempt; farmers under impôt synthétique, outside TVA.",
+  "wholesaleNote": "TVA charged only by real-regime traders (>= FCFA 50m). Reduced 5% exists for some goods (e.g. inputs/equipment).",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "Exempt staples traditionally: rice, millet, maize, sorghum, fonio, fresh milk, bread, fresh meat/fish. Not confirmed from a 2025-26 source.",
+  "sources": [
+   "https://grantthornton.global/en/insights/indirect-tax-guide/indirect-tax---Mali",
+   "https://www.scribd.com/document/618906142/pwc-vat-in-africa-2022"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "MM",
+  "tax": "Commercial Tax",
+  "std": 5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 5
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Commercial tax exempt list (Union Tax Law) covers paddy/rice, vegetables, fruit, flowers, fresh meat and fish, eggs and other basic agricultural produce; small businesses below MMK 50m-ish threshold outside CT.",
+  "wholesaleNote": "5% CT on taxable goods with input set-off; exempt staples none.",
+  "retailIncl": true,
+  "informal": "Most food trade informal.",
+  "exceptions": "2026 Union Tax Law keeps CT at 5% (EVs removed from exempt list); processed foods, oils, sugar 5%; tobacco/cheroots higher specific rates. Per-item exemption list not verified from 2026 law text.",
+  "sources": [
+   "https://www.dfdl.com/insights/legal-and-tax-updates/myanmar-key-changes-under-myanmars-2026-union-tax-law/",
+   "https://taxsummaries.pwc.com/myanmar/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "MN",
+  "tax": "VAT",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 10,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 0
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "VAT Law: domestically grown cereals, potatoes, vegetables, fruits, berries, fodder; domestically produced flour, milk/dairy, meat; raw livestock products (wool, cashmere, hides) and livestock sold by herders exempt. Registration MNT 50m.",
+  "wholesaleNote": "Imported food and processed goods 10% with input credit.",
+  "retailIncl": true,
+  "informal": "Herders/market traders outside VAT.",
+  "exceptions": "Exemptions apply to domestic production only - imported equivalents 10%. Eggs not on exempt list (assumed 10%). Exemption list not verified against 2025-26 amendments.",
+  "sources": [
+   "https://taxsummaries.pwc.com/mongolia/corporate/other-taxes",
+   "https://pwc.com/mn/en/tax_alerts/pdf/tax_alert_en_07_2024.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "MR",
+  "tax": "TVA",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 16,
+   "live": 16,
+   "otherFood": 16,
+   "nonFood": 16
+  },
+  "exempt": "exempt",
+  "farmer": "threshold",
+  "farmerNote": "Registration threshold MRU 3m; most herders and farmers below it. Fresh produce and meat exempt (CGI art. 215).",
+  "wholesaleNote": "Exempt staples traded VAT-free; others 16% (telecoms 18%).",
+  "retailIncl": true,
+  "informal": "Livestock and produce markets are largely informal, below the MRU 3m threshold.",
+  "exceptions": "CGI art. 215: exempt domestic milk, pasta, couscous, rice, flour, biscuits, bread; fresh/dried/salted vegetables, meat, fish, shellfish, fresh fruit. Sugar, cooking oil, live livestock and eggs not listed (assumed 16%; live animals likely outside VAT in practice).",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/mauritania-vat-guidelines-indirect-tax",
+   "https://taxsummaries.pwc.com/mauritania/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "MT",
+  "tax": "VAT",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Supplies of unprocessed food are exempt with credit (zero-rated); small farmers registered under Art. 11 (exempt without credit).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT; Pitkali produce market commissions separate.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Food for human consumption exempt with credit, excluding confectionery, pre-cooked/ready meals, drinks (18%). Live food animals, flowers unverified.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "MW",
+  "tax": "VAT",
+  "std": 16.5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 16.5,
+   "nonFood": 16.5
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural produce, live animals, fresh meat, fish, eggs, maize and maize flour, rice exempt under the VAT Act First Schedule; smallholders also below threshold (MWK 25m).",
+  "wholesaleNote": "Exempt staples without VAT; processed foods 16.5%.",
+  "retailIncl": true,
+  "informal": "ADMARC/informal markets: no VAT.",
+  "exceptions": "Some items (milk, bread?) may be zero-rated rather than exempt; sugar, cooking oil, tobacco 16.5%. Not verified 2025-2026.",
+  "sources": [
+   "https://www.mra.mw/",
+   "https://taxsummaries.pwc.com/malawi/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "MY",
+  "tax": "SST (sales tax)",
+  "std": 10,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 10
+  },
+  "exempt": "exempt",
+  "farmer": "none",
+  "farmerNote": "Single-stage sales tax on manufacturers/importers only; farmers selling unprocessed produce are not manufacturers - no tax.",
+  "wholesaleNote": "No sales tax at wholesale/retail stages (single-stage at manufacture/import, embedded in price). Rates 0/5/10% after 1 Jul 2025 targeted revision.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "1 Jul 2025 expansion: basic foods remain exempt (fresh vegetables, local fruits, rice, eggs, meat, livestock, poultry, fish, fresh milk, cooking oil, refined sugar, flour); salmon, king crab, cod, imported premium items moved to 5%; imported fruits initially 5% then exempted after feedback; cheese, jam 5%; non-essential goods 5-10%. Tobacco 10% + excise.",
+  "sources": [
+   "https://mof.gov.my/portal/en/news/press-release/targeted-revision-of-sales-tax-rate-and-expansion-of-service-tax-scope-effective-1-july-2025",
+   "https://mof.gov.my/portal/en/news/press-release/revision-to-the-expanded-sales-tax-and-service-tax-take-into-account-public-and-industry-feedback",
+   "https://www.thomsonreuters.com/en-us/help/onesource-global-trade/regulatory-insights/2025/july-2nd/malaysias-targeted-revision-of-sales-tax.html",
+   "https://www.freshplaza.com/asia/article/9745616/malaysia-exempts-imported-fruits-from-sales-and-service-tax"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "MZ",
+  "tax": "IVA",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 16,
+   "live": 16,
+   "otherFood": 16,
+   "nonFood": 16
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "IVA standard rate 16% since 2023 (Lei 22/2022, from 17%). Basic food goods listed in the CIVA exemption annex (rice, bread, maize grain & flour, wheat, fresh/powdered milk, iodised salt, beans, potatoes, tomato, onion, fresh/frozen fish e.g. carapau, etc.) are exempt; smallholders also outside IVA (ISPC simplified tax).",
+  "wholesaleNote": "Exempt staples traded without IVA; others 16%. A reduced 5% rate applies to some sectors (hospitals, schools, water).",
+  "retailIncl": true,
+  "informal": "Most market trade informal.",
+  "exceptions": "Temporary exemptions for sugar, edible oil and soap were extended to end-2025 – status in 2026 not confirmed (assumed 16%). Eggs, meat and live animals assumed 16% unless on annex.",
+  "sources": [
+   "https://www.at.gov.mz/",
+   "https://taxsummaries.pwc.com/mozambique/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "NA",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 15,
+   "cereals": 0,
+   "meat": 15,
+   "dairy": 0,
+   "eggs": 15,
+   "live": 15,
+   "otherFood": 0,
+   "nonFood": 15
+  },
+  "exempt": "zero",
+  "farmer": "taxed",
+  "farmerNote": "Registered farmers (mandatory above N$1m per PwC; older sources N$500k) charge VAT at item rate; fresh produce taxed 15%. Input VAT on farm inputs reclaimable.",
+  "wholesaleNote": "B2B at item rate; zero-rated staples with input credit.",
+  "retailIncl": true,
+  "informal": "Informal markets (e.g. Oshakati open market) largely unregistered.",
+  "exceptions": "Zero-rated (Schedule III): maize grain & meal, mahangu grain & flour, bread flour, cake flour, bread, fresh & dried beans, sunflower oil, animal fat, sugar (zero-rating under review Oct 2026), fresh milk. Fresh fruit & vegetables are standard-rated 15% (NAB 2025). Meat, eggs 15%.",
+  "sources": [
+   "https://www.nab.com.na/wp-content/uploads/2025/10/The-Impact-of-VAT-on-the-Cost-of-Fresh-Fruits-and-Vegetables-in-Namibia.pdf",
+   "https://taxsummaries.pwc.com/namibia,-republic-of/corporate/other-taxes",
+   "https://allafrica.com/stories/202610230337.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "NE",
+  "tax": "TVA",
+  "std": 19,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 10,
+   "nonFood": 19
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "WAEMU directive: unprocessed agricultural/livestock/fishery products sold by producers exempt.",
+  "wholesaleNote": "19% standard; 10% reduced rate for certain goods/services; staples exempt.",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "Reduced 10% scope not confirmed (assumed for some processed local foods). Staple list (millet, sorghum, rice, maize, milk) not confirmed from a 2025-26 source.",
+  "sources": [
+   "https://www.aaptaxlaw.com/World-Taxes/niger-tax-rates-iuts-corporate-tax-vat-withholding-tax.html",
+   "https://cms.law/fr/fra/legal-updates/lois-de-finances-2026-en-afrique-de-l-ouest-et-centrale"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "NG",
+  "tax": "VAT",
+  "std": 7.5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 7.5
+  },
+  "exempt": "zero",
+  "farmer": "zero",
+  "farmerNote": "Nigeria Tax Act 2025 (in force 1 Jan 2026): basic food items and live cattle, goats, sheep, poultry are zero-rated (previously exempt); small companies (turnover <= N100m) need not charge VAT.",
+  "wholesaleNote": "Zero-rated basic food traded at 0% with input VAT recoverable; processed non-basic food 7.5%.",
+  "retailIncl": true,
+  "informal": "Open markets dominated by small traders outside VAT; with zero-rating, staple prices carry no VAT anyway.",
+  "exceptions": "'Basic food items' covers agricultural/aquatic produce, bread, cereals, cooking oils, fish, flour, fruit, raw meat, poultry, milk, nuts, pulses, roots, salt, vegetables, water. VAT (Modification) Order 2026 extends relief to ~900 HS codes from 1 Jan 2027. Sugar/confectionery, beverages and other processed food likely 7.5%.",
+  "sources": [
+   "https://www.ey.com/en_gl/technical/tax-alerts/nigeria-tax-act-2025-has-been-signed-highlights",
+   "https://www.mondaq.com/nigeria/tax-authorities/1793598/examination-of-the-value-added-tax-provisions-under-the-nigeria-tax-act-2025",
+   "https://allafrica.com/stories/202612020256.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "NI",
+  "tax": "IVA",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 15
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Art. 127 of the Ley de Concertación Tributaria (Ley 822) and the Ministry's lista taxativa exempt unprocessed agricultural products, live animals (except pets) and the basic basket. Small producers may also use the cuota fija regime.",
+  "wholesaleNote": "Exempt goods carry no IVA at any level. Processed food outside the lista taxativa is at 15% with input credit.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Exempt basket: rice, beans, maize, sorghum, sugar, cooking oil, eggs, milk, cheese and quesillo, certain cuts of beef, pork and chicken, fresh fish, bread, tortilla, ground coffee, salt, fresh fruit and vegetables. Higher-value cuts and processed or 'premium' items are at 15%. Exports are at 0%.",
+  "sources": [
+   "https://nicaragua.justia.com/nacionales/acuerdos-ministeriales/lista-taxativa-de-bienes-o-mercancias-exentas-del-pago-del-iva-comprendidas-en-el-art-127-de-la-ley-de-concertacion-tributaria/gdoc",
+   "https://www.ey.com/es_ce/technical/tax/tax-alerts/nicaragua-el-ministerio-de-hacienda-actualiza-las-listas-taxativas",
+   "https://faolex.fao.org/docs/pdf/nic163794.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "NL",
+  "tax": "btw",
+  "std": 21,
+  "rates": {
+   "produce": 9,
+   "cereals": 9,
+   "meat": 9,
+   "dairy": 9,
+   "eggs": 9,
+   "live": 9,
+   "otherFood": 9,
+   "nonFood": 9
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "Landbouwregeling abolished 1 Jan 2018; farmers taxed normally (KOR small-business exemption < EUR 20,000).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Food, live animals, flowers and plants 9%; alcohol and tobacco 21; non-alcoholic drinks 9.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://www.belastingdienst.nl/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "NP",
+  "tax": "VAT",
+  "std": 13,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 13,
+   "nonFood": 13
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Schedule 1 VAT Act 2052 Group 1 'basic agricultural products' exempt: rice, wheat, cereal flours, fresh vegetables, fruit, live animals, meat, fish, eggs, fresh milk.",
+  "wholesaleNote": "Exempt staples no VAT at any stage; taxed goods 13% with credit. Registration threshold NPR 5m (goods).",
+  "retailIncl": true,
+  "informal": "Haat bazaars and small traders unregistered.",
+  "exceptions": "Packaged/processed foods, sugar, edible oil, tea (except green tea), dairy products like cheese/ghee 13%. Meat/fish/eggs/milk entries not confirmed from schedule text (truncated). Raw cotton/wool treatment unverified.",
+  "sources": [
+   "https://nepallaws.com/Laws/value-added-tax-act-2052/schedule-1-relating-to-sub-section-3-of-section-5-of-value-added-tax-act-2052-1996/list-of-vat-exempt-goods-and-services/",
+   "https://www.ird.gov.np/public/pdf/728257867.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "PA",
+  "tax": "ITBMS",
+  "std": 7,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 7
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Sales of agricultural products by producers and sales of food products are exempt from ITBMS.",
+  "wholesaleNote": "Food is exempt at every level.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Food is exempt except soft drinks and sugary drinks, candy and confectionery, and some prepared foods. Restaurant meals are at 7%, alcohol at 10% and tobacco at 15%. Flowers and plants for ornamental use are at 7%.",
+  "sources": [
+   "https://taxsummaries.pwc.com/panama/corporate/other-taxes",
+   "https://dgi.mef.gob.pa/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "PE",
+  "tax": "IGV",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 4,
+   "meat": 18,
+   "dairy": 18,
+   "eggs": 18,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "IGV is 16% plus the 2% Impuesto de Promoción Municipal. Appendix I of the IGV law exempts fresh fruit and vegetables, potatoes and tubers, dry pulses, cereal grains, paddy rice, raw milk, most live animals, fresh fish for direct human consumption and raw cotton. The exemptions were extended to 31 Dec 2028 by a law in force from 1 Jan 2026. Farmers selling these goods charge no IGV. Small farmers may use the Nuevo RUS (flat monthly quota).",
+  "wholesaleNote": "Appendix I goods are exempt at all stages. Milled rice pays IVAP at 4% instead of IGV. Meat, eggs and processed dairy are taxed B2B at 18% with credit.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "cereals=4 reflects milled rice under IVAP 4%. Bread, wheat flour and pasta are at 18%, while unprocessed grain is exempt. Fresh fish for direct consumption is exempt, but meat (beef, chicken, pork) is at 18%. Eggs are at 18% (only hatching eggs are in Appendix I). Raw milk is exempt, while pasteurised milk and cheese are at 18%. Restaurants and hotels at micro-enterprise level have a temporarily reduced IGV (Ley 31556).",
+  "sources": [
+   "https://www.sunat.gob.pe/legislacion/igv/ley/apendiceI.pdf",
+   "https://elperuano.pe/noticia/286074-congreso-comision-permanente-prorroga-hasta-el-2028-exoneracion-del-igv-e-isc-a-bienes-y-servicios",
+   "https://orientacion.sunat.gob.pe/node/1738"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "PH",
+  "tax": "VAT",
+  "std": 12,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 12,
+   "nonFood": 12
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Sec. 109(A) NIRC: sale/import of agricultural and marine food products in original state (incl. ordinarily pre-processed: milled rice, dried/salted), livestock and poultry for food exempt. Also VAT threshold PHP 3m.",
+  "wholesaleNote": "Exempt at all stages for original-state food; processed food 12% with input credit.",
+  "retailIncl": true,
+  "informal": "Wet markets sell exempt products.",
+  "exceptions": "Rice, corn grits, fresh meat/fish, eggs, fresh fruit/veg (incl. imported), raw cane sugar exempt; flour, bread, refined sugar, cooking oil, processed/powdered milk, coffee 12%. Non-food agricultural products (tobacco, cotton, flowers) 12%. Fertiliser, seeds, feeds exempt.",
+  "sources": [
+   "https://lawphil.net/statutes/repacts/ra2024/ra_12066_2024.html",
+   "https://www.fas.usda.gov/data/philippines-all-imported-fresh-fruits-and-vegetables-now-vat-free",
+   "https://issuances-library.senate.gov.ph/sites/default/files/2023-02/ra%252010864.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "PK",
+  "tax": "Sales tax (GST)",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Sixth Schedule Sales Tax Act exempts fresh fruit & vegetables, wheat, flour, rice, pulses, live animals, fresh meat, fresh/loose milk, eggs, fish. Agriculture outside federal sales tax.",
+  "wholesaleNote": "18% standard for registered businesses; +4% further tax on supplies to unregistered persons. Exempt staples no tax.",
+  "retailIncl": true,
+  "informal": "Mandis and loose-milk sellers untaxed.",
+  "exceptions": "UHT/packaged milk and infant formula moved to 18% (FY2024-25); sugar, edible oil/ghee, tea 18%; Third-Schedule branded goods taxed on printed retail price. FY2026-27 budget kept 18% and added wheat & rice bran to exemptions. Provincial sales tax on services separate. Raw cotton/tobacco taxed.",
+  "sources": [
+   "https://fbr.gov.pk/Budget2026-27/SalientFeatures/Salient-Feature.pdf",
+   "https://www.vatupdate.com/2025/08/25/fbr-announces-revised-sales-tax-rates-and-provisions-for-2025-26-fiscal-year",
+   "https://propakistani.pk/2026/06/23/here-are-the-major-changes-in-the-new-budget/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "PL",
+  "tax": "VAT",
+  "std": 23,
+  "rates": {
+   "produce": 5,
+   "cereals": 5,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 5,
+   "live": 8,
+   "otherFood": 5,
+   "nonFood": 8
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Rolnik ryczałtowy (Art. 115-118 VAT Act): flat-rate farmer is VAT-exempt and receives a 7% flat-rate refund (zwrot ryczałtowy) added by the buyer.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": "Bazaar sales by farmers exempt.",
+  "exceptions": "5%: basic food incl. fresh produce, meat, dairy, eggs, bread, oils, sugar. Coffee, sweets with cocoa partially 8/23%. Live animals and flowers 8% (verify).",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/poland/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "PS",
+  "tax": "VAT",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 16,
+   "meat": 16,
+   "dairy": 16,
+   "eggs": 16,
+   "live": 0,
+   "otherFood": 16,
+   "nonFood": 16
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "All businesses must register (no threshold) under Decree-Law 26/2024 (in force 1 Jul 2025), but locally produced unprocessed fruit/veg and farmer sales are traditionally exempt.",
+  "wholesaleNote": "16% B2B with input credit; customs union with Israel (Paris Protocol) - imports clear at Israeli rate 18% then cleared revenue transferred.",
+  "retailIncl": true,
+  "informal": "Large informal market; much produce sold by unregistered farmers.",
+  "exceptions": "Treatment of fresh produce and other basic foods under the new 2024 decree-law not confirmed from source; Council of Ministers may set different rates.",
+  "sources": [
+   "https://www.deloitte.com/content/dam/assets-shared/docs/services/tax/2026/dttl-tax-palestinianterritorieshighlights-2026.pdf",
+   "https://www.aman-palestine.org/en/activities/28457.html",
+   "https://taxsummaries.pwc.com/palestinian-territories/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "PT",
+  "tax": "IVA",
+  "std": 23,
+  "rates": {
+   "produce": 6,
+   "cereals": 6,
+   "meat": 6,
+   "dairy": 6,
+   "eggs": 6,
+   "live": 6,
+   "otherFood": 13,
+   "nonFood": 13
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Regime forfetário dos produtores agrícolas: 6% compensation from buyer; very small farmers exempt (Art. 53).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": "Feiras: small producers mostly exempt.",
+  "exceptions": "Mainland rates; Madeira 22/12/5, Azores 16/9/4. 2023 0% basket ended Jan 2024. 6% list: bread, cereals, meat, fish, milk, eggs, fruit, veg, olive oil, live animals. Wine and some processed food 13%.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/",
+   "https://taxsummaries.pwc.com/portugal/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "RO",
+  "tax": "TVA",
+  "std": 21,
+  "rates": {
+   "produce": 11,
+   "cereals": 11,
+   "meat": 11,
+   "dairy": 11,
+   "eggs": 11,
+   "live": 11,
+   "otherFood": 11,
+   "nonFood": 21
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "Special farmers scheme exists but rarely used; most small farmers sell with a 'certificat de producător' below the RON 395,000 threshold - no VAT.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT; domestic reverse charge on cereals/technical crops.",
+  "retailIncl": true,
+  "informal": "Peasant-market (piaţă) prices from certificate-holding farmers carry no VAT.",
+  "exceptions": "From 1 Aug 2025 standard 19->21%; 5% and 9% merged into 11%. Food 11% except foods with >=10g sugar/100g, juices, alcohol, supplements 21%. Live domestic animals and birds 11%. Fertilisers/pesticides 11%.",
+  "sources": [
+   "https://www.ey.com/en_gl/technical/tax-alerts/romanian-tax-changes-introduced-by-new-fiscal-and-budgetary-measures",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "RW",
+  "tax": "VAT",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural and livestock products and milk are exempt (VAT law Annex). Threshold RWF 20m/yr. 2025 tax reforms (Law 009/2025 on VAT exemption list) removed several exemptions (mainly ICT, some inputs) but kept basic unprocessed food exempt.",
+  "wholesaleNote": "Exempt staples traded without VAT; processed foods 18%.",
+  "retailIncl": true,
+  "informal": "Rural markets largely informal.",
+  "exceptions": "2025 reform details on food not verified (WebFetch budget exhausted).",
+  "sources": [
+   "https://www.rra.gov.rw/fileadmin/user_upload/VAT__EN_2025.pdf",
+   "https://www.ey.com/en_gl/technical/tax-alerts/rwanda-introduces-numerous-tax-changes",
+   "https://pwc.com/rw/en/assets/pdf/tax-alert-tax-policy-reforms-2025.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "SD",
+  "tax": "VAT",
+  "std": 17,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 17,
+   "nonFood": 17
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed agricultural and livestock products, bread, wheat flour, milk exempt; war since April 2023 has collapsed formal tax collection.",
+  "wholesaleNote": "Exempt staples without VAT; others 17%.",
+  "retailIncl": true,
+  "informal": "Almost all food trade is informal/conflict-disrupted; WFP market prices carry no effective VAT.",
+  "exceptions": "Rates/exemptions not confirmed from 2025-2026 source.",
+  "sources": [
+   "https://taxsummaries.pwc.com/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "SE",
+  "tax": "moms",
+  "std": 25,
+  "rates": {
+   "produce": 6,
+   "cereals": 6,
+   "meat": 6,
+   "dairy": 6,
+   "eggs": 6,
+   "live": 25,
+   "otherFood": 6,
+   "nonFood": 25
+  },
+  "exempt": null,
+  "farmer": "taxed",
+  "farmerNote": "No flat-rate scheme; farmers registered above SEK 120,000 charge the food rate.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Temporary food VAT cut 12->6% from 1 Apr 2026 until 31 Dec 2027 (food and bottled water; restaurants stay 12%). Live animals and flowers 25%.",
+  "sources": [
+   "https://verksamt.se/en/news/temporarily-reduced-vat-food",
+   "https://kpmg.com/us/en/taxnewsflash/news/2026/04/sweden-temporary-reduced-vat-rate-food-bottled-water.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "SI",
+  "tax": "DDV",
+  "std": 22,
+  "rates": {
+   "produce": 9.5,
+   "cereals": 9.5,
+   "meat": 9.5,
+   "dairy": 9.5,
+   "eggs": 9.5,
+   "live": 9.5,
+   "otherFood": 9.5,
+   "nonFood": 9.5
+  },
+  "exempt": null,
+  "farmer": "flat",
+  "farmerNote": "Flat-rate farmers (pavšalisti) charge 8% compensation to VAT-registered buyers.",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Food, live animals, plants/flowers 9.5%; 5% for books etc.",
+  "sources": [
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "SK",
+  "tax": "DPH",
+  "std": 23,
+  "rates": {
+   "produce": 5,
+   "cereals": 5,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 5,
+   "live": 23,
+   "otherFood": 19,
+   "nonFood": 23
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "No flat-rate scheme; threshold EUR 50,000 (from 2025).",
+  "wholesaleNote": "B2B at the category rate, input VAT deductible by registered buyers; official EU/national wholesale and producer price statistics are quoted net of VAT",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "From 1 Jan 2025: standard 20->23%, 19% for other food and restaurants, 5% for basic food (meat, fish, milk, bread, fruit, vegetables). Egg, flour and live animal rates not verified.",
+  "sources": [
+   "https://www.dlapiper.com/en/insights/publications/2024/10/changes-in-value-added-tax-rates-in-slovakia",
+   "https://ec.europa.eu/taxation_customs/tedb/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "SL",
+  "tax": "GST",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 15,
+   "live": 0,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "exempt",
+  "farmer": "threshold",
+  "farmerNote": "Registration threshold SLE 500,000; nearly all farmers below. Live animals, raw rice, raw fish exempt.",
+  "wholesaleNote": "Exempt: live animals, raw rice, bulk wheat & wheat flour, baby milk, raw fish (processed/packaged fish excluded from 1 Jan 2026), locally produced edible vegetable oils.",
+  "retailIncl": true,
+  "informal": "Most food sold informally in markets below the GST threshold.",
+  "exceptions": "Fresh local produce and fresh meat assumed outside GST via threshold/unprocessed status (not explicitly in exempt schedule). Finance Act 2026 narrowed water and fish exemptions.",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/sierra-leone-gst-guidelines-indirect-tax",
+   "https://lookuptax.com/tax-changes/sierra-leone/zero-rated-schedule-revision-2026"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "SN",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CGI art. 361-3: unprocessed basic foodstuffs listed by arrêté exempt; individuals up to FCFA 50m turnover under CGU, outside TVA.",
+  "wholesaleNote": "No general threshold for companies; listed staples exempt, other food 18%.",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "Exempt list fixed by arrêté (not read): traditionally rice, millet, maize, sorghum, fresh vegetables/fruits, fresh meat/fish, eggs, local milk, bread. Pasteurised milk benefits from art. 380 (deduction right kept). 10% only for tourism accommodation. Agri inputs exempt until 31 Dec 2026.",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/senegal-vat-guidelines-indirect-tax",
+   "https://taxsummaries.pwc.com/senegal/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "SO",
+  "tax": "sales tax",
+  "std": 5,
+  "rates": {
+   "produce": 5,
+   "cereals": 5,
+   "meat": 5,
+   "dairy": 5,
+   "eggs": 5,
+   "live": 5,
+   "otherFood": 5,
+   "nonFood": 5
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "Federal Government of Somalia introduced a 5% sales tax on goods and services from 18 Aug 2024, added to customer invoices; in practice collected from formal/larger businesses in Mogadishu. Farmers are not in scope in practice. Somaliland and Puntland run separate regimes.",
+  "wholesaleNote": "Sales tax at 5% on invoiced sales; no input credit mechanism (not a VAT).",
+  "retailIncl": false,
+  "informal": "Most food is traded informally (livestock markets, open markets) where no sales tax is charged.",
+  "exceptions": "Food exemptions not documented; rate applied to all categories as assumption. Import duties dominate food prices.",
+  "sources": [
+   "https://sonna.so/en/ministry-of-finance-introduces-5-sales-tax-on-goods-and-services",
+   "https://www.vatcalc.com/somalia/somalia-split-payments-sales-tax/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "SS",
+  "tax": "sales tax",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 20,
+   "nonFood": 20
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "No VAT yet: a VAT law is being drafted with IMF support (2026). Sales tax (18%; 20% on imported goods and hotel/restaurant services since Financial Act 2023/24) collected mainly at import and on formal businesses; farmers outside scope.",
+  "wholesaleNote": "Sales tax is a single-stage tax mainly at import; no input credits.",
+  "retailIncl": true,
+  "informal": "Food markets almost entirely informal; WFP market prices include import sales tax embedded in cost, not a separate VAT.",
+  "exceptions": "Basic/unprocessed food assumed relieved; imported processed foods bear 20% import sales tax. Low confidence on rates by category.",
+  "sources": [
+   "https://www.vatupdate.com/2026/05/23/south-sudan-imf-discuss-vat-reform-to-boost-revenue-collection/",
+   "https://kpmg.com/ke/en/insights/2025/01/enactment-of-the-south-sudan-financial-act-2024-2025.html",
+   "https://mofp.gov.ss/wp-content/uploads/2025/12/Draft-Finance-Bill-2025-2026.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "SV",
+  "tax": "IVA",
+  "std": 13,
+  "rates": {
+   "produce": 13,
+   "cereals": 13,
+   "meat": 13,
+   "dairy": 13,
+   "eggs": 13,
+   "live": 13,
+   "otherFood": 13,
+   "nonFood": 13
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "There is no exemption for agricultural goods. Persons with annual sales below about US$5,714 (and assets below about $2,286) need not register for IVA, which covers most smallholders. Registered farms charge 13%.",
+  "wholesaleNote": "B2B at 13%, with input credit.",
+  "retailIncl": true,
+  "informal": "Mercado and street vendors are mostly unregistered, so their prices carry no IVA. Supermarket prices include 13%.",
+  "exceptions": "Repeated opposition proposals (2022-2025) to remove IVA from the canasta básica were rejected. Tariffs on imported basic foods were suspended for 10 years in 2024, but IVA was unchanged. Some secondary websites claim an exempt basic basket, which I could not confirm in the IVA law; PwC lists only non-food exemptions. Exports are at 0%.",
+  "sources": [
+   "https://taxsummaries.pwc.com/el-salvador/corporate/other-taxes",
+   "https://diario.elmundo.sv/politica/sin-votos-propuesta-de-arena-para-congelar-precios-y-quitar-iva-de-la-canasta-basica",
+   "https://www.mh.gob.sv/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "SY",
+  "tax": "none (selective consumption tax)",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "No general VAT/sales tax; consumption tax only on specified goods/services (restaurants, hotels, some luxury items).",
+  "wholesaleNote": "No consumption tax on food trade.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Finance Ministry published a draft Sales Tax Law (Sept 2025) introducing VAT-type tax at low rates; enactment/start date not confirmed as of Dec 2026.",
+  "sources": [
+   "https://www.lexismiddleeast.com/news/2025-09-25_43/en",
+   "https://english.enabbaladi.net/archives/2025/08/a-new-tax-system-introduced-in-early-2026-in-syria/amp/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "SZ",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 15,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 15,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "zero",
+  "farmer": "threshold",
+  "farmerNote": "Most smallholders below VAT threshold (E900k); registered farmers charge 0% on zero-rated staples, 15% on livestock/meat.",
+  "wholesaleNote": "B2B at item rate; input credit on zero-rated items.",
+  "retailIncl": true,
+  "informal": "Informal markets unregistered.",
+  "exceptions": "Zero-rated basic foodstuffs (First Schedule): maize, maize meal, rice, samp, bread, dried beans/legumes, fresh fruit & vegetables, fresh milk, eggs; agricultural inputs. Meat assumed 15%. Not verified 2025-2026.",
+  "sources": [
+   "https://www.ers.org.sz/",
+   "https://taxsummaries.pwc.com/eswatini/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "TD",
+  "tax": "TVA",
+  "std": 19.25,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 9.9,
+   "dairy": 9.9,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 9.9,
+   "nonFood": 19.25
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Art. 230-1: unprocessed produce sold directly to consumers by farmers, herders and fishers exempt; individuals < FCFA 50m under IGL outside VAT.",
+  "wholesaleNote": "17.5% + 10% centimes = 19.25%; reduced 9% (9.9% with centimes) for sugar, oil, milk/dairy, meat (2026), local agri-food. VAT only above FCFA 100m (réel/RSI).",
+  "retailIncl": true,
+  "informal": "Food markets overwhelmingly informal below the FCFA 50-100m thresholds: no VAT.",
+  "exceptions": "Standard cut 18% -> 17.5% from 1 Jan 2024. Meat added to 9% in 2026, but meat/poultry/milk also appear in art. 230 15° exempt list (conflict unresolved). Rates shown for 9% items are with centimes (9% + 10% centimes = 9.9%).",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/chad-vat-guidelines-indirect-tax",
+   "https://kpmg.com/us/en/taxnewsflash/news/2026/02/tnf-chad-direct-and-indirect-tax-changes-in-finance-law-2026.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "TG",
+  "tax": "TVA",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "CGI art. 180-II: sales of unprocessed farm, livestock and fishery products by farmers, breeders and fishers exempt; TVA threshold FCFA 100m since 1 Jan 2025.",
+  "wholesaleNote": "Single 18% rate (10% hotel rate repealed); exempt annex products VAT-free.",
+  "retailIncl": true,
+  "informal": "Most produce is sold in open-air markets by farmers and small traders far below the VAT threshold (micro-enterprises are taxed by flat levies such as CME/TPU/impôt synthétique, not VAT), so WFP/SIM market prices carry no VAT; only formal supermarkets charge TVA.",
+  "exceptions": "Item-level annex (art. 180-V) not read; staples assumed exempt. 2026: local livestock/fish feed exempt.",
+  "sources": [
+   "https://www.lookuptax.com/docs/country/togo-vat-guidelines-indirect-tax",
+   "https://www.pwc.com/gh/en/assets/pdf/2026-togo-tax-facts-and-figures.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "TJ",
+  "tax": "VAT (ҚАИ)",
+  "std": 14,
+  "rates": {
+   "produce": 14,
+   "cereals": 14,
+   "meat": 14,
+   "dairy": 14,
+   "eggs": 14,
+   "live": 14,
+   "otherFood": 14,
+   "nonFood": 14
+  },
+  "exempt": null,
+  "farmer": "exempt",
+  "farmerNote": "Agricultural producers mostly under single tax for agricultural producers, outside VAT.",
+  "wholesaleNote": "Reduced VAT for wheat/oilseed processing from 2026 (vatupdate).",
+  "retailIncl": true,
+  "informal": "Bazaars informal.",
+  "exceptions": "New Tax Code: 14% (non-cash, 2024+), 13% from 2027. Reduced rates for wheat flour and oilseed processing from 2026 (details unverified).",
+  "sources": [
+   "https://www.vatupdate.com/2025/12/30/tajikistan-reduces-vat-for-wheat-and-oilseed-processing-industries/",
+   "https://taxsummaries.pwc.com/tajikistan/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "TL",
+  "tax": "none (sales tax on imports)",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": null,
+  "farmer": "none",
+  "farmerNote": "No VAT; domestic agricultural sales untaxed.",
+  "wholesaleNote": "2.5% sales tax applies to imported goods (incl. imported food) at the border and certain domestic services - embedded in prices.",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "VAT targeted for 2027 (draft law not yet published); basic necessities may be excluded.",
+  "sources": [
+   "https://www.vatcalc.com/timor-leste/timor-leste-vat-implementation-2027/",
+   "https://taxsummaries.pwc.com/timor-leste/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "TR",
+  "tax": "KDV",
+  "std": 20,
+  "rates": {
+   "produce": 1,
+   "cereals": 1,
+   "meat": 1,
+   "dairy": 1,
+   "eggs": 1,
+   "live": 1,
+   "otherFood": 10,
+   "nonFood": 20
+  },
+  "exempt": null,
+  "farmer": "exempt",
+  "farmerNote": "Farmers not keeping books (GVK 9/6) are not KDV taxpayers; buyers/komisyoncu withhold 2% income-tax stopaj (1% via hal/borsa sales). KDV 1% is charged by the merchant from first commercial sale.",
+  "wholesaleNote": "Hal/borsa B2B sales carry 1% KDV on fresh produce plus hal rüsumu and komisyon; Izmir and other hal price bulletins are per-kg traded prices, believed net of KDV and charges - not confirmed.",
+  "retailIncl": true,
+  "informal": "Semt pazarı stalls price including 1% KDV.",
+  "exceptions": "Since 2022 basic foods 1% (fresh fruit/veg, meat, milk, eggs, bread, flour, pasta, legumes); July 2023 rates 8->10% and 18->20%. Other processed food 10%; coffee, chocolate, beverages 20%. Raw cotton and certain list-I agri products 1%. Live animals 1% (verify).",
+  "sources": [
+   "https://www.turkiyegazetesi.com.tr/haberler/kdvsi-yuzde-1-olan-urunler-hangileri-iste-kdv-yuzde-1-olan-temel-gida-1029108",
+   "https://www.muhasebenews.com/?p=27813",
+   "https://ticaret.gov.tr/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "TW",
+  "tax": "Business tax (VAT)",
+  "std": 5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 5,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 5
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Art. 8 VAT&NVAT Act: sales of unprocessed agricultural, forestry, fishery and livestock products and by-products exempt; rice and flour exempt; farmers selling own produce need not register.",
+  "wholesaleNote": "Exempt products no business tax at auction markets/wholesale; processed goods 5% with input credit.",
+  "retailIncl": true,
+  "informal": "Traditional markets sell exempt fresh products; small vendors on 1% NVAT assessed basis.",
+  "exceptions": "Fresh meat, fish, eggs, fruit, vegetables, rice, flour exempt; processed milk, bread, oils, sugar, coffee 5%; cut flowers exempt (unprocessed). Tobacco 5% + excise.",
+  "sources": [
+   "https://www.dot.gov.tw/eng/singlehtml/en_139",
+   "https://law-out.mof.gov.tw/EngLawContent.aspx?id=20684&lan=E",
+   "https://regfollower.com/taiwan-tax-bureau-clarifies-business-tax-exemption-for-fresh-produce-sellers/"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "TZ",
+  "tax": "VAT",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed crops, livestock, fish, fruits and vegetables are exempt (VAT Act 2014 Schedule); farmers do not charge VAT. Threshold TZS 200m. Zanzibar has its own VAT at 15%.",
+  "wholesaleNote": "Exempt staples traded without VAT; processed foods 18%.",
+  "retailIncl": true,
+  "informal": "Most market trade informal.",
+  "exceptions": "Exempt includes maize/rice/wheat flour, cereals, unprocessed milk; processed dairy, sugar, oils at 18% (some locally produced items have been temporarily relieved). Not verified 2025-2026.",
+  "sources": [
+   "https://www.tra.go.tz/",
+   "https://taxsummaries.pwc.com/tanzania/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "UA",
+  "tax": "PDV",
+  "std": 20,
+  "rates": {
+   "produce": 20,
+   "cereals": 14,
+   "meat": 20,
+   "dairy": 20,
+   "eggs": 20,
+   "live": 20,
+   "otherFood": 20,
+   "nonFood": 20
+  },
+  "exempt": null,
+  "farmer": "threshold",
+  "farmerNote": "Special VAT regime for agriculture abolished 2017; small farmers below UAH 1 m threshold unregistered.",
+  "wholesaleNote": "14% on grain/oilseeds B2B; Ministry/APK-Inform prices often quoted with or without VAT - check each source.",
+  "retailIncl": true,
+  "informal": "Open-air markets largely unregistered/informal.",
+  "exceptions": "14% only for wheat, barley, maize, soybeans, rapeseed, sunflower seed, sugar beet (since 2021); live animals, raw milk, rye, oats, flax, sugar returned to 20% (Aug 2021). Bread/flour retail 20%. Proposals (2026) to cut basic-food VAT not enacted.",
+  "sources": [
+   "https://taxsummaries.pwc.com/ukraine/corporate/other-taxes",
+   "https://archive.kyivpost.com/business/zelensky-signs-law-to-return-20-vat-rate-for-certain-types-of-agricultural-products.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "UG",
+  "tax": "VAT",
+  "std": 18,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 18,
+   "nonFood": 18
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed foodstuffs and agricultural products (except wheat grain) and livestock are exempt; threshold UGX 150m.",
+  "wholesaleNote": "Exempt staples without VAT; cereals milled in Uganda zero-rated; processed foods 18%.",
+  "retailIncl": true,
+  "informal": "Open-air markets largely informal.",
+  "exceptions": "Zero-rated: cereals grown/milled in Uganda, milk and some milk products; wheat grain and processed foods 18%. Not verified 2025-2026.",
+  "sources": [
+   "https://ura.go.ug/",
+   "https://taxsummaries.pwc.com/uganda/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "US",
+  "tax": "sales tax",
+  "std": null,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 0
+  },
+  "exempt": "exempt",
+  "farmer": "none",
+  "farmerNote": "There is no federal VAT. Farm sales for resale or further processing are exempt from state sales tax (resale or agricultural exemption certificates).",
+  "wholesaleNote": "Wholesale and resale transactions are exempt from sales tax. USDA wholesale and shipping-point prices are tax-free.",
+  "retailIncl": false,
+  "informal": null,
+  "exceptions": "State and local sales tax is added at the till. About 32 states plus DC exempt groceries. Taxed at the full or a reduced rate (2026): Mississippi 5% (cut from 7% on 1 July 2025); Tennessee 4% plus local; South Dakota 4.2% (scheduled to return to 4.5% in July 2027); Hawaii 4% GET (plus up to 0.5% county); Idaho 6% (offset by an income-tax grocery credit); Utah 3% (1.75% state + 1.25% local); Alabama 3% (may fall to 2% if Education Trust Fund growth allows; a cut to 2% from Sept 2025 was not verified); Missouri 1.225% state plus local; Virginia 1% (local). Illinois' state 1% grocery tax ended 1 Jan 2026, but municipalities may impose a local 1%. Arkansas' state 0.125% ended 1 Jan 2026, but local taxes still apply. Kansas (2025) and Oklahoma (Aug 2024) removed the state grocery tax, but local taxes still apply. Some states exempting groceries still apply local taxes, e.g. Colorado, Georgia, Louisiana and Oklahoma localities. Candy, soft drinks and prepared food are often taxable.",
+  "sources": [
+   "https://www.aarp.org/money/taxes/info-2024/states-that-tax-groceries.html",
+   "https://www.kiplinger.com/taxes/states-that-still-tax-groceries",
+   "https://www.kiplinger.com/taxes/arkansas-and-illinois-groceries-just-got-cheaper-but-not-by-much"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "VE",
+  "tax": "IVA",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 0,
+   "nonFood": 16
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Art. 18 of the Ley del IVA exempts primary agricultural products in their natural state and the main basic foods. Farmers selling them charge no IVA.",
+  "wholesaleNote": "Exempt basics carry no IVA at any level. Other goods are at 16% with credit. Special taxpayers act as withholding agents (75-100%).",
+  "retailIncl": true,
+  "informal": null,
+  "exceptions": "Exempt: maize, rice, flours, bread, pasta, eggs, chicken, beef, pork, sheep and goat meat (fresh or frozen), milk, white cheese, margarine, butter, sugar, cooking oil, coffee, salt, mortadella, canned tuna and sardines, and animals for slaughter. The 8% reduced rate (Art. 27) covers some livestock and inputs, so breeding animals may be at 8%. Payments in foreign currency or crypto carry IGTF (3%, up to 8%) on top of the price. The standard rate may be set between 8% and 16.5%; it stayed at 16% in 2025-2026. A Jan 2026 IVA exoneration decree (5.207) covers fuels only. Treatment under the exchange-rate regime changes often.",
+  "sources": [
+   "https://taxsummaries.pwc.com/venezuela/corporate/other-taxes",
+   "https://venezuela.justia.com/federales/leyes/ley-reforma-parcial-de-la-ley-que-establece-el-impuesto-al-valor-agregado/gdoc",
+   "https://www.pwc.com/ve/es/assets/documentos/stl/NAC-Exoneracion-IVA-Decreto-5207-Ene2026.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "VN",
+  "tax": "VAT",
+  "std": 10,
+  "rates": {
+   "produce": 5,
+   "cereals": 5,
+   "meat": 5,
+   "dairy": 8,
+   "eggs": 5,
+   "live": 5,
+   "otherFood": 8,
+   "nonFood": 5
+  },
+  "exempt": "mixed",
+  "farmer": "exempt",
+  "farmerNote": "Law 48/2024 (from 1 Jul 2025) as amended by Law 149/2025 (from 1 Jan 2026): unprocessed crop, livestock, aquaculture, fishing products are exempt at production/import stage (farmers' own sales).",
+  "wholesaleNote": "Commercial stage: enterprise sales to other enterprises/cooperatives - not required to declare/pay VAT (input creditable); sales to household businesses and consumers - 5%.",
+  "retailIncl": true,
+  "informal": "Household businesses: lump-sum abolished 2026; turnover <= VND 500m not subject; others pay VAT as % of revenue (1% for goods distribution).",
+  "exceptions": "Processed food 10%, temporarily cut to 8% (2% reduction extended through 2026, Resolution 204/2025) - dairy, oils, coffee etc. at 8%; sugar 5%. Milled rice treated as ordinarily pre-processed (5% at retail). Bread/flour processed 8-10%.",
+  "sources": [
+   "https://www.ey.com/en_vn/technical/tax/tax-and-law-updates/amendments-to-the-law-on-value-added-tax",
+   "https://www.pwc.com/vn/en/publications/2026/260210-new-vat-regulations.pdf",
+   "https://english.luatvietnam.vn/thue/law-48-2024-qh15-on-value-added-tax-379409-d1.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "medium"
+ },
+ {
+  "cc": "YE",
+  "tax": "GST (general sales tax)",
+  "std": 5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 5,
+   "nonFood": 5
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "GST Law 19/2001: basic foodstuffs and unprocessed agricultural products exempt.",
+  "wholesaleNote": "5% on taxable goods; split administration (Aden/Sana'a) with divergent practice.",
+  "retailIncl": true,
+  "informal": "Conflict economy, mostly informal.",
+  "exceptions": "Exempt basics: wheat, flour, rice, sugar, milk, fresh produce, meat; higher rates on qat/tobacco. Not verified from 2025-26 source.",
+  "sources": [
+   "https://www.grantthornton.global/en/insights/indirect-tax-guide/indirect-tax---Yemen/",
+   "https://www.imf.org/-/media/files/publications/cr/2026/english/1yemea2026001-source-pdf.pdf"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "ZA",
+  "tax": "VAT",
+  "std": 15,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 15,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 15,
+   "otherFood": 15,
+   "nonFood": 15
+  },
+  "exempt": "zero",
+  "farmer": "taxed",
+  "farmerNote": "Farmers above the compulsory threshold (R1m; raised to R2.3m from 1 Apr 2026 per Budget 2026) register and charge VAT at the item rate (0% on zero-rated staples, 15% on meat/livestock), with full input credit. Diesel refund available.",
+  "wholesaleNote": "B2B at item rate; fresh produce market (Joburg Market etc.) prices are zero-rated anyway; meat/livestock auction prices quoted excl. VAT.",
+  "retailIncl": true,
+  "informal": "Informal traders (spaza, street) mostly below threshold.",
+  "exceptions": "Zero-rated (Schedule 2 Part B): brown bread, brown bread flour, maize meal, samp, mealie rice, dried mealies, dried beans, lentils, tinned pilchards/sardines, milk powder, dairy powder blend, rice, fresh vegetables & fruit, vegetable oil (not olive), milk & cultured milk, eggs, edible legumes/pulses. 15%: white bread, cake flour, meat (2025 proposal to zero-rate offal withdrawn with the rate rise), cheese, butter, sugar. Rate stayed 15% after 2025 proposed hike withdrawn.",
+  "sources": [
+   "https://www.sars.gov.za/tax-rates/value-added-tax/",
+   "https://www.sars.gov.za/about/sars-tax-and-customs-system/budget/budget-2026-frequently-asked-questions/",
+   "https://kpmg.com/us/en/taxnewsflash/news/2026/02/south-africa-increases-vat-registration-thresholds-carbon-taxes.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "high"
+ },
+ {
+  "cc": "ZM",
+  "tax": "VAT",
+  "std": 16,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 16,
+   "nonFood": 16
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Unprocessed foodstuffs, maize, maize meal, bread, fresh produce, meat, fish, eggs, live animals exempt; small businesses (< K5m) on turnover tax; VAT threshold K800k.",
+  "wholesaleNote": "Exempt staples without VAT; processed foods 16%.",
+  "retailIncl": true,
+  "informal": "Informal markets (e.g. Soweto market) no VAT.",
+  "exceptions": "Milk/dairy treatment not confirmed; sugar, cooking oil 16%. Not verified 2025-2026.",
+  "sources": [
+   "https://www.zra.org.zm/",
+   "https://taxsummaries.pwc.com/zambia/corporate/other-taxes"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ },
+ {
+  "cc": "ZW",
+  "tax": "VAT",
+  "std": 15.5,
+  "rates": {
+   "produce": 0,
+   "cereals": 0,
+   "meat": 0,
+   "dairy": 0,
+   "eggs": 0,
+   "live": 0,
+   "otherFood": 15.5,
+   "nonFood": 15.5
+  },
+  "exempt": "exempt",
+  "farmer": "exempt",
+  "farmerNote": "Standard rate raised 15% → 15.5% from 1 Jan 2026 (Finance Act No. 7 of 2025). From 2026 prescribed agricultural goods moved from zero-rated (s10(1)(g) repealed) to exempt (new s11(k)) – farmers lose input-VAT refunds. Fish/fish products VAT removal approved June 2026.",
+  "wholesaleNote": "Exempt staples without VAT; others 15.5%; many trades in USD.",
+  "retailIncl": true,
+  "informal": "Mbare/informal markets dominate; no VAT.",
+  "exceptions": "Basic commodity treatment (maize meal, bread, milk, rice, beef, chicken, eggs) changed several times 2023-2026; item status not confirmed.",
+  "sources": [
+   "https://www.mmmlawfirm.co.zw/taxes-in-zimbabwe-value-added-tax-changes-for-2026/",
+   "https://www.vatupdate.com/2025/11/27/zimbabwe-to-raise-vat-to-15-5-effective-january-2026-announces-finance-minister/",
+   "https://kpmg.com/us/en/taxnewsflash/news/2026/06/tnf-zimbabwe-cabinet-approves-removal-of-vat-on-fish-fish-products.html"
+  ],
+  "checked": "2026-12-21",
+  "confidence": "low"
+ }
+]
