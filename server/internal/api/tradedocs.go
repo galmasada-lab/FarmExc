@@ -8,6 +8,7 @@ import (
 
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
+	"github.com/galmasada-lab/farmexc/server/internal/suppliers"
 	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 )
 
@@ -23,6 +24,7 @@ func (s *Server) tradeDocRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/deals/{id}/documents", s.authed(s.dealDocuments))
 	m.HandleFunc("POST /api/v1/deals/{id}/documents", s.authed(s.submitDealDocument))
 	m.HandleFunc("POST /api/v1/deals/{id}/documents/{doc}/decide", s.authed(s.decideDealDocument))
+	m.HandleFunc("GET /api/v1/suppliers/{account}", s.supplierProfile)
 }
 
 func (s *Server) tradeDocCatalog(w http.ResponseWriter, _ *http.Request) {
@@ -200,4 +202,23 @@ func (s *Server) decideDealDocument(w http.ResponseWriter, r *http.Request, c au
 		return
 	}
 	writeJSON(w, http.StatusOK, doc, "")
+}
+
+// supplierProfile answers GET /api/v1/suppliers/{account}: the public supplier profile.
+func (s *Server) supplierProfile(w http.ResponseWriter, r *http.Request) {
+	if s.Suppliers == nil {
+		fail(w, http.StatusServiceUnavailable, "supplier profiles not configured")
+		return
+	}
+	p, err := s.Suppliers.Get(r.Context(), r.PathValue("account"))
+	if errors.Is(err, suppliers.ErrNotFound) {
+		fail(w, http.StatusNotFound, "supplier not found")
+		return
+	}
+	if err != nil {
+		s.logger().Error("supplier profile", "err", err)
+		fail(w, http.StatusServiceUnavailable, "supplier profiles unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, p, "")
 }

@@ -76,6 +76,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/sanctions"
 	"github.com/galmasada-lab/farmexc/server/internal/session"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
+	"github.com/galmasada-lab/farmexc/server/internal/suppliers"
 	"github.com/galmasada-lab/farmexc/server/internal/surveillance"
 	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 	"github.com/galmasada-lab/farmexc/server/internal/waitlist"
@@ -572,7 +573,8 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
 		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates,
 		// Trade documents gate deal-escrow release (package tradedocs).
-		TradeDocs: &tradedocs.Service{DB: l.DB, Deals: escrowLayer.Provider, Now: now}, Sanctions: screener}
+		TradeDocs: &tradedocs.Service{DB: l.DB, Deals: escrowLayer.Provider, Now: now}, Sanctions: screener,
+		Suppliers: &suppliers.Service{DB: l.DB, Screenings: screener, Farmers: farmers}}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}

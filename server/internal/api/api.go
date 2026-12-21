@@ -25,6 +25,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/onboard"
 	"github.com/galmasada-lab/farmexc/server/internal/sanctions"
 	"github.com/galmasada-lab/farmexc/server/internal/shard"
+	"github.com/galmasada-lab/farmexc/server/internal/suppliers"
 	"github.com/galmasada-lab/farmexc/server/internal/tradedocs"
 )
 
@@ -98,6 +99,8 @@ type Server struct {
 	TradeDocs *tradedocs.Service
 	// Sanctions, if set, is sanctions screening against the UN, EU and OFAC lists (package sanctions).
 	Sanctions *sanctions.Service
+	// Suppliers, if set, serves public supplier profiles (package suppliers).
+	Suppliers *suppliers.Service
 	// Now is the clock for the contract wizard (nil = time.Now).
 	Now func() time.Time
 }
