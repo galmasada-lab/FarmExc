@@ -395,11 +395,21 @@ echo
 echo "G. Price cross-check (docs/official-data-sources.md; free key from agriculturalwholesaleprices.com/signup,"
 echo "   used only to compare FarmExc's official prices with theirs, never shown)"
 ask FARMEXC_AWP_KEY "API key" 1
+echo
+echo "H. Farmer chat assistant (docs/assistant.md; Anthropic API, paid per use: set a key only after"
+echo "   the owner approved the cost). Off while the key is empty."
+echo "H1. Anthropic API key (console.anthropic.com > API keys)"
+ask FARMEXC_ANTHROPIC_KEY "API key" 1
+echo "H2. Model (empty = claude-opus-5-5; claude-sonnet-5-5 or claude-haiku-5-5 cost less)"
+ask FARMEXC_ASSISTANT_MODEL "Model" 0
+echo "H3. Spending cap per day in US dollars (empty = 5); the assistant pauses for the day at the cap"
+ask FARMEXC_ASSISTANT_DAILY_USD "Dollars per day" 0
 
 partners=$(get FARMEXC_DCSA_TNT_KEY)$(get FARMEXC_MAERSK_CLIENT_ID)$(get FARMEXC_TRACKING_KEY)$(get FARMEXC_DCSA_SCHEDULES_URL)
 farmdata=$(get FARMEXC_TOMORROWNOW_TOKEN)$(get FARMEXC_GOOGLE_ALU_KEY)
 official=$(get FARMEXC_USDA_NASS_KEY)$(get FARMEXC_USDA_FAS_KEY)$(get FARMEXC_DATA_GOV_IN_KEY)$(get FARMEXC_USDA_MMN_KEY)$(get FARMEXC_KAMIS_KEY)$(get FARMEXC_AWP_KEY)
 whatsapp=$(get FARMEXC_WHATSAPP_TOKEN)
+helper=$(get FARMEXC_ANTHROPIC_KEY)
 if [[ -n $whatsapp && -z $(get FARMEXC_WHATSAPP_VERIFY_TOKEN) ]]; then
   setv FARMEXC_WHATSAPP_VERIFY_TOKEN "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
@@ -409,7 +419,7 @@ else
   setv FARMEXC_PARTNERS off
   echo
   echo "No logistics partner keys: partner connectors stay off."
-  if [[ -z $farmdata$official$whatsapp ]]; then exit 0; fi
+  if [[ -z $farmdata$official$whatsapp$helper ]]; then exit 0; fi
 fi
 echo
 echo "Saved in $ENV_FILE. Restarting the engine and checking each key with one live read call..."
@@ -441,6 +451,9 @@ if [[ -n $whatsapp ]]; then
   docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd whatsapp-check || ok=0
   echo "WhatsApp webhook for Meta (WhatsApp > Configuration): callback URL https://farmexc.com/api/v1/farmer/inbound/whatsapp"
   echo "  verify token: $(get FARMEXC_WHATSAPP_VERIFY_TOKEN)   then subscribe to the 'messages' field."
+fi
+if [[ -n $helper ]]; then
+  docker compose --env-file "$ENV_FILE" exec -T farmexcd farmexcd assistant-check || ok=0
 fi
 if [[ $ok == 1 ]]; then
   echo

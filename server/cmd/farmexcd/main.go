@@ -56,6 +56,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/agdata"
 	"github.com/galmasada-lab/farmexc/server/internal/anchor"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
+	"github.com/galmasada-lab/farmexc/server/internal/assistant"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/basis"
 	"github.com/galmasada-lab/farmexc/server/internal/board"
@@ -573,6 +574,18 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	}
 	ag := agdata.New(agdata.FromEnv(os.Getenv), nil, now)
 	farmers.Weather = ag
+	// The farmer chat's language-model assistant: off until FARMEXC_ANTHROPIC_KEY is set, with a
+	// daily spend cap and per-farmer limit; every answer's tokens and cost are logged.
+	helper := assistant.New(assistant.FromEnv(os.Getenv), l.DB, mi, ag, now, log)
+	if err := helper.Init(ctx); err != nil {
+		alerts.Close()
+		l.Close()
+		return nil, nil, fmt.Errorf("assistant: %w", err)
+	}
+	if helper.Enabled() {
+		farmers.Assistant = helper
+	}
+	log.Info("farmer assistant", "on", helper.Enabled(), "model", helper.Cfg.Model, "dailyCapUsd", float64(helper.Cfg.DailyNanoUSD)/1e9)
 	if ag.Live() {
 		// Frost, heat and heavy-rain alerts to farmers with open No Harvest Wasted lots.
 		bg.Add(1)
@@ -610,7 +623,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		Consents: &consent.Store{DB: l.DB, Now: now}, Fees: &fees, Log: log,
 		Credentials: &credentials.Store{DB: l.DB, Now: now}, Limits: limits, Now: now, TradingHours: !c.NoTradingHours, EFP: efps, Basis: &basis.Service{DB: l.DB, FX: rates, Now: now},
 		// Free outside data (weather, crop risk, field mapping): off unless FARMEXC_OPEN_DATA=live.
-		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates, Board: offers,
+		AgData: ag, MarketIntel: mi, Farmers: farmers, Assistant: helper, FarmerChannels: farmerCfg, FX: rates, Board: offers,
 		// Trade documents gate deal-escrow release (package tradedocs).
 		TradeDocs: &tradedocs.Service{DB: l.DB, Deals: escrowLayer.Provider, Now: now}, Sanctions: screener,
 		Suppliers: &suppliers.Service{DB: l.DB, Screenings: screener, Farmers: farmers}}
@@ -673,6 +686,16 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "whatsapp-check" {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		ok := onboard.CheckWhatsApp(ctx, onboard.FromEnv(os.Getenv), nil, "", os.Stdout)
+		cancel()
+		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "assistant-check" {
+		// One tiny call to the language model, to prove the key and the model work.
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ok := assistant.New(assistant.FromEnv(os.Getenv), nil, nil, nil, time.Now, nil).Check(ctx, os.Stdout)
 		cancel()
 		if !ok {
 			os.Exit(1)
