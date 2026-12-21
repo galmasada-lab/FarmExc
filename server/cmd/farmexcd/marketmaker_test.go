@@ -33,7 +33,7 @@ func TestMarketMakerBinary(t *testing.T) {
 	addr := freePort(t)
 	url := "http://" + addr
 	env := append(os.Environ(), "FARMEXC_JWT_SECRET="+secret, "FARMEXC_LISTEN="+addr, "FARMEXC_DATA="+filepath.Join(tmp, "data"),
-		"FARMEXC_DATABASE_URL="+dsn, "FARMEXC_MARKET_MAKER=on", "FARMEXC_MM_INTERVAL=50ms")
+		"FARMEXC_DATABASE_URL="+dsn, "FARMEXC_MARKET_MAKER=on", "FARMEXC_MM_INTERVAL=50ms", "FARMEXC_TRADING_HOURS=off")
 	start := func() *exec.Cmd {
 		cmd := exec.Command(bin)
 		cmd.Env = env

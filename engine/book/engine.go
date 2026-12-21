@@ -138,7 +138,7 @@ func (e *Engine) apply(c Command) []Event {
 		b.emit(Event{Type: EvResumed, Reason: c.Reason, Price: c.Price})
 		b.triggerStops()
 	case CmdEndSession:
-		b.endSession(c.Settlement)
+		b.endSession(c.Settlement, c.Reason, c.Spec)
 	default:
 		b.emit(Event{Type: EvRejected, Reason: "unknown command"})
 	}

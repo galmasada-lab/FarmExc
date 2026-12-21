@@ -50,7 +50,7 @@ func Items(shardID int, applied []shard.Applied) ([]ledger.Fill, []ledger.Settle
 					continue // spot settles physically through escrow (ARCHITECTURE.md §6)
 				}
 				settles = append(settles, ledger.Settle{Shard: shardID, Seq: a.Cmd.Seq, TSNanos: a.Cmd.TS, Symbol: ev.Symbol,
-					PriceCents: k.Product.ToCents(ev.Price), Size: k.Product.Size})
+					PriceCents: k.Product.ToCents(ev.Price), Size: k.Product.Size, Method: ev.Reason})
 			}
 		}
 	}

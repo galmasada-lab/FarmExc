@@ -294,6 +294,7 @@ func TestLoadMatchesLive(t *testing.T) {
 	// Deliver some spot escrows (release and refund alternately); the risk engine follows.
 	dv := &delivery.Service{L: l, Now: time.Now, OnMoney: func(m delivery.Movement) {
 		g.risk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
+		g.risk.Deposit(m.Buyer, m.FeeRefundCents)
 	}}
 	delivered := 0
 	for _, a := range accts {
@@ -393,20 +394,23 @@ func TestVariationAndMarginCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, _ = g.risk.Summary("dan")
-	// Variation settlement moved the $500 loss into cash; equity is unchanged.
-	if f.Cash != 2_000_00-150-50_000 || f.Unrealized != 0 || f.Equity != 2_000_00-150-50_000 {
+	// Only 3 contracts traded, so the settlement is their VWAP, $225 (session.MethodThinVWAP), not
+	// the last trade. Variation settlement moved the $250 loss to it into cash.
+	if f.Cash != 2_000_00-150-25_000 || f.Unrealized != 0 || f.Equity != 2_000_00-150-25_000 {
 		t.Fatalf("after close: %+v", f)
 	}
 	ps := g.risk.Positions("dan")
-	if len(ps) != 1 || ps[0].MarkCents != 22000 || ps[0].UnrealizedCents != 0 {
+	if len(ps) != 1 || ps[0].MarkCents != 22500 || ps[0].UnrealizedCents != 0 {
 		t.Fatalf("positions after close: %+v", ps)
 	}
-	// Next session the price drops another $5: equity $1,248.50 < $1,250 → margin call.
-	if _, err := g.place(t, "mm-sim-1", fut, book.Buy, book.Limit, 21500, 1); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := g.place(t, "mm-sim-2", fut, book.Sell, book.Limit, 21500, 1); err != nil {
-		t.Fatal(err)
+	// Next session the price drops to $215: equity $1,248.50 < $1,250 → margin call.
+	for _, px := range []int64{22000, 21500} {
+		if _, err := g.place(t, "mm-sim-1", fut, book.Buy, book.Limit, px, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.place(t, "mm-sim-2", fut, book.Sell, book.Limit, px, 1); err != nil {
+			t.Fatal(err)
+		}
 	}
 	f, _ = g.risk.Summary("dan")
 	if !f.MarginCall || f.PositionMaintenance != 125_000 {
@@ -419,5 +423,43 @@ func TestVariationAndMarginCall(t *testing.T) {
 	// Under a margin call dan can still close out.
 	if _, err := g.place(t, "dan", fut, book.Sell, book.Limit, 21500, 1); err != nil {
 		t.Fatalf("closing order refused: %v", err)
+	}
+}
+
+func TestPositionLimitsAndLargeTrader(t *testing.T) {
+	g := newRig(t, t.TempDir(), nil)
+	g.risk.Now = func() time.Time { return day }
+	var reports []LargeTrader
+	g.risk.OnLargeTrader = func(lt LargeTrader) { reports = append(reports, lt) }
+	g.risk.Deposit("big", 1_000_000_000_00)
+	g.risk.Deposit("mm-sim-1", 1_000_000_000_00)
+	const fut = "FX-CRN-H27" // grains: 2,000 single month, 600 spot month, report 50
+	if _, err := g.place(t, "big", fut, book.Buy, book.Limit, 19000, 2_001); !errors.Is(err, ErrPositionLimit) {
+		t.Fatalf("over the single-month limit: %v", err)
+	}
+	if _, err := g.place(t, "big", "FX-CRN-SPOT", book.Buy, book.Limit, 19000, 601); !errors.Is(err, ErrPositionLimit) {
+		t.Fatalf("over the spot-month limit: %v", err)
+	}
+	// Open orders count: 1,500 resting + 600 more is over 2,000.
+	if _, err := g.place(t, "big", fut, book.Buy, book.Limit, 18500, 1_500); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.place(t, "big", fut, book.Buy, book.Limit, 18500, 600); !errors.Is(err, ErrPositionLimit) {
+		t.Fatalf("open orders not counted: %v", err)
+	}
+	// The market maker sells 60 into the bid: big is now long 60 ≥ 50 → one large-trader report;
+	// the exempt market maker gets none.
+	if _, err := g.place(t, "mm-sim-1", fut, book.Sell, book.Limit, 18500, 60); err != nil {
+		t.Fatal(err)
+	}
+	if len(reports) != 1 || reports[0].Account != "big" || reports[0].Position != 60 || reports[0].ProductPosition != 60 || reports[0].Level != 50 {
+		t.Fatalf("reports %+v", reports)
+	}
+	// Reducing orders pass even at the limit; the market maker is exempt.
+	if _, err := g.place(t, "big", fut, book.Sell, book.Limit, 19500, 60); err != nil {
+		t.Fatalf("reducing order refused: %v", err)
+	}
+	if _, err := g.place(t, "mm-sim-1", fut, book.Sell, book.Limit, 19500, 2_500); err != nil {
+		t.Fatalf("market maker limited: %v", err)
 	}
 }

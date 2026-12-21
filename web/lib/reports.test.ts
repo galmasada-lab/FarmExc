@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { badgeText, centsDecimal, getVerified, SETTLEMENT_COLUMNS, settlementCells, settlementsCsv, stockTotals, type Settlement } from "./reports";
 
 const rows: Settlement[] = [
-  { symbol: "FX-WHT-MAR27", product: "WHT", productName: "Milling wheat", unit: "t", month: "2027-03", settlementCents: 23025, ts: "" },
+  { symbol: "FX-WHT-MAR27", product: "WHT", productName: "Milling wheat", unit: "t", month: "2027-03", settlementCents: 23025, method: "vwap", ts: "" },
   { symbol: "FX-COF-SPOT", product: "COF", productName: "Coffee, arabica", unit: "lb", settlementCents: 123456, ts: "" },
 ];
 
@@ -19,7 +19,8 @@ describe("settlement CSV", () => {
     expect(lines).toHaveLength(rows.length + 1);
     // Rebuild the table the page renders and compare with the parsed CSV.
     expect(lines[1]).toBe(["2026-12-04", ...settlementCells(rows[0]!)].join(","));
-    expect(lines[2]).toBe(`2026-12-04,FX-COF-SPOT,"Coffee, arabica",Spot,lb,1234.56`);
+    expect(lines[2]).toBe(`2026-12-04,FX-COF-SPOT,"Coffee, arabica",Spot,lb,Last trade,1234.56`);
+    expect(settlementCells(rows[0]!)[4]).toBe("1. Session VWAP");
   });
 });
 

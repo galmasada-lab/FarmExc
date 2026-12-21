@@ -212,8 +212,16 @@ func TestFailedInspectionRefund(t *testing.T) {
 	if err := e.s.Resolve(ctx, "admin", id, false, "goods below contract grade"); err != nil {
 		t.Fatal(err)
 	}
-	if e.bal(t, "alice", ledger.Cash) != aliceCash+20000*50 || e.bal(t, "alice", ledger.Settlement) != 0 {
+	// The buyer, who is not at fault, gets the goods money and the $1.50 taker fee back; the
+	// seller's $0.50 maker fee stays with FarmExc.
+	if e.bal(t, "alice", ledger.Cash) != aliceCash+20000*50+150 || e.bal(t, "alice", ledger.Settlement) != 0 {
 		t.Fatal("buyer not refunded")
+	}
+	if got := e.bal(t, ledger.System, ledger.Fees); got != 50 {
+		t.Fatalf("fees kept after the refund: %d, want the seller's 50", got)
+	}
+	if n := len(e.moves); n == 0 || e.moves[n-1].FeeRefundCents != 150 || e.moves[n-1].Released {
+		t.Fatalf("movement %+v", e.moves)
 	}
 	rs, _ := e.s.Receipts(ctx, "bob")
 	if len(rs) != 1 || rs[0].ID != rc || rs[0].Status != "free" {
