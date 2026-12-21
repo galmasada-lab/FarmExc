@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/galmasada-lab/farmexc/server/internal/apikeys"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/board"
 )
@@ -67,6 +68,16 @@ func (s *Server) viewer(r *http.Request) (string, bool) {
 	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || s.Signer == nil {
 		return "", false
+	}
+	if apikeys.IsKey(tok) {
+		if s.APIKeys == nil {
+			return "", false
+		}
+		account, _, err := s.APIKeys.Resolve(r.Context(), tok)
+		if err != nil {
+			return "", false
+		}
+		return account, false
 	}
 	c, err := s.Signer.Verify(tok)
 	if err != nil {

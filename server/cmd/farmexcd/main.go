@@ -56,6 +56,7 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/agdata"
 	"github.com/galmasada-lab/farmexc/server/internal/anchor"
 	"github.com/galmasada-lab/farmexc/server/internal/api"
+	"github.com/galmasada-lab/farmexc/server/internal/apikeys"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/basis"
 	"github.com/galmasada-lab/farmexc/server/internal/board"
@@ -65,7 +66,9 @@ import (
 	"github.com/galmasada-lab/farmexc/server/internal/efp"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
 	"github.com/galmasada-lab/farmexc/server/internal/fx"
+	"github.com/galmasada-lab/farmexc/server/internal/inputs"
 	"github.com/galmasada-lab/farmexc/server/internal/kyc"
+	"github.com/galmasada-lab/farmexc/server/internal/land"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/liquidity"
 	"github.com/galmasada-lab/farmexc/server/internal/logistics"
@@ -604,6 +607,27 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 	if err := efps.Init(ctx); err != nil {
 		return fail(fmt.Errorf("efp: %w", err))
 	}
+	// Land desk: land for sale or lease and farm partnerships (package land).
+	landDesk := &land.Service{DB: l.DB, Now: now, TypeOf: func(ctx context.Context, account string) string {
+		p, err := profiles.Get(ctx, account)
+		if err != nil {
+			return ""
+		}
+		return p.AccountType
+	}}
+	if err := landDesk.Init(ctx); err != nil {
+		return fail(fmt.Errorf("land: %w", err))
+	}
+	// Farm inputs, input vouchers and input credit (package inputs).
+	inputDesk := &inputs.Service{DB: l.DB, Board: offers, Now: now}
+	if err := inputDesk.Init(ctx); err != nil {
+		return fail(fmt.Errorf("inputs: %w", err))
+	}
+	// API keys for buyers' and traders' own systems (package apikeys).
+	keys := &apikeys.Store{DB: l.DB, Now: now}
+	if err := keys.Init(ctx); err != nil {
+		return fail(fmt.Errorf("apikeys: %w", err))
+	}
 	gw := &api.Server{Router: r, Signer: signer, Hub: hub, Ready: ready, Accounts: accounts{l, rk}, Risk: rk, Delivery: dv, Escrow: escrowLayer,
 		Fills: l, Profiles: profiles, Alerts: alerts, Rescue: rescueSvc, Anchor: anchors, Liquidity: liq, Waitlist: &waitlist.Store{DB: l.DB, Now: now},
 		Reports:  &reports.Service{DB: l.DB, Now: now},
@@ -613,7 +637,7 @@ func Build(c Config, now func() time.Time, log *slog.Logger) (*http.Server, func
 		AgData: ag, MarketIntel: mi, Farmers: farmers, FarmerChannels: farmerCfg, FX: rates, Board: offers,
 		// Trade documents gate deal-escrow release (package tradedocs).
 		TradeDocs: &tradedocs.Service{DB: l.DB, Deals: escrowLayer.Provider, Now: now}, Sanctions: screener,
-		Suppliers: &suppliers.Service{DB: l.DB, Screenings: screener, Farmers: farmers}}
+		Suppliers: &suppliers.Service{DB: l.DB, Screenings: screener, Farmers: farmers}, Land: landDesk, Inputs: inputDesk, APIKeys: keys}
 	if mm != nil {
 		gw.MarketMaker = mm
 	}

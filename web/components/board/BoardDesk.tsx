@@ -1451,6 +1451,11 @@ function MyDesk({ mine, prefs }: { mine: Mine; prefs: Prefs }) {
               <div className="mt-2">
                 <DealCard terms={d.terms} />
               </div>
+              <p className="mt-2">
+                <Link href={`/contracts/standard/?deal=${encodeURIComponent(d.id)}`} className="underline underline-offset-2">
+                  Contract for this deal (draft)
+                </Link>
+              </p>
             </li>
           ))}
         </ul>

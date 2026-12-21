@@ -17,11 +17,14 @@ import (
 
 	"github.com/galmasada-lab/farmexc/engine/book"
 	"github.com/galmasada-lab/farmexc/engine/contracts"
+	"github.com/galmasada-lab/farmexc/server/internal/apikeys"
 	"github.com/galmasada-lab/farmexc/server/internal/auth"
 	"github.com/galmasada-lab/farmexc/server/internal/basis"
 	"github.com/galmasada-lab/farmexc/server/internal/delivery"
 	"github.com/galmasada-lab/farmexc/server/internal/efp"
 	"github.com/galmasada-lab/farmexc/server/internal/escrow"
+	"github.com/galmasada-lab/farmexc/server/internal/inputs"
+	"github.com/galmasada-lab/farmexc/server/internal/land"
 	"github.com/galmasada-lab/farmexc/server/internal/ledger"
 	"github.com/galmasada-lab/farmexc/server/internal/marketdata"
 	"github.com/galmasada-lab/farmexc/server/internal/onboard"
@@ -115,6 +118,12 @@ type Server struct {
 	EFP *efp.Store
 	// Basis, if set, serves regional basis from official prices (package basis).
 	Basis *basis.Service
+	// Land, if set, serves the land desk: land for sale or lease and farm partnerships (package land).
+	Land *land.Service
+	// Inputs, if set, serves the farm inputs desk, input vouchers and input credit (package inputs).
+	Inputs *inputs.Service
+	// APIKeys, if set, lets a participant's own systems call the API with a key (package apikeys).
+	APIKeys *apikeys.Store
 }
 
 // Risk is the pre-trade check. Lock serialises one account's order entry; it is held across the
@@ -217,6 +226,9 @@ func (s *Server) Handler() http.Handler {
 	s.fxRoutes(m)
 	s.boardRoutes(m)
 	s.farmGateRoutes(m)
+	s.landRoutes(m)
+	s.inputsRoutes(m)
+	s.apiKeyRoutes(m)
 	return recoverer(s.limitByAddress(jsonErrors(m)))
 }
 
@@ -376,6 +388,10 @@ func (s *Server) authed(h authedHandler) http.HandlerFunc {
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="farmexc"`)
 			fail(w, http.StatusUnauthorized, "missing bearer token")
+			return
+		}
+		if apikeys.IsKey(tok) {
+			s.keyAuthed(w, r, tok, h)
 			return
 		}
 		c, err := s.Signer.Verify(tok)
