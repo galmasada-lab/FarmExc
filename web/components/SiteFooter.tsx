@@ -19,7 +19,7 @@ export function SiteFooter() {
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">FarmExc</h2>
             <ul className="mt-3 space-y-2 text-sm">
               {NAV.map((n) => (
-                <li key={n.href}>
+                <li key={n.href} className={n.exchange ? "exchange-only" : undefined}>
                   <Link href={n.href} className="text-muted hover:text-fg">
                     {n.label}
                   </Link>

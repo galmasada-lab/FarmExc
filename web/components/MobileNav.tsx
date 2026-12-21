@@ -26,7 +26,7 @@ export function MobileNav() {
       <nav aria-label="Mobile" className="absolute right-0 top-11 w-64 rounded-lg border border-line bg-surface p-2 shadow-lg">
         <ul>
           {NAV.map((n) => (
-            <li key={n.href}>
+            <li key={n.href} className={n.exchange ? "exchange-only" : undefined}>
               <Link
                 href={n.href}
                 aria-current={path === n.href ? "page" : undefined}

@@ -181,6 +181,11 @@ export function BoardDesk({
 
   useEffect(() => {
     setSession(loadSession());
+    // Deep links from the farmer's home: /board/?fao=56&sell=1
+    const q = new URLSearchParams(window.location.search);
+    const qFao = Number(q.get("fao")) || undefined;
+    if (qFao) setFilter((f) => ({ ...f, fao: qFao }));
+    if (q.get("sell") === "1") setShowForm(true);
     const p = loadPrefs();
     if (p) setPrefs(p);
     getFx()

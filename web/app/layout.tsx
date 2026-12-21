@@ -6,14 +6,21 @@ import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { themeBootScript } from "@/lib/theme";
+import { simpleBootScript } from "@/lib/simple";
+import { RegisterSW } from "@/components/RegisterSW";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.farmexc.com"),
-  title: { default: "FarmExc — simulated agricultural commodity exchange", template: "%s · FarmExc (simulated)" },
+  title: {
+    default: "FarmExc — simulated agricultural commodity exchange",
+    template: "%s · FarmExc (simulated)",
+  },
   description:
     "FarmExc is a simulated global exchange for agricultural commodities: grains, softs, livestock, farm inputs, water and freight. Paper money only.",
   applicationName: "FarmExc",
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: "/favicon.svg", apple: "/icons/icon-192.png" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "FarmExc", statusBarStyle: "default" },
   openGraph: { siteName: "FarmExc (simulated market)", type: "website" },
 };
 
@@ -23,12 +30,20 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="farmexc-mode" content="simulation" />
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: themeBootScript + simpleBootScript,
+          }}
+        />
       </head>
       <body className="flex min-h-screen flex-col">
         <a
@@ -42,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </main>
         <SiteFooter />
+        <RegisterSW />
       </body>
     </html>
   );

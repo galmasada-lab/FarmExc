@@ -100,3 +100,9 @@ test("a buyer accepts a seller's counter-offer and gets an escrow", async ({ pag
   await expect(page.getByRole("status")).toContainText("Deal made");
   await expect(page.getByRole("status")).toContainText("esc_mock1");
 });
+
+test("a link from the farmer's home opens the board on their crop", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/board/?fao=56&sell=1", 375);
+  await expect(page.getByLabel("Product", { exact: true })).toHaveValue("56");
+});
