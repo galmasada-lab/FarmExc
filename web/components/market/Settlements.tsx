@@ -113,7 +113,7 @@ export function Settlements() {
         </h2>
         <p className="mt-2 max-w-3xl text-sm text-muted" data-testid="settlement-methodology">
           {day?.methodology ||
-            "At the daily close FarmExc settles every contract at its last traded price of the session; a contract that did not trade keeps its previous settlement price. Prices are simulated."}
+            "At the daily close FarmExc settles every contract at the volume-weighted average price of the session (with published fallbacks when little traded). Prices are simulated."}
         </p>
       </section>
     </div>

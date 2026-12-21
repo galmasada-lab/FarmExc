@@ -49,6 +49,50 @@ export class ReportsMock {
       await ok(route, 200, { date, dates, rows: this.days[date] ?? [], methodology: METHOD, simulated: true });
       return true;
     }
+    if (url.pathname === "/api/v1/basis") {
+      await ok(route, 200, {
+        product: url.searchParams.get("product"),
+        futures: "FX-WHT-H27",
+        futuresCents: 23000,
+        rows: [
+          { country: "FR", market: "Rouen", source: "eu-agrifood", item: "Milling wheat", stage: "delivered port", period: "2026-12-15",
+            freq: "W", localValue: 19200, currency: "EUR", unit: "t", cashCents: 24000, basisCents: 1000, futuresCents: 23000 },
+          { country: "TW", source: "tw-moa", item: "Wheat", stage: "wholesale", period: "2026-12-18", freq: "D", localValue: 900,
+            currency: "TWD", unit: "kg", cashCents: 21500, basisCents: -1500, futuresCents: 23000 },
+        ],
+        attributions: ["Euro foreign exchange reference rates, European Central Bank"],
+        note: "Basis = official local cash price − FarmExc futures settlement.",
+        simulated: true,
+      });
+      return true;
+    }
+    if (url.pathname === "/api/v1/rules") {
+      await ok(route, 200, RULEBOOK);
+      return true;
+    }
+    if (url.pathname === "/api/v1/options/puts") {
+      const symbol = url.searchParams.get("symbol") ?? "";
+      const f = 23000;
+      const quotes = [80, 90, 100].map((pct) => {
+        const k = Math.floor((f * pct) / 100 / 25) * 25;
+        const prem = Math.max(25, Math.round((k - f * 0.8) / 4));
+        return {
+          symbol,
+          expiry: "2027-06-14T12:00:00Z",
+          futuresCents: f,
+          strikeCents: k,
+          premiumCents: prem,
+          premiumPerContractCents: prem * 50,
+          floorCents: k - prem,
+          delta: -0.3,
+          volPct: 25,
+          moneynessPct: pct,
+          daysToExpiry: 175,
+        };
+      });
+      await ok(route, 200, { quotes, unit: "t", size: 50, simulated: true, note: "Quote only." });
+      return true;
+    }
     if (url.pathname === "/api/v1/reports/stocks") {
       if (this.down) return err(route, 503, "reports unavailable").then(() => true);
       await ok(route, 200, this.stocks);
@@ -67,3 +111,70 @@ export class ReportsMock {
     return false;
   }
 }
+
+const RULEBOOK = {
+  products: [
+    {
+      product: "WHT",
+      name: "Milling wheat",
+      group: "Grains & Oilseeds",
+      hours: "01:00–19:20 UTC",
+      limitBps: 1100,
+      positionLimits: {
+        spotMonth: 600,
+        oneMonth: 2000,
+        allMonths: 3000,
+        report: 50,
+      },
+      delivery: {
+        grades: [
+          {
+            name: "No. 2 milling",
+            adjustmentCents: 0,
+            spec: "protein ≥ 11.5%",
+          },
+          {
+            name: "No. 3 milling",
+            adjustmentCents: -800,
+            spec: "protein ≥ 10.5%",
+          },
+        ],
+        points: [{ name: "Ashdod port", country: "IL", differentialCents: 0 }],
+      },
+      spreadFamily: ["CRN", "BRL"],
+      optionVolPct: 25,
+    },
+    {
+      product: "LHG",
+      name: "Lean hogs",
+      group: "Livestock & Dairy",
+      hours: "13:30–18:05 UTC",
+      limitBps: 700,
+      positionLimits: {
+        spotMonth: 300,
+        oneMonth: 1000,
+        allMonths: 1500,
+        report: 25,
+      },
+      delivery: {
+        grades: [{ name: "Lean carcass", adjustmentCents: 0, spec: "51–52% lean" }],
+        points: null,
+        note: "Cash settled: no delivery.",
+      },
+      spreadFamily: ["LCT", "FCT"],
+      optionVolPct: 15,
+    },
+  ],
+  holidays: [
+    { date: "2026-12-25T00:00:00Z", name: "Christmas Day" },
+    { date: "2026-12-28T00:00:00Z", name: "Boxing Day" },
+  ],
+  settlementMethodology:
+    "FarmExc settles every contract once a day at the close, using the volume-weighted average price of the session first.",
+  minVwapQty: 5,
+  lastDayCloseUtc: "12:00",
+  limitExpansionPct: 150,
+  optionRatePct: 4,
+  tradingHoursActive: true,
+  simulated: true,
+};

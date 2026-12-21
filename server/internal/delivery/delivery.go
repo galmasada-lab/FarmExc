@@ -56,6 +56,10 @@ type Movement struct {
 	// FeeRefundCents is the buyer's exchange trading fee paid back on a refund: the buyer is the
 	// side not at fault (the seller did not deliver, or the goods failed inspection or the dispute).
 	FeeRefundCents int64
+	// AdjustmentCents is the grade and location adjustment on a release (contracts.Terms): the
+	// seller receives NotionalCents + AdjustmentCents and the buyer's cash moves by −AdjustmentCents
+	// (a discount comes back to the buyer, a premium is charged to them).
+	AdjustmentCents int64
 }
 
 // Service implements receipts and escrows on the ledger database.
@@ -331,7 +335,15 @@ func (s *Service) finish(ctx context.Context, tx *sql.Tx, e Escrow, release bool
 	legs := []ledger.Leg{{Owner: e.Buyer, Kind: ledger.Settlement, Cents: -e.NotionalCents}}
 	kind := "escrow_release"
 	if release {
-		legs = append(legs, ledger.Leg{Owner: e.Seller, Kind: ledger.Cash, Cents: e.NotionalCents})
+		adj, err := s.adjustment(ctx, tx, e)
+		if err != nil {
+			return m, err
+		}
+		m.AdjustmentCents = adj
+		legs = append(legs, ledger.Leg{Owner: e.Seller, Kind: ledger.Cash, Cents: e.NotionalCents + adj})
+		if adj != 0 {
+			legs = append(legs, ledger.Leg{Owner: e.Buyer, Kind: ledger.Cash, Cents: -adj})
+		}
 	} else {
 		kind = "escrow_refund"
 		m.FeeRefundCents = max(e.BuyerFeeCents, 0)
@@ -357,6 +369,36 @@ func (s *Service) finish(ctx context.Context, tx *sql.Tx, e Escrow, release bool
 		($1, $2, $4, $5, $6), ($1, $3, $4, $7, $8)`,
 		"delivery:"+e.ID, e.Buyer, e.Seller, e.Symbol, -e.Qty, -cost, e.Qty, cost)
 	return m, err
+}
+
+// adjustment prices the delivered goods against the contract (contracts.Terms): the grade the
+// inspector last certified (else the receipt's grade) and the receipt's location, per unit, times
+// the units delivered. Grades or locations not in the product's terms adjust by zero. A discount
+// never takes the seller's proceeds below zero.
+func (s *Service) adjustment(ctx context.Context, tx *sql.Tx, e Escrow) (int64, error) {
+	p, ok := contracts.Lookup(e.Product)
+	if !ok || e.ReceiptID == 0 {
+		return 0, nil
+	}
+	var grade, location string
+	if err := tx.QueryRowContext(ctx, `SELECT grade, location FROM receipts WHERE id = $1`, e.ReceiptID).Scan(&grade, &location); err != nil {
+		return 0, err
+	}
+	var inspected string
+	err := tx.QueryRowContext(ctx, `SELECT grade FROM inspections WHERE escrow_id = $1 AND passed ORDER BY ts DESC LIMIT 1`, e.ID).Scan(&inspected)
+	if err == nil {
+		grade = inspected
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	var per int64
+	if g, ok := p.GradeAdjustment(grade); ok {
+		per += g.Cents
+	}
+	if pt, ok := p.PointDifferential(location); ok {
+		per += pt.Cents
+	}
+	return max(per*e.Units, -e.NotionalCents), nil
 }
 
 // Ship attaches the seller's receipt to the escrow (funded → goods_in_transit). A larger

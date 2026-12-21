@@ -170,8 +170,13 @@ func TestLayoutIsBalancedAndStable(t *testing.T) {
 		load[i]++
 	}
 	for _, n := range load {
-		if n < 5 || n > 6 { // 21 products on 4 shards
+		if n < 4 || n > 7 { // 21 products on 4 shards; spread families (up to 3) stay together
 			t.Fatalf("unbalanced layout %v", load)
+		}
+	}
+	for _, pair := range [][2]string{{"WHT", "CRN"}, {"WHT", "BRL"}, {"LCT", "LHG"}, {"URE", "POT"}} {
+		if !r.SameShard(pair[0], pair[1]) {
+			t.Fatalf("%s and %s on different shards: spreads would not be atomic", pair[0], pair[1])
 		}
 	}
 	first := r.Layout.Products
@@ -188,7 +193,11 @@ func TestLayoutIsBalancedAndStable(t *testing.T) {
 			t.Fatalf("%s moved from %d to %d", code, i, l.Products[code])
 		}
 	}
-	if load[l.Products["ZZZ"]] != 5 {
+	least := load[0]
+	for _, n := range load {
+		least = min(least, n)
+	}
+	if load[l.Products["ZZZ"]] != least {
 		t.Fatalf("new product went to a shard with %d products", load[l.Products["ZZZ"]])
 	}
 	r2 := open(t, dir, 4, all)

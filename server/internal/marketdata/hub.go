@@ -287,7 +287,7 @@ func (h *Hub) OnCommit(shardID int, e *book.Engine, applied []shard.Applied) {
 				continue
 			}
 			touched[ev.Symbol] = true
-			if ev.Type == book.EvTrade {
+			if ev.Type == book.EvTrade && ev.Reason != "efp" { // EFP block trades are off-book: not on the tape or candles
 				st.addTrade(a.Cmd.TS, ev)
 			}
 			if hasPriv {

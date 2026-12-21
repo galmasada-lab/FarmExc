@@ -294,7 +294,8 @@ func TestLoadMatchesLive(t *testing.T) {
 	// Deliver some spot escrows (release and refund alternately); the risk engine follows.
 	dv := &delivery.Service{L: l, Now: time.Now, OnMoney: func(m delivery.Movement) {
 		g.risk.ApplyDelivery(m.Buyer, m.Seller, m.Symbol, m.Qty, m.PriceCents, m.NotionalCents, m.Released)
-		g.risk.Deposit(m.Buyer, m.FeeRefundCents)
+		g.risk.Deposit(m.Buyer, m.FeeRefundCents-m.AdjustmentCents)
+		g.risk.Deposit(m.Seller, m.AdjustmentCents)
 	}}
 	delivered := 0
 	for _, a := range accts {

@@ -263,6 +263,14 @@ func (l *Layout) assign(listed []contracts.Contract) (changed bool) {
 		if _, ok := l.Products[c.Product.Code]; ok {
 			continue
 		}
+		// Products of one spread family share a shard so spread orders execute atomically
+		// (contracts.Family). Layouts written before 21 Dec 2026 keep their assignment.
+		if i, ok := l.familyShard(c.Product.Code); ok {
+			l.Products[c.Product.Code] = i
+			load[i]++
+			changed = true
+			continue
+		}
 		best := 0
 		for i := range load {
 			if load[i] < load[best] {
@@ -274,6 +282,23 @@ func (l *Layout) assign(listed []contracts.Contract) (changed bool) {
 		changed = true
 	}
 	return changed
+}
+
+func (l *Layout) familyShard(code string) (int, bool) {
+	fam := contracts.Family(code)
+	for other, i := range l.Products {
+		if other != code && contracts.Family(other) == fam {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// SameShard reports whether two products' books are in one engine.
+func (r *Router) SameShard(a, b string) bool {
+	i, ok1 := r.Layout.Products[a]
+	j, ok2 := r.Layout.Products[b]
+	return ok1 && ok2 && i == j
 }
 
 func (l *Layout) save(dir string) error {
