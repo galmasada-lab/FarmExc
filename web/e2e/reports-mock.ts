@@ -11,7 +11,7 @@ const err = (route: Route, status: number, error: string) =>
   route.fulfill({ status, contentType: "application/json", headers: { "X-FarmExc-Mode": "simulation" }, body: JSON.stringify({ mode: "simulation", error }) });
 
 const METHOD =
-  "At the daily close FarmExc settles every contract at its last traded price of the session. A contract that did not trade keeps its previous settlement price. Prices are simulated.";
+  "At the daily close FarmExc settles every contract at the volume-weighted average price (VWAP) of the session, with published fallbacks. Prices are simulated.";
 
 export class ReportsMock {
   days: Record<string, SettlementDay["rows"]> = {

@@ -13,14 +13,14 @@ test("settlement table, date picker, methodology and a CSV that matches the tabl
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: "FX-WHT-MAR27" })).toContainText("230.25");
   await expect(rows.filter({ hasText: "FX-WHT-SPOT" })).toContainText("Spot");
-  await expect(page.getByTestId("settlement-methodology")).toContainText(/last traded price/);
+  await expect(page.getByTestId("settlement-methodology")).toContainText(/volume-weighted average price/);
   await expect(page.getByTestId("settlement-methodology")).toContainText(/simulated/i);
 
   const table = await rows.evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent ?? "")));
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("settlement-csv").click()]);
   expect(dl.suggestedFilename()).toBe("farmexc-settlements-2026-12-04.csv");
   const csv = (await readFile((await dl.path())!, "utf8")).trim().split("\n");
-  expect(csv[0]).toBe("Date,Contract,Product,Delivery month,Unit,Settlement (USD)");
+  expect(csv[0]).toBe("Date,Contract,Product,Delivery month,Unit,Method,Settlement (USD)");
   const body = csv.slice(1).map((l) => l.split(","));
   expect(body.map((c) => c.slice(1))).toEqual(table);
   expect(body.every((c) => c[0] === "2026-12-04")).toBe(true);
