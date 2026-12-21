@@ -90,6 +90,11 @@ test("product page shows daily national market prices named in any language", as
   await expect(cmp.getByTestId("p-compare-retail")).toContainText("MYR 7.75");
   await cmp.getByLabel("Show in").selectOption("EUR");
   await expect(cmp.getByTestId("p-compare-retail")).toContainText("€1.66");
+  // Without VAT by default: Malaysia's fresh food carries none, Taiwan's wholesale price is net.
+  await expect(cmp.getByTestId("p-compare-net")).toBeChecked();
+  await expect(cmp.getByTestId("p-compare-retail").getByTestId("p-compare-vat")).toHaveText("0%");
+  await expect(cmp.getByTestId("p-compare-wholesale").getByTestId("p-compare-vat").first()).toContainText("none");
+  await expect(cmp.getByRole("link", { name: "VAT rules by country" })).toHaveAttribute("href", "/taxes/");
   await open(page, "/products/tomatoes/?c=TW", 1280);
   await expect(page.getByTestId("p-official")).toContainText("番茄-黑柿");
   await expect(page.getByTestId("p-official")).not.toContainText("TOMATO");
@@ -97,4 +102,17 @@ test("product page shows daily national market prices named in any language", as
   await page.getByTestId("lang-picker").getByRole("button", { name: "עברית" }).click();
   await expect(page.getByTestId("p-official").locator("tbody tr").first()).toContainText("עגבניות");
   await expect(page.getByTestId("p-official").getByTestId("original-name").first()).toContainText("番茄");
+});
+
+test("VAT page lists every country's food rates and how prices are put on one basis", async ({ page }) => {
+  await open(page, "/taxes/", 1280);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("VAT on farm products by country");
+  const t = page.getByTestId("vat-table");
+  await expect(t.locator("tbody tr")).toHaveCount(122);
+  const cl = t.locator("tr#CL");
+  await expect(cl).toContainText("IVA");
+  await expect(cl).toContainText("19");
+  await cl.getByText("Chile").click();
+  await expect(cl).toContainText("Sources:");
+  await expect(page.getByText("cl-odepa: price includes the tax")).toBeVisible();
 });

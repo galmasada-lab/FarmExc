@@ -18,6 +18,7 @@ export const NAV: { href: string; label: string; more?: true; exchange?: true }[
   { href: "/products/", label: "Products" },
   { href: "/markets/official/", label: "Official prices" },
   { href: "/food-index/", label: "Food index" },
+  { href: "/taxes/", label: "VAT by country", more: true },
   { href: "/countries/", label: "Countries", more: true },
   { href: "/weather/", label: "Weather", more: true },
   { href: "/start/", label: "Open account" },

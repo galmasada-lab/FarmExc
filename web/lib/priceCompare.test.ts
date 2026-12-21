@@ -44,3 +44,22 @@ describe("compareRows", () => {
     expect(r.retail[0]!.minorPerKg).toBeNull();
   });
 });
+
+describe("compareRows without VAT", () => {
+  it("takes the tax out only where the published price holds it", () => {
+    const fx2: FxRates = { ...fx, rates: { ...fx.rates, CLP: { currency: "CLP", day: "2026-12-03", perUsd: 950_000_000, source: "ecb", digits: 0 } } };
+    const rows = [
+      s({ source: "cl-odepa", country: "CL", currency: "CLP", unit: "kg", kgPerUnit: 1, level: "wholesale", latest: { period: "2026-12-18", value: 119000 } }), // CLP 1,190 with IVA
+      s({ source: "tw-moa", country: "TW", currency: "USD", unit: "kg", kgPerUnit: 1, level: "wholesale", latest: { period: "2026-12-18", value: 100 } }),
+    ];
+    const gross = compareRows(rows, "CLP", fx2, { kind: "produce", net: false });
+    const net = compareRows(rows, "CLP", fx2, { kind: "produce", net: true });
+    const cl = (r: typeof net) => r.wholesale.find((x) => x.series.country === "CL")!;
+    const tw = (r: typeof net) => r.wholesale.find((x) => x.series.country === "TW")!;
+    expect(cl(gross).minorPerKg).toBe(1190);
+    expect(cl(net).minorPerKg).toBe(1000);
+    expect(cl(net).localMinorPerKg).toBe(1190); // the published price stays as published
+    expect(cl(net).vat).toMatchObject({ included: true, rate: 19 });
+    expect(tw(net).minorPerKg).toBe(tw(gross).minorPerKg);
+  });
+});
