@@ -46,7 +46,7 @@ type CheckReport struct {
 }
 
 // kgRe finds a weight in a unit: "kg", "t", "100 kg", "$/caja 18 kg", "cwt", "lb", "quintal".
-var kgRe = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)?\s*(kgs?|kilos?|kilogramm?e?s?|t|tonnes?|tons?|mt|cwt|lbs?|quintal|qq|g)\b`)
+var kgRe = regexp.MustCompile(`(?i)(?:^|[^a-z])(\d+(?:[.,]\d+)?)?\s*(kgs?|kilos?|kilogramm?e?s?|t|tonnes?|tons?|mt|cwt|lbs?|quintal|qq|g)\b`)
 
 // kgOf returns how many kilos one unit holds, or false when the unit is not a weight.
 func kgOf(unit string) (float64, bool) {

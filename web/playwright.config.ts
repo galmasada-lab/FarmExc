@@ -14,7 +14,8 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.0002, animations: "disabled", caret: "hide" } },
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  // Route mocks must see every request, so the offline worker (public/sw.js) stays off in tests.
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure", serviceWorkers: "block" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: `node scripts/serve.mjs out`,
