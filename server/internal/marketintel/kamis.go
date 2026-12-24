@@ -123,9 +123,22 @@ func parseKAMIS(b []byte, day time.Time, stage string) ([]Obs, error) {
 			label += " (" + r + ")"
 		}
 		out = append(out, Obs{Source: "kr-kamis", Country: "KR", Commodity: "other", Item: label, Stage: stage,
-			Unit: kamisUnit(it.Unit), Currency: "KRW", Freq: "D", Period: day.Format("2006-01-02"), Value: v, FAO: faoOfKO(name)})
+			Unit: kamisPriceUnit(it.Kind, it.Unit), Currency: "KRW", Freq: "D", Period: day.Format("2006-01-02"), Value: v, FAO: faoOfKO(name)})
 	}
 	return out, nil
+}
+
+// kamisPriceUnit: the unit the price is quoted in. With p_convert_kg_yn=Y the price is per the
+// amount in the last brackets of kind_name ("월동(1kg)", "다다기계통(50개)"), while "unit" still
+// names the traded package ("10kg(그물망 3포기)"), so the kind wins when it has brackets.
+func kamisPriceUnit(kind, unit string) string {
+	kind = strings.TrimSpace(kind)
+	if strings.HasSuffix(kind, ")") {
+		if i := strings.LastIndex(kind, "("); i >= 0 {
+			return kamisUnit(kind[i+1 : len(kind)-1])
+		}
+	}
+	return kamisUnit(unit)
 }
 
 // kamisUnit spells the Korean count words in English: "1kg" is "kg", "1포기" is "head" and
@@ -150,7 +163,7 @@ func kamisUnit(u string) string {
 // faoKO: KAMIS item names (Korean). The name must start with the key; longest key first, so
 // 방울토마토 and 토마토 both find tomatoes and 고춧가루 is not 고추.
 var faoKO = map[string]int{
-	"쌀": 27, "찹쌀": 27, "현미": 27, "콩": 236, "팥": 176, "녹두": 176, "메밀": 89, "보리": 44, "밀": 15, "옥수수": 446,
+	"쌀": 27, "파": 402, "찹쌀": 27, "현미": 27, "콩": 236, "팥": 176, "녹두": 176, "메밀": 89, "보리": 44, "밀": 15, "옥수수": 446,
 	"고구마": 122, "감자": 116, "배추": 358, "알배기배추": 358, "얼갈이배추": 358, "양배추": 358, "청경채": 358, "케일": 358,
 	"시금치": 373, "상추": 372, "양상추": 372, "수박": 567, "참외": 568, "멜론": 568, "오이": 397, "호박": 394, "애호박": 394,
 	"토마토": 388, "방울토마토": 388, "대추방울토마토": 388, "딸기": 544, "무": 426, "당근": 426, "열무": 463, "건고추": 689,

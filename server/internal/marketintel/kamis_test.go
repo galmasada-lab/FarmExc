@@ -16,7 +16,7 @@ func TestFAOOfKO(t *testing.T) {
 	for name, want := range map[string]int{
 		"배추": 358, "양배추": 358, "배": 521, "무": 426, "무말랭이": 0, "방울토마토": 388, "토마토": 388, "깐마늘(국산)": 406,
 		"고춧가루": 689, "소/안심": 867, "소고기": 867, "소금": 0, "돼지/삼겹살": 1035, "닭/육계": 1058, "계란/특란": 1062,
-		"쌀": 27, "찹쌀": 27, "사과": 515, "참외": 568, "고등어": 0,
+		"쌀": 27, "파": 402, "파프리카": 401, "찹쌀": 27, "사과": 515, "참외": 568, "고등어": 0,
 	} {
 		if got := faoOfKO(name); got != want {
 			t.Errorf("faoOfKO(%q) = %d, want %d", name, got, want)
@@ -35,24 +35,27 @@ func TestParseKAMIS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(obs) != 3 { // 무 has no price today
+	if len(obs) != 6 { // the autumn cabbage has no price that day
 		t.Fatalf("got %d rows: %+v", len(obs), obs)
 	}
 	o := obs[0]
-	if o.Country != "KR" || o.Currency != "KRW" || o.Freq != "D" || o.Period != "2026-12-18" || o.Value != 312000 || o.FAO != 358 ||
-		o.Unit != "head" || o.Stage != "wholesale" || o.Item != "배추 월동(1포기) (상품)" {
+	if o.Country != "KR" || o.Currency != "KRW" || o.Freq != "D" || o.Period != "2026-12-18" || o.Value != 71200 || o.FAO != 358 ||
+		o.Unit != "kg" || o.Stage != "wholesale" || o.Item != "배추 월동(1kg) (상품)" {
 		t.Errorf("cabbage %+v", o)
 	}
-	if obs[1].FAO != 388 || obs[1].Unit != "kg" || obs[1].Value != 784000 {
-		t.Errorf("cherry tomato %+v", obs[1])
+	want := []struct {
+		fao  int
+		unit string
+	}{{358, "kg"}, {567, "piece"}, {397, "50 pieces"}, {388, "kg"}, {402, "kg"}, {406, "kg"}}
+	for i, w := range want {
+		if obs[i].FAO != w.fao || obs[i].Unit != w.unit {
+			t.Errorf("row %d: %+v, want fao %d unit %q", i, obs[i], w.fao, w.unit)
+		}
 	}
 	for in, want := range map[string]string{"1kg": "kg", "20kg": "20 kg", "1포기": "head", "30구": "30 eggs", "10개": "10 pieces", "100g": "100 g", "1L": "1L"} {
 		if got := kamisUnit(in); got != want {
 			t.Errorf("kamisUnit(%q) = %q, want %q", in, got, want)
 		}
-	}
-	if obs[2].FAO != 406 {
-		t.Errorf("garlic %+v", obs[2])
 	}
 	none, err := parseKAMIS(fixture(t, "kamis_none.json"), day, "retail")
 	if err != nil || len(none) != 0 {
@@ -104,7 +107,7 @@ func TestFetchKAMIS(t *testing.T) {
 	if n := calls.Load(); n != 20 { // 2 days x 2 classes x 5 categories
 		t.Errorf("%d calls", n)
 	}
-	if len(obs) != 6 || !strings.HasPrefix(obs[0].Item, "배추") {
+	if len(obs) != 12 || !strings.HasPrefix(obs[0].Item, "배추") {
 		t.Errorf("%d rows %+v", len(obs), obs)
 	}
 	off := New(FromEnv(func(k string) string {
